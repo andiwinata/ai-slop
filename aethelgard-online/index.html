@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Aethelgard Online — 3D MMO Town Sim</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #182338; color: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: none;
+  }
+  #sceneWrap, #overlayCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+  }
+  #overlayCanvas { pointer-events: none; z-index: 5; }
+
+  /* Glass HUD */
+  .glass {
+    background: rgba(13, 20, 34, 0.80);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    color: #f1f5f9;
+  }
+  .pill {
+    background: rgba(13, 20, 34, 0.74);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #e2e8f0;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  .pill:active { transform: scale(0.95); }
+  .pill.active {
+    background: rgba(245, 158, 11, 0.28);
+    border-color: rgba(251, 191, 36, 0.72);
+    color: #fde68a;
+  }
+
+  /* Loading Screen */
+  #loader {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, #243658 0%, #0f172a 100%);
+    transition: opacity 0.5s ease;
+    padding: 24px; text-align: center;
+  }
+  #loader.hide { opacity: 0; pointer-events: none; }
+  .bar-track { width: min(260px, 78vw); height: 8px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-top: 14px; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #fbbf24); transition: width 0.2s ease; }
+
+  /* Layout */
+  .top-hud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    padding: max(10px, env(safe-area-inset-top)) 10px 0;
+    pointer-events: none; display: flex; flex-direction: column; gap: 8px;
+  }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .stats-box {
+    pointer-events: auto; border-radius: 16px; padding: 6px 12px;
+    display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  .stat { display: flex; align-items: center; gap: 6px; line-height: 1.15; }
+  .stat-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-sub { font-size: 10px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+  .divider { width: 1px; height: 22px; background: rgba(255,255,255,0.15); }
+  .ctrl-row { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+  .ctrl-btn { border-radius: 12px; padding: 7px 10px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+
+  .loc-strip {
+    display: flex; align-items: center; gap: 6px; overflow-x: auto;
+    pointer-events: auto; padding-bottom: 2px; scrollbar-width: none;
+  }
+  .loc-strip::-webkit-scrollbar { display: none; }
+  .loc-btn { border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+  /* Mini Chat */
+  #miniChatBox {
+    position: fixed; left: 10px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 15;
+    width: min(300px, 74vw); display: flex; flex-direction: column; gap: 4px;
+    pointer-events: none;
+  }
+  .mini-line {
+    background: rgba(9, 14, 24, 0.65); backdrop-filter: blur(6px);
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+    padding: 3px 8px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Inspector Card */
+  #inspectorCard {
+    position: fixed; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 25;
+    width: min(275px, 86vw); border-radius: 18px; padding: 12px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+  }
+  #inspectorCard.hidden { display: none; }
+
+  /* Bottom Nav */
+  .bottom-nav-wrap {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
+    padding: 0 10px max(10px, env(safe-area-inset-bottom));
+    display: flex; justify-content: center; pointer-events: none;
+  }
+  .bottom-nav {
+    pointer-events: auto; border-radius: 18px; padding: 4px;
+    display: flex; align-items: center; gap: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+  }
+  .nav-btn {
+    border: none; background: transparent; color: #e2e8f0; cursor: pointer;
+    padding: 8px 12px; border-radius: 13px; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.09); }
+  .nav-btn.join { background: rgba(16, 185, 129, 0.22); border: 1px solid rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+  .nav-btn.raid { background: rgba(244, 63, 94, 0.22); border: 1px solid rgba(251, 113, 133, 0.45); color: #fecdd3; }
+
+  /* Slide-Up Drawer */
+  #bottomDrawer {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    max-height: 64vh; display: flex; flex-direction: column;
+    border-radius: 24px 24px 0 0; border-bottom: none;
+    box-shadow: 0 -10px 40px rgba(0,0,0,0.55);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #bottomDrawer.closed { transform: translateY(105%); }
+  .drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .drawer-body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+
+  /* Reusable Card / Button inside JS templates */
+  .item-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px; border-radius: 14px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+  }
+  .btn-amber {
+    border: none; border-radius: 11px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+    background: #fbbf24; color: #0f172a; white-space: nowrap;
+  }
+  .btn-amber:disabled, .btn-disabled {
+    border: none; border-radius: 11px; padding: 8px 12px; font-size: 12px; font-weight: 700;
+    background: rgba(255,255,255,0.1); color: #94a3b8; white-space: nowrap;
+  }
+  .btn-green {
+    border: none; border-radius: 10px; padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+    background: #34d399; color: #064e3b;
+  }
+  .prog-track { height: 6px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+  .prog-bar { height: 100%; border-radius: 99px; }
+
+  #toast {
+    position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 50;
+    border-radius: 999px; padding: 6px 14px; font-size: 11px; font-weight: 600;
+    pointer-events: none; transition: opacity 0.6s ease; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  @media (max-width: 520px) {
+    .hide-sm { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div id="loader">
+  <div style="font-size: 36px; margin-bottom: 6px;">🏰</div>
+  <div style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em;">Aethelgard Online</div>
+  <div id="loadStatus" style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Loading 3D Medieval World &amp; Heroes...</div>
+  <div class="bar-track"><div id="loadBar" class="bar-fill"></div></div>
+</div>
+
+<div id="sceneWrap"></div>
+<canvas id="overlayCanvas"></canvas>
+
+<!-- Top HUD -->
+<div class="top-hud">
+  <div class="top-row">
+    <div class="glass stats-box">
+      <div class="stat">
+        <span style="font-size:16px;">🪙</span>
+        <div>
+          <div id="goldDisplay" class="stat-val" style="color:#fcd34d;">250</div>
+          <div id="gpsDisplay" class="stat-sub" style="color:#6ee7b7;">+0.0/s</div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="stat">
+        <span style="font-size:14px;">⚔️</span>
+        <div>
+          <div id="popDisplay" class="stat-val">12/16</div>
+          <div class="stat-sub">Online</div>
+        </div>
+      </div>
+      <div class="divider hide-sm"></div>
+      <div class="stat hide-sm">
+        <span style="font-size:14px;">✨</span>
+        <div>
+          <div id="repDisplay" class="stat-val">Lv 1</div>
+          <div class="stat-sub">Realm</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl-row">
+      <button id="speedBtn" class="pill ctrl-btn">1x</button>
+      <button id="labelsBtn" class="pill active ctrl-btn" title="Toggle Labels">🏷️</button>
+      <button id="festivalBtn" class="pill ctrl-btn" title="Host Festival (120g, 2x Gold & XP)">
+        <span>🎉</span><span id="festivalText" class="hide-sm">Festival</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="loc-strip">
+    <button data-loc="capital" class="loc-btn pill active">🏰 Aethelgard</button>
+    <button data-loc="oakhaven" class="loc-btn pill">🌲 Oakhaven</button>
+    <button data-loc="ironcrag" class="loc-btn pill">⛏️ Ironcrag</button>
+    <button data-loc="mistbrook" class="loc-btn pill">🌊 Mistbrook</button>
+    <button data-loc="ruins" class="loc-btn pill">💀 Dark Ruins</button>
+    <button data-loc="overview" class="loc-btn pill">🗺️ World</button>
+  </div>
+</div>
+
+<!-- Mini Live MMO Chat -->
+<div id="miniChatBox"></div>
+
+<!-- Inspector Card -->
+<div id="inspectorCard" class="glass hidden">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+    <div style="min-width:0;">
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="inspBadge">⚔️</span>
+        <strong id="inspName" style="font-size:14px;">SirBramble</strong>
+      </div>
+      <div id="inspSub" style="font-size:11px;color:#cbd5e1;">Lv 1 Knight</div>
+    </div>
+    <button id="inspClose" style="border:none;background:rgba(255,255,255,0.08);color:#cbd5e1;border-radius:8px;padding:3px 7px;cursor:pointer;">✕</button>
+  </div>
+  <div id="inspBody" style="display:flex;flex-direction:column;gap:8px;font-size:12px;"></div>
+  <div id="inspActions" style="margin-top:10px;display:flex;gap:6px;"></div>
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav-wrap">
+  <div class="glass bottom-nav">
+    <button data-tab="build" class="nav-btn"><span>🏗️</span><span>Town</span></button>
+    <button data-tab="bots" class="nav-btn"><span>🧙</span><span>Players</span></button>
+    <button data-tab="chat" class="nav-btn"><span>💬</span><span>Chat</span></button>
+    <button id="quickRecruitBtn" class="nav-btn join"><span>📣</span><span class="hide-sm">+Join</span></button>
+    <button id="raidBtn" class="nav-btn raid"><span>🐉</span><span class="hide-sm">Raid</span></button>
+  </div>
+</div>
+
+<!-- Slide-up Drawer -->
+<div id="bottomDrawer" class="glass closed">
+  <div class="drawer-head">
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span id="drawerIcon" style="font-size:16px;">🏗️</span>
+      <strong id="drawerTitle" style="font-size:14px;">Town &amp; Village Upgrades</strong>
+    </div>
+    <button id="closeDrawerBtn" style="border:none;background:rgba(255,255,255,0.12);color:#f1f5f9;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Close</button>
+  </div>
+  <div id="drawerContent" class="drawer-body"></div>
+</div>
+
+<div id="toast" class="glass" style="opacity:0;"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const SAVE_KEY = 'aethelgard_kaykit_v1';
+
+// =========================================================================
+// 1. THREE.JS SCENE, CAMERA, LIGHTING & MOBILE CONTROLS
+// =========================================================================
+const sceneWrap = document.getElementById('sceneWrap');
+const overlayCanvas = document.getElementById('overlayCanvas');
+const ctx2d = overlayCanvas.getContext('2d');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+sceneWrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87b8e6);
+scene.fog = new THREE.Fog(0x87b8e6, 58, 155);
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 260);
+camera.position.set(22, 22, 28);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.45;
+controls.minPolarAngle = 0.25;
+controls.minDistance = 10;
+controls.maxDistance = 85;
+controls.target.set(0, 0.5, 0);
+
+// Lights
+const hemiLight = new THREE.HemisphereLight(0xdff2ff, 0x3b5c34, 0.85);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.55);
+sunLight.position.set(35, 52, 28);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 140;
+const dShadow = 52;
+sunLight.shadow.camera.left = -dShadow;
+sunLight.shadow.camera.right = dShadow;
+sunLight.shadow.camera.top = dShadow;
+sunLight.shadow.camera.bottom = -dShadow;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+// =========================================================================
+// 2. LOAD REAL CC0 KAYKIT 3D ASSETS
+// =========================================================================
+const loader = new GLTFLoader();
+const MODELS = {};
+const CHAR_ASSETS = {};
+
+const STATIC_MANIFEST = {
+  castle:     './assets/buildings/building_castle_blue.gltf',
+  tavern:     './assets/buildings/building_tavern_blue.gltf',
+  blacksmith: './assets/buildings/building_blacksmith_blue.gltf',
+  market:     './assets/buildings/building_market_blue.gltf',
+  church:     './assets/buildings/building_church_blue.gltf',
+  tower:      './assets/buildings/building_tower_A_blue.gltf',
+  well:       './assets/buildings/building_well_blue.gltf',
+  homeBlue:   './assets/buildings/building_home_A_blue.gltf',
+  homeBlueB:  './assets/buildings/building_home_B_blue.gltf',
+  lumbermill: './assets/buildings/building_lumbermill_green.gltf',
+  windmill:   './assets/buildings/building_windmill_green.gltf',
+  homeGreen:  './assets/buildings/building_home_A_green.gltf',
+  mine:       './assets/buildings/building_mine_red.gltf',
+  homeRed:    './assets/buildings/building_home_A_red.gltf',
+  watermill:  './assets/buildings/building_watermill_blue.gltf',
+  homeYellow: './assets/buildings/building_home_A_yellow.gltf',
+  treesA:     './assets/nature/trees_A_large.gltf',
+  treesB:     './assets/nature/trees_B_large.gltf',
+  treeSingle: './assets/nature/tree_single_A.gltf',
+  mountainA:  './assets/nature/mountain_A_grass.gltf',
+  mountainB:  './assets/nature/mountain_B_grass.gltf',
+  rockA:      './assets/nature/rock_single_A.gltf',
+  cloud:      './assets/nature/cloud_big.gltf',
+  lily:       './assets/nature/waterlily_A.gltf',
+  tent:       './assets/nature/tent.gltf',
+  barrel:     './assets/nature/barrel.gltf',
+};
+
+const CHAR_MANIFEST = {
+  Knight:       './assets/characters/Knight.glb',
+  Mage:         './assets/characters/Mage.glb',
+  Ranger:       './assets/characters/Rogue_Hooded.glb',
+  Merchant:     './assets/characters/Barbarian.glb',
+  SkelMinion:   './assets/characters/Skeleton_Minion.glb',
+  SkelWarrior:  './assets/characters/Skeleton_Warrior.glb',
+};
+
+function prepShadows(root) {
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+}
+
+async function loadAllAssets() {
+  const staticEntries = Object.entries(STATIC_MANIFEST);
+  const charEntries = Object.entries(CHAR_MANIFEST);
+  const total = staticEntries.length + charEntries.length;
+  let loaded = 0;
+
+  const updateBar = (label) => {
+    const pct = Math.round((loaded / total) * 100);
+    document.getElementById('loadBar').style.width = `${pct}%`;
+    document.getElementById('loadStatus').textContent = `${label} (${pct}%)`;
+  };
+
+  await Promise.all([
+    ...staticEntries.map(([key, url]) =>
+      loader.loadAsync(url).then((gltf) => {
+        prepShadows(gltf.scene);
+        MODELS[key] = gltf.scene;
+        loaded++;
+        updateBar('Loading medieval buildings & nature');
+      })
+    ),
+    ...charEntries.map(([key, url]) =>
+      loader.loadAsync(url).then((gltf) => {
+        prepShadows(gltf.scene);
+        CHAR_ASSETS[key] = { scene: gltf.scene, animations: gltf.animations };
+        loaded++;
+        updateBar('Loading animated 3D heroes & monsters');
+      })
+    ),
+  ]);
+}
+
+// =========================================================================
+// 3. BUILD TERRAIN, ROADS, CITY WALLS & NATURE
+// =========================================================================
+const LOCATIONS = {
+  capital:   { name: 'Aethelgard City', x: 0, z: 0, dist: 28 },
+  oakhaven:  { name: 'Oakhaven Village', x: -24, z: -20, dist: 19 },
+  ironcrag:  { name: 'Ironcrag Outpost', x: 25, z: -20, dist: 19 },
+  mistbrook: { name: 'Mistbrook Hamlet', x: -23, z: 21, dist: 19 },
+  ruins:     { name: 'Shadow Ruins', x: 25, z: 22, dist: 20 },
+  overview:  { name: 'Realm Overview', x: 0, z: 2, dist: 64 },
+};
+
+const CLOUDS = [];
+
+function buildWorldGeometry() {
+  const matGrass = new THREE.MeshStandardMaterial({ color: 0x558b46, roughness: 0.92 });
+  const matDirt  = new THREE.MeshStandardMaterial({ color: 0xb6956c, roughness: 0.95 });
+  const matStone = new THREE.MeshStandardMaterial({ color: 0xb4b1a6, roughness: 0.85 });
+  const matWall  = new THREE.MeshStandardMaterial({ color: 0x8d939e, roughness: 0.8 });
+  const matWater = new THREE.MeshStandardMaterial({ color: 0x2a8bc2, roughness: 0.25, metalness: 0.1 });
+  const matRuins = new THREE.MeshStandardMaterial({ color: 0x4f4a5c, roughness: 0.95 });
+
+  // Floating Fantasy Island Ground
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(104, 3, 104), matGrass);
+  ground.position.y = -1.5;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const earthBase = new THREE.Mesh(new THREE.BoxGeometry(98, 2.5, 98), new THREE.MeshStandardMaterial({ color: 0x6b533b, roughness: 0.95 }));
+  earthBase.position.y = -4.2;
+  scene.add(earthBase);
+
+  // Capital Cobblestone Plaza
+  const plaza = new THREE.Mesh(new THREE.BoxGeometry(23, 0.14, 23), matStone);
+  plaza.position.y = 0.04;
+  plaza.receiveShadow = true;
+  scene.add(plaza);
+
+  // Central KayKit Well
+  const well = MODELS.well.clone();
+  well.scale.setScalar(2.1);
+  scene.add(well);
+
+  // Capital City Walls + 4 Corner KayKit Towers
+  const wR = 12.0;
+  const wallDefs = [
+    [-7.1, -wR, 8.2, 1.1], [7.1, -wR, 8.2, 1.1],
+    [-7.1,  wR, 8.2, 1.1], [7.1,  wR, 8.2, 1.1],
+    [-wR, -7.1, 1.1, 8.2], [-wR, 7.1, 1.1, 8.2],
+    [ wR, -7.1, 1.1, 8.2], [ wR, 7.1, 1.1, 8.2],
+  ];
+  for (const [wx, wz, sx, sz] of wallDefs) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(sx, 2.2, sz), matWall);
+    w.position.set(wx, 1.1, wz);
+    w.castShadow = true; w.receiveShadow = true;
+    scene.add(w);
+  }
+  for (const [tx, tz] of [[-wR,-wR],[wR,-wR],[-wR,wR],[wR,wR]]) {
+    const tw = MODELS.tower.clone();
+    tw.position.set(tx, 0, tz);
+    tw.scale.setScalar(2.4);
+    scene.add(tw);
+  }
+
+  // Roads
+  const addRoad = (x1, z1, x2, z2, width = 2.4) => {
+    const dx = x2 - x1, dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    const road = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, len), matDirt);
+    road.position.set((x1 + x2) / 2, 0.03, (z1 + z2) / 2);
+    road.rotation.y = Math.atan2(dx, dz);
+    road.receiveShadow = true;
+    scene.add(road);
+  };
+  addRoad(0, -12, -24, -20, 2.4);
+  addRoad(0, -12,  25, -20, 2.4);
+  addRoad(-12, 0, -23,  21, 2.4);
+  addRoad(12,  0,  25,  22, 2.1);
+  addRoad(-24, -20, -23, 21, 1.7);
+  addRoad(0, 12, 0, 24, 1.9);
+
+  // Village Ground Pads
+  const addDisc = (x, z, r, mat) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.1, 20), mat);
+    m.position.set(x, 0.02, z);
+    m.receiveShadow = true;
+    scene.add(m);
+  };
+  addDisc(-24, -20, 10.5, new THREE.MeshStandardMaterial({ color: 0x678f46, roughness: 0.95 }));
+  addDisc( 25, -20, 10.5, new THREE.MeshStandardMaterial({ color: 0x7d7a72, roughness: 0.95 }));
+  addDisc(-23,  21, 10.0, new THREE.MeshStandardMaterial({ color: 0x5c8c58, roughness: 0.95 }));
+  addDisc(-30,  27, 7.2, matWater); // Mistbrook Pond
+  addDisc( 25,  22, 11.2, matRuins); // Shadow Ruins
+  addDisc( 14,  18, 5.2, matDirt); // Raider Camp
+  addDisc(  0,  24, 6.4, new THREE.MeshStandardMaterial({ color: 0x488248, roughness: 0.95 }));
+
+  // Mistbrook Waterlilies
+  for (const [lx, lz] of [[-29,25],[-32,28],[-28,29]]) {
+    const l = MODELS.lily.clone();
+    l.position.set(lx, 0.1, lz);
+    l.scale.setScalar(1.8);
+    scene.add(l);
+  }
+
+  // Ironcrag KayKit Mountains
+  for (const [mx, mz, sc, k] of [[34,-28,5.5,'mountainA'],[27,-31,4.8,'mountainB'],[36,-19,4.4,'mountainA'],[20,-32,3.8,'mountainB']]) {
+    const mt = MODELS[k].clone();
+    mt.position.set(mx, 0, mz);
+    mt.scale.setScalar(sc);
+    mt.rotation.y = mx * 0.3;
+    scene.add(mt);
+  }
+
+  // Raider Camp Tents
+  for (const [tx, tz, rot] of [[11.6,19.6,0.6],[16.4,19.2,-0.8]]) {
+    const t = MODELS.tent.clone();
+    t.position.set(tx, 0, tz);
+    t.scale.setScalar(2.2);
+    t.rotation.y = rot;
+    scene.add(t);
+  }
+
+  // Shadow Ruins Pillars & Glowing Crystal
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.8 - (i % 2), 1.1), matRuins);
+    pillar.position.set(25 + Math.cos(a) * 7.8, 1.8, 22 + Math.sin(a) * 7.8);
+    pillar.rotation.y = a;
+    pillar.castShadow = true;
+    scene.add(pillar);
+  }
+  const altarCrystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(1.0, 0),
+    new THREE.MeshStandardMaterial({ color: 0xc026d3, emissive: 0x9333ea, emissiveIntensity: 1.4 })
+  );
+  altarCrystal.position.set(25, 2.2, 22);
+  scene.add(altarCrystal);
+
+  // KayKit Forests & Rocks
+  const treeSpots = [
+    [-35,-27,'treesA'],[-32,-12,'treesB'],[-16,-30,'treesA'],[-36,-5,'treesB'],
+    [-35,8,'treesA'],[-13,16,'treeSingle'],[-11,29,'treesB'],[-34,15,'treesA'],
+    [14,-29,'treesA'],[35,-8,'treesB'],[36,6,'treesA'],[18,35,'treesB'],
+    [8,33,'treeSingle'],[-8,33,'treesA'],[-17,-8,'treeSingle'],[17,-10,'treeSingle'],
+    [-22,-3,'treesB'],[-28,6,'treesA'],[17,8,'treeSingle'],[-14,8,'treeSingle']
+  ];
+  for (let i = 0; i < treeSpots.length; i++) {
+    const [tx, tz, key] = treeSpots[i];
+    const t = MODELS[key].clone();
+    t.position.set(tx, 0, tz);
+    t.scale.setScalar(2.4 + (i % 3) * 0.35);
+    t.rotation.y = i * 1.1;
+    scene.add(t);
+  }
+  for (const [rx, rz] of [[29,-16],[22,-25],[19,14],[-15,-14],[8,21]]) {
+    const r = MODELS.rockA.clone();
+    r.position.set(rx, 0, rz);
+    r.scale.setScalar(2.0);
+    scene.add(r);
+  }
+
+  // Drifting KayKit Clouds
+  const cloudCoords = [[-32,22,-24,3.4,0.65],[12,24,-14,2.8,0.5],[-10,23,18,3.6,0.6],[30,25,22,3.0,0.45]];
+  for (const [cx, cy, cz, sc, sp] of cloudCoords) {
+    const cl = MODELS.cloud.clone();
+    cl.position.set(cx, cy, cz);
+    cl.scale.setScalar(sc);
+    scene.add(cl);
+    CLOUDS.push({ mesh: cl, speed: sp });
+  }
+}
+
+// =========================================================================
+// 4. GAME STATE, BUILDINGS, BOTS, MONSTERS & PERSISTENCE
+// =========================================================================
+const state = {
+  gold: 250,
+  totalGoldEarned: 250,
+  goldHistory: [],
+  simSpeed: 1,
+  showLabels: true,
+  festivalTimer: 0,
+  raidActive: false,
+  selected: null,
+  followBotId: null,
+  activeDrawerTab: null,
+  chat: [],
+  popups: [],
+  projectiles: [],
+};
+
+const BUILDINGS = [
+  { id: 'guild',      model: 'castle',     name: 'Adventurer Guild', icon: '🛡️', desc: '+3 Max Players & faster quests', x: 0,    z: -6.8, rot: 0,      lv: 1, baseCost: 90,  income: 3, zone: 'Aethelgard' },
+  { id: 'tavern',     model: 'tavern',     name: 'Golden Mug Tavern',icon: '🍺', desc: '+2 Max Players, +Gold & fast heal', x: -6.8, z: -2.2, rot: 0.6,    lv: 1, baseCost: 75,  income: 4, zone: 'Aethelgard' },
+  { id: 'blacksmith', model: 'blacksmith', name: 'Ironheart Forge',  icon: '⚒️', desc: '+Bot ATK power & forge fees', x: 6.8,  z: -2.2, rot: -0.6,   lv: 1, baseCost: 110, income: 4, zone: 'Aethelgard' },
+  { id: 'market',     model: 'market',     name: 'Grand Market',     icon: '⚖️', desc: 'Multiplies all trade & loot gold', x: 0,    z: 6.6,  rot: Math.PI,lv: 1, baseCost: 100, income: 5, zone: 'Aethelgard' },
+  { id: 'spire',      model: 'church',     name: 'Arcane Sanctuary', icon: '🔮', desc: '+Bot XP gain & magic buffs', x: 6.8,  z: 5.8,  rot: -2.4,   lv: 1, baseCost: 150, income: 5, zone: 'Aethelgard' },
+  { id: 'oakhaven',   model: 'windmill',   name: 'Oakhaven Village', icon: '🌲', desc: '+2 Max Players & timber caravans', x: -24,  z: -20,  rot: 0.4,    lv: 1, baseCost: 130, income: 6, zone: 'Oakhaven' },
+  { id: 'ironcrag',   model: 'mine',       name: 'Ironcrag Outpost', icon: '⛏️', desc: '+2 Max Players & rich ore haul', x: 25,   z: -20,  rot: -0.4,   lv: 1, baseCost: 160, income: 7, zone: 'Ironcrag' },
+  { id: 'mistbrook',  model: 'watermill',  name: 'Mistbrook Hamlet', icon: '🌊', desc: '+2 Max Players & potion trade', x: -23,  z: 21,   rot: 0.6,    lv: 1, baseCost: 145, income: 6, zone: 'Mistbrook' },
+];
+
+const ANNEX_SLOTS = {
+  oakhaven:  [[-28.5,-18,0.6,'lumbermill'], [-20.5,-25.5,-0.5,'homeGreen'], [-28,-24.5,0.2,'homeYellow']],
+  ironcrag:  [[29.5,-16,-0.6,'homeRed'], [20,-24,0.5,'homeRed'], [29.5,-23,-0.2,'homeYellow']],
+  mistbrook: [[-18.5,24,-0.5,'homeBlue'], [-26,16,0.4,'homeGreen'], [-19,17,-0.8,'homeYellow']],
+  tavern:    [[-7.2, 5.2, 0.8,'homeBlue'], [-8.2, 1.8, 1.2,'homeBlueB']],
+};
+
+function getBuilding(id) { return BUILDINGS.find(b => b.id === id); }
+function getUpgradeCost(b) { return Math.floor(b.baseCost * Math.pow(1.52, b.lv - 1)); }
+function getRecruitCost() { return Math.floor(45 + BOTS.length * 12); }
+function getMaxBots() {
+  const g = getBuilding('guild').lv;
+  const t = getBuilding('tavern').lv;
+  const v = getBuilding('oakhaven').lv + getBuilding('ironcrag').lv + getBuilding('mistbrook').lv - 3;
+  return Math.min(60, 10 + g * 3 + t * 2 + v * 2);
+}
+function getRealmLevel() {
+  const sum = BUILDINGS.reduce((s, b) => s + b.lv, 0);
+  return Math.max(1, Math.floor((sum - 5) / 3) + 1);
+}
+
+function syncBuildingVisuals() {
+  for (const b of BUILDINGS) {
+    if (!b.mesh) {
+      b.mesh = MODELS[b.model].clone();
+      b.mesh.position.set(b.x, 0, b.z);
+      b.mesh.rotation.y = b.rot;
+      scene.add(b.mesh);
+      b.annexMeshes = [];
+    }
+    const sc = 2.55 * (1 + Math.min(0.32, (b.lv - 1) * 0.055));
+    b.mesh.scale.setScalar(sc);
+
+    const slots = ANNEX_SLOTS[b.id];
+    if (slots) {
+      const targetCount = Math.min(slots.length, b.lv - 1);
+      while (b.annexMeshes.length < targetCount) {
+        const [ax, az, arot, mKey] = slots[b.annexMeshes.length];
+        const m = MODELS[mKey].clone();
+        m.position.set(ax, 0, az);
+        m.rotation.y = arot;
+        m.scale.setScalar(2.15);
+        scene.add(m);
+        b.annexMeshes.push(m);
+      }
+    }
+  }
+}
+
+function showToast(msg, ms = 4200) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, ms);
+}
+
+function addGold(amount, x, y, z, label) {
+  const mult = (state.festivalTimer > 0 ? 2 : 1) * (1 + (getBuilding('market').lv - 1) * 0.2);
+  const finalAmt = Math.max(1, Math.round(amount * mult));
+  state.gold += finalAmt;
+  state.totalGoldEarned += finalAmt;
+  state.goldHistory.push({ t: performance.now(), amt: finalAmt });
+  if (x !== undefined) spawnPopup(x, y || 2.3, z, label || `+${finalAmt}g`, '#fbbf24');
+}
+
+function spawnPopup(x, y, z, text, color = '#ffffff') {
+  state.popups.push({ x, y, z, text, color, life: 1.45, maxLife: 1.45 });
+  if (state.popups.length > 50) state.popups.shift();
+}
+
+const PROJ_GEO = new THREE.OctahedronGeometry(0.22, 0);
+const PROJ_MATS = {
+  magic: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+  heal:  new THREE.MeshBasicMaterial({ color: 0x4ade80 }),
+  arrow: new THREE.MeshBasicMaterial({ color: 0xfbbf24 }),
+};
+function spawnProjectile(x, y, z, tx, ty, tz, kind) {
+  const mesh = new THREE.Mesh(PROJ_GEO, PROJ_MATS[kind] || PROJ_MATS.magic);
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  state.projectiles.push({ mesh, x, y, z, tx, ty, tz, t: 0, dur: 0.32 });
+}
+
+function pushChat(channel, sender, msg) {
+  const colors = { Town: '#e2e8f0', Party: '#60a5fa', Trade: '#fbbf24', World: '#f472b6' };
+  state.chat.unshift({
+    channel, sender, msg,
+    color: colors[channel] || '#e2e8f0',
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  });
+  if (state.chat.length > 60) state.chat.pop();
+  renderMiniChat();
+  if (state.activeDrawerTab === 'chat') renderDrawer();
+}
+
+// =========================================================================
+// 5. ANIMATED CHARACTER HELPER (THREE.AnimationMixer + SkeletonUtils)
+// =========================================================================
+function createAnimatedUnit(assetKey, scale = 0.8) {
+  const asset = CHAR_ASSETS[assetKey];
+  const root = SkeletonUtils.clone(asset.scene);
+  root.scale.setScalar(scale);
+  scene.add(root);
+
+  const mixer = new THREE.AnimationMixer(root);
+  const actions = {};
+  const findClip = (names) => asset.animations.find(a => names.includes(a.name)) || asset.animations[0];
+
+  const map = {
+    idle:   findClip(['Idle', 'Unarmed_Idle']),
+    walk:   findClip(['Walking_A', 'Walking_B', 'Running_A']),
+    run:    findClip(['Running_A', 'Walking_A']),
+    attack: findClip(['1H_Melee_Attack_Chop', '2H_Melee_Attack_Chop', 'Unarmed_Melee_Attack_Punch_A']),
+    cast:   findClip(['Spellcast_Shoot', '1H_Ranged_Shoot', '1H_Melee_Attack_Chop']),
+    cheer:  findClip(['Cheer', 'Jump_Idle', 'Idle']),
+  };
+  for (const [k, clip] of Object.entries(map)) {
+    if (clip) actions[k] = mixer.clipAction(clip);
+  }
+  const ctrl = {
+    root, mixer, actions, current: null,
+    play(name) {
+      if (this.current === name || !this.actions[name]) return;
+      const next = this.actions[name];
+      if (this.current && this.actions[this.current]) {
+        this.actions[this.current].fadeOut(0.18);
+      }
+      next.reset().fadeIn(0.18).play();
+      this.current = name;
+    }
+  };
+  ctrl.play('idle');
+  return ctrl;
+}
+
+// Monsters
+const MONSTERS = [];
+let monsterIdSeq = 1;
+function spawnMonster(kind, homeX, homeZ) {
+  const cfg = {
+    minion: { name: 'Bone Scout',   asset: 'SkelMinion',  scale: 0.72, lv: 1, maxHp: 40,  atk: 4,  xp: 20,  gold: 12 },
+    raider: { name: 'Crypt Raider', asset: 'SkelWarrior', scale: 0.85, lv: 3, maxHp: 82,  atk: 9,  xp: 45,  gold: 28 },
+    boss:   { name: 'Dread Knight', asset: 'SkelWarrior', scale: 1.45, lv: 6, maxHp: 300, atk: 18, xp: 160, gold: 120 },
+  }[kind];
+  const a = Math.random() * Math.PI * 2;
+  const r = kind === 'boss' ? 1.4 : 1.8 + Math.random() * 2.8;
+  const x = homeX + Math.cos(a) * r, z = homeZ + Math.sin(a) * r;
+  const anim = createAnimatedUnit(cfg.asset, cfg.scale);
+  anim.root.position.set(x, 0, z);
+  MONSTERS.push({
+    id: monsterIdSeq++, kind, ...cfg, hp: cfg.maxHp,
+    homeX, homeZ, x, z, rot: Math.random() * Math.PI * 2,
+    respawn: 0, anim,
+  });
+}
+
+// Bots
+const BOT_NAMES = [
+  'SirBramble','LunaSpark','KaelBlade','MiloCraft','TessaHeal','VexShadow','Pippin','AldenForge',
+  'NyxFrost','BramIron','Elowen','Garrick','SeraLight','ZaneBow','OrenGold','FayeWind',
+  'ThornOak','CyrusMage','LyraStar','Rowan','DaxSlayer','MiraBrew','Korr','ViviHex',
+  'Asher','Freya','Bodin','Riven','Talia','Soren','Kira','Wren','Orin','Lina','Balthazar',
+  'Zara','Joren','Nola','Caelum','Petra','Vance','Iris','Marek','Sylvie','Dorian','Yara'
+];
+const CLASSES = [
+  { name: 'Knight',   asset: 'Knight',   icon: '⚔️', hp: 115, atk: 13, speed: 4.3, role: 'tank' },
+  { name: 'Mage',     asset: 'Mage',     icon: '🔮', hp: 78,  atk: 18, speed: 4.4, role: 'dps' },
+  { name: 'Ranger',   asset: 'Ranger',   icon: '🏹', hp: 88,  atk: 15, speed: 4.9, role: 'dps' },
+  { name: 'Healer',   asset: 'Mage',     icon: '✨', hp: 88,  atk: 10, speed: 4.5, role: 'support' },
+  { name: 'Merchant', asset: 'Merchant', icon: '🎒', hp: 95,  atk: 9,  speed: 4.6, role: 'trade' },
+];
+
+const BOTS = [];
+let botIdSeq = 1;
+function createBot(forceClass, spawnAtGate = false, savedData = null) {
+  const cls = CLASSES.find(c => c.name === (savedData?.cls || forceClass)) || CLASSES[BOTS.length % CLASSES.length];
+  const used = new Set(BOTS.map(b => b.name));
+  const name = savedData?.name || BOT_NAMES.find(n => !used.has(n)) || `Hero_${botIdSeq}`;
+  let sx, sz;
+  if (spawnAtGate) {
+    const gates = [[0,-17],[0,17],[-17,0],[17,0]];
+    const g = gates[Math.floor(Math.random() * gates.length)];
+    sx = g[0] + (Math.random() - 0.5) * 1.5;
+    sz = g[1] + (Math.random() - 0.5) * 1.5;
+  } else {
+    const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 5.5;
+    sx = Math.cos(a) * r; sz = Math.sin(a) * r;
+  }
+  const lv = savedData?.lv || 1;
+  const maxHp = cls.hp + (lv - 1) * 20;
+  const anim = createAnimatedUnit(cls.asset, 0.78);
+  anim.root.position.set(sx, 0, sz);
+
+  const bot = {
+    id: botIdSeq++, name, cls: cls.name, icon: cls.icon, role: cls.role,
+    lv, xp: savedData?.xp || 0, xpNext: Math.floor(50 * Math.pow(1.45, lv - 1)),
+    maxHp, hp: maxHp, baseAtk: cls.atk + (lv - 1) * 4, speed: cls.speed,
+    x: sx, z: sz, tx: 0, tz: 0, rot: 0,
+    state: spawnAtGate ? 'ARRIVING' : 'IDLE',
+    goalText: spawnAtGate ? 'Entering Aethelgard!' : 'Hanging out in Aethelgard',
+    timer: 0.6 + Math.random() * 2.5,
+    targetMonsterId: null, targetBuildingId: null,
+    kills: savedData?.kills || 0, goldEarned: savedData?.goldEarned || 0,
+    bubble: null, bubbleTimer: 0, atkCooldown: 0, anim,
+  };
+  BOTS.push(bot);
+  return bot;
+}
+
+// Save & Load
+function saveGame() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v: 1, savedAt: Date.now(), gold: state.gold, totalGoldEarned: state.totalGoldEarned,
+      buildings: BUILDINGS.map(b => ({ id: b.id, lv: b.lv })),
+      bots: BOTS.map(b => ({ name: b.name, cls: b.cls, lv: b.lv, xp: b.xp, kills: b.kills, goldEarned: b.goldEarned })),
+    }));
+  } catch (e) {}
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.buildings)) return false;
+    state.gold = Number(data.gold) || 250;
+    state.totalGoldEarned = Number(data.totalGoldEarned) || state.gold;
+    for (const sb of data.buildings) {
+      const b = getBuilding(sb.id);
+      if (b && sb.lv > 1) b.lv = sb.lv;
+    }
+    if (Array.isArray(data.bots) && data.bots.length) {
+      for (const sb of data.bots) createBot(sb.cls, false, sb);
+    }
+    const awaySec = Math.min(8 * 3600, Math.floor((Date.now() - (data.savedAt || Date.now())) / 1000));
+    if (awaySec >= 15) {
+      const rate = BUILDINGS.reduce((s, b) => s + b.income * b.lv, 0) * 0.25;
+      const earned = Math.round(rate * awaySec);
+      if (earned > 0) {
+        state.gold += earned;
+        showToast(`Welcome back! Earned +${formatNum(earned)}g while away`, 6000);
+        pushChat('World', 'Idle', `Town earned +${formatNum(earned)}g while you were away!`);
+      }
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
+function botSay(bot, text, channel) {
+  bot.bubble = text; bot.bubbleTimer = 3.8;
+  if (channel) pushChat(channel, bot.name, text);
+}
+
+function giveBotXp(bot, xp) {
+  const mult = (state.festivalTimer > 0 ? 2 : 1) * (1 + (getBuilding('spire').lv - 1) * 0.2);
+  bot.xp += Math.round(xp * mult);
+  while (bot.xp >= bot.xpNext) {
+    bot.xp -= bot.xpNext; bot.lv++;
+    bot.xpNext = Math.floor(bot.xpNext * 1.45);
+    bot.maxHp += 20; bot.hp = bot.maxHp; bot.baseAtk += 4;
+    spawnPopup(bot.x, 2.7, bot.z, `LVL ${bot.lv}!`, '#38bdf8');
+    botSay(bot, `Ding! Level ${bot.lv}!`, 'Town');
+  }
+}
+
+function pickNextGoal(bot) {
+  if (bot.hp < bot.maxHp * 0.45) {
+    const tav = getBuilding('tavern');
+    bot.state = 'GO_REST'; bot.targetBuildingId = 'tavern';
+    bot.tx = tav.x + (Math.random() - 0.5) * 2.5; bot.tz = tav.z + 2.8;
+    bot.goalText = 'Heading to Tavern to heal';
+    return;
+  }
+  if (state.raidActive && bot.role !== 'trade') {
+    const boss = MONSTERS.find(m => m.kind === 'boss' && m.respawn <= 0);
+    if (boss) { bot.state = 'HUNT'; bot.targetMonsterId = boss.id; bot.goalText = 'Raiding Dread Knight!'; return; }
+  }
+  if (bot.role === 'trade' || Math.random() < 0.22) {
+    const villages = ['oakhaven', 'ironcrag', 'mistbrook'];
+    const vId = villages[Math.floor(Math.random() * villages.length)];
+    const v = getBuilding(vId);
+    bot.state = 'CARAVAN_OUT'; bot.targetBuildingId = vId;
+    bot.tx = v.x + (Math.random() - 0.5) * 3; bot.tz = v.z + 3.2;
+    bot.goalText = `Trading at ${v.name}`;
+    if (Math.random() < 0.25) botSay(bot, `Caravan to ${v.zone}!`, Math.random() < 0.4 ? 'Trade' : null);
+    return;
+  }
+  const r = Math.random();
+  if (r < 0.20) {
+    const bId = Math.random() < 0.6 ? 'blacksmith' : 'spire';
+    const b = getBuilding(bId);
+    bot.state = 'VISIT_SHOP'; bot.targetBuildingId = bId;
+    bot.tx = b.x + (Math.random() - 0.5) * 2.5; bot.tz = b.z + 2.8;
+    bot.goalText = bId === 'blacksmith' ? 'Upgrading gear at Forge' : 'Studying at Arcane Sanctuary';
+  } else if (r < 0.72) {
+    const alive = MONSTERS.filter(m => m.respawn <= 0);
+    let pool = alive.filter(m => bot.lv >= 4 ? (m.kind === 'boss' || m.kind === 'raider') : bot.lv >= 2 ? m.kind !== 'boss' : m.kind === 'minion');
+    if (!pool.length) pool = alive;
+    if (pool.length) {
+      const target = pool[Math.floor(Math.random() * pool.length)];
+      bot.state = 'HUNT'; bot.targetMonsterId = target.id;
+      bot.goalText = `Hunting ${target.name}`;
+      if (target.kind === 'boss' && Math.random() < 0.45) botSay(bot, 'LFG Shadow Ruins boss!', 'Party');
+      return;
+    }
+  } else {
+    bot.state = 'SOCIAL';
+    const a = Math.random() * Math.PI * 2;
+    bot.tx = Math.cos(a) * (3.5 + Math.random() * 4.5);
+    bot.tz = Math.sin(a) * (3.5 + Math.random() * 4.5);
+    bot.timer = 2.5 + Math.random() * 3.5;
+    bot.goalText = 'Chatting in Aethelgard Plaza';
+  }
+}
+
+function moveTowards(entity, tx, tz, speed, dt) {
+  const dx = tx - entity.x, dz = tz - entity.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.3) return true;
+  const step = Math.min(dist, speed * dt);
+  entity.x += (dx / dist) * step;
+  entity.z += (dz / dist) * step;
+  entity.rot = Math.atan2(dx, dz);
+  return dist - step < 0.3;
+}
+
+function recruitBot(forceClass) {
+  if (BOTS.length >= getMaxBots()) {
+    showToast('Town full! Upgrade Guild, Tavern, or Villages for more slots.');
+    return false;
+  }
+  const cost = getRecruitCost();
+  if (state.gold < cost) {
+    showToast(`Need ${formatNum(cost)}g to recruit a new player!`);
+    return false;
+  }
+  state.gold -= cost;
+  const nb = createBot(forceClass, true);
+  botSay(nb, 'Just logged in! Love this city!', 'Town');
+  pushChat('World', 'Joined', `${nb.icon} ${nb.name} (${nb.cls}) joined Aethelgard!`);
+  spawnPopup(nb.x, 2.7, nb.z, 'NEW PLAYER!', '#4ade80');
+  saveGame(); updateHUD();
+  if (state.activeDrawerTab === 'bots') renderDrawer();
+  return true;
+}
+
+// =========================================================================
+// 6. SIMULATION STEP
+// =========================================================================
+let passiveTick = 0, autoSaveTick = 0;
+function updateSimulation(dt) {
+  const sdt = dt * state.simSpeed;
+  if (state.festivalTimer > 0) {
+    state.festivalTimer = Math.max(0, state.festivalTimer - dt);
+    updateFestivalUI();
+  }
+
+  for (const c of CLOUDS) {
+    c.mesh.position.x += c.speed * sdt;
+    if (c.mesh.position.x > 55) c.mesh.position.x = -55;
+  }
+
+  autoSaveTick += dt;
+  if (autoSaveTick >= 6) { autoSaveTick = 0; saveGame(); }
+
+  passiveTick += sdt;
+  if (passiveTick >= 2.5) {
+    passiveTick -= 2.5;
+    let total = 0;
+    for (const b of BUILDINGS) total += b.income * b.lv;
+    addGold(Math.round(total * 0.38));
+    if (BOTS.length < getMaxBots() && Math.random() < 0.4) {
+      const nb = createBot(null, true);
+      pushChat('World', 'Joined', `${nb.icon} ${nb.name} (${nb.cls}) arrived at Aethelgard!`);
+      botSay(nb, 'Just joined the server! Hey all!', 'Town');
+    }
+  }
+
+  // Monsters
+  for (const m of MONSTERS) {
+    m.anim.mixer.update(sdt);
+    if (m.respawn > 0) {
+      m.anim.root.visible = false;
+      m.respawn -= sdt;
+      if (m.respawn <= 0) {
+        m.hp = m.maxHp;
+        m.x = m.homeX + (Math.random() - 0.5) * 3;
+        m.z = m.homeZ + (Math.random() - 0.5) * 3;
+        m.anim.root.visible = true;
+        if (m.kind === 'boss') pushChat('World', 'Alert', 'Dread Knight has respawned at Shadow Ruins!');
+      }
+    } else {
+      m.anim.root.visible = true;
+      m.anim.root.position.set(m.x, 0, m.z);
+      m.anim.root.rotation.y = m.rot;
+    }
+  }
+
+  // Projectiles
+  for (let i = state.projectiles.length - 1; i >= 0; i--) {
+    const p = state.projectiles[i];
+    p.t += sdt;
+    const u = Math.min(1, p.t / p.dur);
+    p.mesh.position.set(
+      p.x + (p.tx - p.x) * u,
+      p.y + (p.ty - p.y) * u + Math.sin(u * Math.PI) * 0.9,
+      p.z + (p.tz - p.z) * u
+    );
+    if (p.t >= p.dur) {
+      scene.remove(p.mesh);
+      state.projectiles.splice(i, 1);
+    }
+  }
+
+  // Bots
+  const forgeBonus = (getBuilding('blacksmith').lv - 1) * 4;
+  for (const bot of BOTS) {
+    bot.anim.mixer.update(sdt);
+    if (bot.bubbleTimer > 0) { bot.bubbleTimer -= dt; if (bot.bubbleTimer <= 0) bot.bubble = null; }
+    if (bot.atkCooldown > 0) bot.atkCooldown -= sdt;
+
+    let animState = state.festivalTimer > 0 && bot.state === 'SOCIAL' ? 'cheer' : 'idle';
+
+    if (bot.state === 'ARRIVING') {
+      animState = 'run';
+      if (moveTowards(bot, 0, 2.5, bot.speed, sdt)) pickNextGoal(bot);
+    } else if (bot.state === 'IDLE') {
+      bot.timer -= sdt;
+      if (bot.timer <= 0) pickNextGoal(bot);
+    } else if (bot.state === 'SOCIAL') {
+      const arrived = moveTowards(bot, bot.tx, bot.tz, bot.speed * 0.72, sdt);
+      if (!arrived) animState = 'walk';
+      else {
+        bot.timer -= sdt;
+        if (Math.random() < 0.0028 * state.simSpeed) {
+          const lines = [
+            'Anyone seen the Dread Knight?', 'Selling wolf pelts 15g!',
+            'This city looks awesome!', 'GG nice run earlier!',
+            'Ironheart Forge gear is OP', 'WTB Mana Potions x5'
+          ];
+          botSay(bot, lines[Math.floor(Math.random() * lines.length)], Math.random() < 0.3 ? 'Town' : null);
+        }
+        if (bot.timer <= 0) pickNextGoal(bot);
+      }
+    } else if (bot.state === 'GO_REST') {
+      animState = 'run';
+      if (moveTowards(bot, bot.tx, bot.tz, bot.speed, sdt)) {
+        bot.state = 'RESTING';
+        bot.timer = Math.max(1.2, 3.2 - getBuilding('tavern').lv * 0.35);
+        bot.goalText = 'Resting at Golden Mug Tavern';
+      }
+    } else if (bot.state === 'RESTING') {
+      bot.hp = Math.min(bot.maxHp, bot.hp + bot.maxHp * 0.4 * sdt);
+      bot.timer -= sdt;
+      if (bot.timer <= 0) {
+        bot.hp = bot.maxHp;
+        const fee = 6 + getBuilding('tavern').lv * 5;
+        addGold(fee, bot.x, 2.4, bot.z, `+${fee}g 🍺`);
+        pickNextGoal(bot);
+      }
+    } else if (bot.state === 'VISIT_SHOP') {
+      animState = 'walk';
+      if (moveTowards(bot, bot.tx, bot.tz, bot.speed, sdt)) {
+        const b = getBuilding(bot.targetBuildingId);
+        const fee = 8 + b.lv * 6;
+        addGold(fee, bot.x, 2.4, bot.z, `+${fee}g`);
+        if (bot.targetBuildingId === 'spire') giveBotXp(bot, 14);
+        bot.state = 'IDLE'; bot.timer = 1.4;
+      }
+    } else if (bot.state === 'CARAVAN_OUT') {
+      animState = 'walk';
+      if (moveTowards(bot, bot.tx, bot.tz, bot.speed * 0.92, sdt)) {
+        const mkt = getBuilding('market');
+        bot.state = 'CARAVAN_BACK';
+        bot.tx = mkt.x + (Math.random() - 0.5) * 3; bot.tz = mkt.z + 2.5;
+        bot.goalText = 'Delivering cargo to Aethelgard';
+      }
+    } else if (bot.state === 'CARAVAN_BACK') {
+      animState = 'walk';
+      if (moveTowards(bot, bot.tx, bot.tz, bot.speed * 0.9, sdt)) {
+        const v = getBuilding(bot.targetBuildingId);
+        const pay = 15 + v.lv * 11;
+        bot.goldEarned += pay;
+        addGold(pay, bot.x, 2.4, bot.z, `+${pay}g 📦`);
+        giveBotXp(bot, 16);
+        bot.state = 'IDLE'; bot.timer = 1.5;
+      }
+    } else if (bot.state === 'HUNT') {
+      const m = MONSTERS.find(mon => mon.id === bot.targetMonsterId);
+      if (!m || m.respawn > 0) { bot.state = 'IDLE'; bot.timer = 0.8; continue; }
+      const range = (bot.cls === 'Mage' || bot.cls === 'Ranger' || bot.cls === 'Healer') ? 4.2 : 2.1;
+      const dist = Math.hypot(m.x - bot.x, m.z - bot.z);
+      if (dist > range) {
+        animState = 'run';
+        moveTowards(bot, m.x, m.z, bot.speed * 1.05, sdt);
+      } else {
+        bot.rot = Math.atan2(m.x - bot.x, m.z - bot.z);
+        m.rot = Math.atan2(bot.x - m.x, bot.z - m.z);
+        animState = (bot.cls === 'Mage' || bot.cls === 'Healer' || bot.cls === 'Ranger') ? 'cast' : 'attack';
+        m.anim.play('attack');
+
+        if (bot.cls === 'Healer' && bot.atkCooldown <= 0) {
+          const wounded = BOTS.find(o => o.hp < o.maxHp * 0.72 && Math.hypot(o.x - bot.x, o.z - bot.z) < 7);
+          if (wounded) {
+            const heal = 24 + bot.lv * 5;
+            wounded.hp = Math.min(wounded.maxHp, wounded.hp + heal);
+            spawnProjectile(bot.x, 1.4, bot.z, wounded.x, 1.2, wounded.z, 'heal');
+            spawnPopup(wounded.x, 2.4, wounded.z, `+${heal} HP`, '#4ade80');
+            bot.atkCooldown = 1.35;
+            continue;
+          }
+        }
+        if (bot.atkCooldown <= 0) {
+          const dmg = Math.round((bot.baseAtk + forgeBonus) * (0.85 + Math.random() * 0.35));
+          m.hp -= dmg;
+          bot.atkCooldown = 0.95;
+          if (bot.cls === 'Mage') spawnProjectile(bot.x, 1.4, bot.z, m.x, 1.0, m.z, 'magic');
+          else if (bot.cls === 'Ranger') spawnProjectile(bot.x, 1.2, bot.z, m.x, 1.0, m.z, 'arrow');
+          else if (bot.cls === 'Healer') spawnProjectile(bot.x, 1.4, bot.z, m.x, 1.0, m.z, 'heal');
+          spawnPopup(m.x + (Math.random()-0.5)*0.5, 2.2, m.z, `-${dmg}`, '#f87171');
+
+          if (m.hp > 0) {
+            bot.hp = Math.max(5, bot.hp - Math.max(2, m.atk - Math.floor(bot.lv * 1.2)));
+          } else {
+            m.respawn = m.kind === 'boss' ? 28 : 10;
+            bot.kills++; bot.goldEarned += m.gold;
+            addGold(m.gold, m.x, 2.5, m.z, `+${m.gold}g ⚔️`);
+            giveBotXp(bot, m.xp);
+            if (m.kind === 'boss') {
+              state.raidActive = false;
+              pushChat('World', 'Victory', `${bot.name} & raid party defeated the Dread Knight!`);
+              botSay(bot, 'BOSS DOWN!! GG!!', 'Party');
+            }
+            pickNextGoal(bot);
+          }
+        }
+      }
+    }
+
+    bot.anim.play(animState);
+    bot.anim.root.position.set(bot.x, 0, bot.z);
+    bot.anim.root.rotation.y = bot.rot;
+  }
+
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const p = state.popups[i];
+    p.life -= dt; p.y += dt * 1.15;
+    if (p.life <= 0) state.popups.splice(i, 1);
+  }
+  const now = performance.now();
+  while (state.goldHistory.length && now - state.goldHistory[0].t > 6000) state.goldHistory.shift();
+}
+
+// =========================================================================
+// 7. 2D SCREEN-SPACE OVERLAY (NAMEPLATES, BUBBLES, HP BARS) & TAPPING
+// =========================================================================
+const projVec = new THREE.Vector3();
+function project3D(x, y, z) {
+  projVec.set(x, y, z).project(camera);
+  if (projVec.z > 1) return null;
+  const dist = camera.position.distanceTo(new THREE.Vector3(x, y, z));
+  return {
+    x: (projVec.x * 0.5 + 0.5) * window.innerWidth,
+    y: (-projVec.y * 0.5 + 0.5) * window.innerHeight,
+    dist,
+  };
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function renderOverlay() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth, h = window.innerHeight;
+  if (overlayCanvas.width !== Math.floor(w * dpr) || overlayCanvas.height !== Math.floor(h * dpr)) {
+    overlayCanvas.width = Math.floor(w * dpr);
+    overlayCanvas.height = Math.floor(h * dpr);
+  }
+  ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx2d.clearRect(0, 0, w, h);
+  ctx2d.textAlign = 'center';
+
+  if (state.showLabels) {
+    for (const b of BUILDINGS) {
+      const p = project3D(b.x, 5.2 + b.lv * 0.25, b.z);
+      if (!p || p.dist > 82) continue;
+      ctx2d.font = 'bold 10px -apple-system, sans-serif';
+      const txt = `${b.icon} ${b.name} Lv.${b.lv}`;
+      const tw = ctx2d.measureText(txt).width + 10;
+      ctx2d.fillStyle = 'rgba(13, 20, 34, 0.72)';
+      roundRect(ctx2d, p.x - tw/2, p.y - 11, tw, 16, 6);
+      ctx2d.fill();
+      ctx2d.fillStyle = '#e2e8f0';
+      ctx2d.fillText(txt, p.x, p.y + 0.5);
+    }
+  }
+
+  for (const m of MONSTERS) {
+    if (m.respawn > 0) continue;
+    const p = project3D(m.x, m.kind === 'boss' ? 4.2 : 2.3, m.z);
+    if (!p || p.dist > 68) continue;
+    const bw = m.kind === 'boss' ? 58 : 32;
+    ctx2d.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx2d.fillRect(p.x - bw/2, p.y, bw, 5);
+    ctx2d.fillStyle = m.kind === 'boss' ? '#e879f9' : '#ef4444';
+    ctx2d.fillRect(p.x - bw/2 + 1, p.y + 1, (bw - 2) * Math.max(0, m.hp / m.maxHp), 3);
+    if (m.kind === 'boss') {
+      ctx2d.font = 'bold 10px -apple-system, sans-serif';
+      ctx2d.fillStyle = '#f5d0fe';
+      ctx2d.fillText(`💀 ${m.name} Lv.${m.lv}`, p.x, p.y - 4);
+    }
+  }
+
+  for (const bot of BOTS) {
+    const p = project3D(bot.x, 2.35, bot.z);
+    if (!p || p.dist > 64) continue;
+    const isSel = state.selected?.type === 'bot' && state.selected.id === bot.id;
+    if (state.showLabels || isSel) {
+      ctx2d.font = isSel ? 'bold 11px -apple-system, sans-serif' : '600 10px -apple-system, sans-serif';
+      ctx2d.fillStyle = isSel ? '#fde047' : '#ffffff';
+      ctx2d.shadowColor = 'rgba(0,0,0,0.9)'; ctx2d.shadowBlur = 3;
+      ctx2d.fillText(`${bot.name} [${bot.lv}]`, p.x, p.y);
+      ctx2d.shadowBlur = 0;
+      if (bot.hp < bot.maxHp || isSel) {
+        const bw = 30;
+        ctx2d.fillStyle = 'rgba(0,0,0,0.65)';
+        ctx2d.fillRect(p.x - bw/2, p.y + 3, bw, 4);
+        ctx2d.fillStyle = '#4ade80';
+        ctx2d.fillRect(p.x - bw/2 + 1, p.y + 4, (bw - 2) * (bot.hp / bot.maxHp), 2);
+      }
+    }
+    if (bot.bubble && p.dist < 52) {
+      ctx2d.font = '600 10px -apple-system, sans-serif';
+      const tw = Math.min(180, ctx2d.measureText(bot.bubble).width + 14);
+      const by = p.y - 26;
+      ctx2d.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      roundRect(ctx2d, p.x - tw/2, by, tw, 18, 8);
+      ctx2d.fill();
+      ctx2d.fillStyle = '#0f172a';
+      ctx2d.fillText(bot.bubble, p.x, by + 12.5, tw - 10);
+    }
+  }
+
+  for (const pop of state.popups) {
+    const p = project3D(pop.x, pop.y, pop.z);
+    if (!p) continue;
+    ctx2d.globalAlpha = Math.min(1, pop.life / pop.maxLife * 1.4);
+    ctx2d.font = 'bold 12px -apple-system, sans-serif';
+    ctx2d.fillStyle = pop.color;
+    ctx2d.shadowColor = 'rgba(0,0,0,0.9)'; ctx2d.shadowBlur = 4;
+    ctx2d.fillText(pop.text, p.x, p.y);
+    ctx2d.shadowBlur = 0; ctx2d.globalAlpha = 1;
+  }
+}
+
+// Tap selection on canvas
+let tapDown = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { tapDown = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!tapDown) return;
+  if (Math.hypot(e.clientX - tapDown.x, e.clientY - tapDown.y) < 8) {
+    let best = null, bestDist = 36;
+    for (const bot of BOTS) {
+      const p = project3D(bot.x, 1.2, bot.z);
+      if (!p) continue;
+      const d = Math.hypot(p.x - e.clientX, p.y - e.clientY);
+      if (d < bestDist) { bestDist = d; best = { type: 'bot', id: bot.id }; }
+    }
+    for (const b of BUILDINGS) {
+      const p = project3D(b.x, 2.2, b.z);
+      if (!p) continue;
+      const d = Math.hypot(p.x - e.clientX, p.y - e.clientY);
+      if (d < bestDist + 16) { bestDist = d; best = { type: 'building', id: b.id }; }
+    }
+    state.selected = best;
+    if (!best) state.followBotId = null;
+    updateInspector();
+  }
+  tapDown = null;
+});
+
+// Smooth Camera Focus
+let camLerpTarget = null;
+function focusLocation(key) {
+  const loc = LOCATIONS[key];
+  if (!loc) return;
+  state.followBotId = null;
+  camLerpTarget = { x: loc.x, z: loc.z, dist: loc.dist };
+  document.querySelectorAll('.loc-btn').forEach(b => b.classList.toggle('active', b.dataset.loc === key));
+}
+
+// =========================================================================
+// 8. UI RENDERING & EVENTS
+// =========================================================================
+function formatNum(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e4) return (n / 1e3).toFixed(1) + 'k';
+  return Math.floor(n).toLocaleString();
+}
+
+function updateHUD() {
+  document.getElementById('goldDisplay').textContent = formatNum(state.gold);
+  const sum = state.goldHistory.reduce((s, e) => s + e.amt, 0);
+  document.getElementById('gpsDisplay').textContent = `+${(sum / 6).toFixed(1)}/s`;
+  document.getElementById('popDisplay').textContent = `${BOTS.length}/${getMaxBots()}`;
+  document.getElementById('repDisplay').textContent = `Lv ${getRealmLevel()}`;
+  if (state.selected) updateInspector();
+}
+
+function updateFestivalUI() {
+  const btn = document.getElementById('festivalBtn');
+  const txt = document.getElementById('festivalText');
+  if (state.festivalTimer > 0) {
+    btn.classList.add('active'); txt.classList.remove('hide-sm');
+    txt.textContent = `${Math.ceil(state.festivalTimer)}s`;
+  } else {
+    btn.classList.remove('active'); txt.textContent = 'Festival';
+  }
+}
+
+function renderMiniChat() {
+  document.getElementById('miniChatBox').innerHTML = state.chat.slice(0, 3).reverse().map(c => `
+    <div class="mini-line">
+      <span style="color:${c.color};font-weight:700;">[${c.channel}]</span>
+      <span style="color:#fff;font-weight:600;">${c.sender}:</span>
+      <span style="color:#cbd5e1;">${c.msg}</span>
+    </div>
+  `).join('');
+}
+
+function updateInspector() {
+  const card = document.getElementById('inspectorCard');
+  if (!state.selected) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const badge = document.getElementById('inspBadge');
+  const name = document.getElementById('inspName');
+  const sub = document.getElementById('inspSub');
+  const body = document.getElementById('inspBody');
+  const actions = document.getElementById('inspActions');
+
+  if (state.selected.type === 'bot') {
+    const bot = BOTS.find(b => b.id === state.selected.id);
+    if (!bot) { card.classList.add('hidden'); return; }
+    badge.textContent = bot.icon; name.textContent = bot.name;
+    sub.textContent = `Lv ${bot.lv} ${bot.cls} • ${bot.kills} kills`;
+    const hpPct = Math.round((bot.hp / bot.maxHp) * 100);
+    const xpPct = Math.round((bot.xp / bot.xpNext) * 100);
+    body.innerHTML = `
+      <div style="background:rgba(255,255,255,0.06);padding:5px 8px;border-radius:8px;color:#fde68a;">📍 ${bot.goalText}</div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px;"><span>HP</span><span>${Math.round(bot.hp)}/${bot.maxHp}</span></div>
+        <div class="prog-track"><div class="prog-bar" style="width:${hpPct}%;background:#34d399;"></div></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px;"><span>XP</span><span>${bot.xp}/${bot.xpNext}</span></div>
+        <div class="prog-track"><div class="prog-bar" style="width:${xpPct}%;background:#38bdf8;"></div></div>
+      </div>
+    `;
+    const isF = state.followBotId === bot.id;
+    actions.innerHTML = `<button id="followBtn" class="${isF ? 'btn-amber' : 'btn-green'}" style="flex:1;">${isF ? '🎥 Following' : '🎥 Follow Cam'}</button>`;
+    document.getElementById('followBtn').onclick = () => {
+      state.followBotId = isF ? null : bot.id;
+      camLerpTarget = null;
+      updateInspector();
+    };
+  } else {
+    const b = getBuilding(state.selected.id);
+    if (!b) return;
+    const cost = getUpgradeCost(b), afford = state.gold >= cost;
+    badge.textContent = b.icon; name.textContent = b.name;
+    sub.textContent = `${b.zone} • Level ${b.lv}`;
+    body.innerHTML = `
+      <div style="color:#cbd5e1;">${b.desc}</div>
+      <div style="display:flex;justify-content:space-between;background:rgba(255,255,255,0.06);padding:6px 8px;border-radius:8px;">
+        <span style="color:#94a3b8;">Passive Tax</span>
+        <strong style="color:#6ee7b7;">+${b.income * b.lv}g / tick</strong>
+      </div>
+    `;
+    actions.innerHTML = `<button id="inspUpgBtn" class="${afford ? 'btn-amber' : 'btn-disabled'}" style="flex:1;" ${afford ? '' : 'disabled'}>⬆️ Upgrade (${formatNum(cost)}g)</button>`;
+    document.getElementById('inspUpgBtn').onclick = () => upgradeBuilding(b.id);
+  }
+}
+
+function upgradeBuilding(id) {
+  const b = getBuilding(id);
+  const cost = getUpgradeCost(b);
+  if (state.gold < cost) return;
+  state.gold -= cost;
+  b.lv++;
+  syncBuildingVisuals();
+  spawnPopup(b.x, 5.2, b.z, `${b.name} Lv.${b.lv}!`, '#fde047');
+  pushChat('World', 'Town', `${b.name} upgraded to Level ${b.lv}!`);
+  saveGame(); updateHUD();
+  if (state.activeDrawerTab === 'build') renderDrawer();
+}
+
+const bottomDrawer = document.getElementById('bottomDrawer');
+const drawerContent = document.getElementById('drawerContent');
+function openDrawer(tab) {
+  if (state.activeDrawerTab === tab) { closeDrawer(); return; }
+  state.activeDrawerTab = tab;
+  bottomDrawer.classList.remove('closed');
+  renderDrawer();
+}
+function closeDrawer() {
+  state.activeDrawerTab = null;
+  bottomDrawer.classList.add('closed');
+}
+
+function renderDrawer() {
+  const icon = document.getElementById('drawerIcon');
+  const title = document.getElementById('drawerTitle');
+  if (state.activeDrawerTab === 'build') {
+    icon.textContent = '🏗️'; title.textContent = 'Town & Village Upgrades';
+    drawerContent.innerHTML = BUILDINGS.map(b => {
+      const cost = getUpgradeCost(b), afford = state.gold >= cost;
+      return `
+        <div class="item-card">
+          <div style="min-width:0;flex:1;cursor:pointer;" data-jump="${b.id}">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span>${b.icon}</span><strong>${b.name}</strong>
+              <span style="font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(251,191,36,0.2);color:#fcd34d;font-weight:700;">Lv ${b.lv}</span>
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${b.desc}</div>
+          </div>
+          <button data-upg="${b.id}" class="${afford ? 'btn-amber' : 'btn-disabled'}">🪙 ${formatNum(cost)}</button>
+        </div>
+      `;
+    }).join('') + `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:11px;color:#94a3b8;">
+        <span>💾 Auto-saved • 3D Assets: KayKit (CC0)</span>
+        <button id="resetSaveBtn" style="border:none;background:none;color:#fda4af;text-decoration:underline;cursor:pointer;">Reset Save</button>
+      </div>
+    `;
+    drawerContent.querySelectorAll('[data-upg]').forEach(btn => btn.onclick = () => upgradeBuilding(btn.dataset.upg));
+    drawerContent.querySelectorAll('[data-jump]').forEach(el => {
+      el.onclick = () => {
+        const b = getBuilding(el.dataset.jump);
+        state.followBotId = null;
+        camLerpTarget = { x: b.x, z: b.z, dist: 19 };
+        state.selected = { type: 'building', id: b.id };
+        updateInspector(); closeDrawer();
+      };
+    });
+    document.getElementById('resetSaveBtn').onclick = () => { localStorage.removeItem(SAVE_KEY); location.reload(); };
+  } else if (state.activeDrawerTab === 'bots') {
+    icon.textContent = '🧙'; title.textContent = `Simulated Players (${BOTS.length}/${getMaxBots()})`;
+    const cost = getRecruitCost(), canRec = BOTS.length < getMaxBots() && state.gold >= cost;
+    const sorted = [...BOTS].sort((a, b) => b.lv - a.lv || b.kills - a.kills);
+    drawerContent.innerHTML = `
+      <div style="padding:10px;border-radius:14px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.3);display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="color:#a7f3d0;">📣 Invite New Players (${BOTS.length}/${getMaxBots()})</strong>
+          <strong style="color:#fcd34d;">🪙 ${formatNum(cost)}</strong>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${CLASSES.map(c => `<button data-rec="${c.name}" class="${canRec ? 'btn-green' : 'btn-disabled'}">${c.icon} +${c.name}</button>`).join('')}
+        </div>
+      </div>
+    ` + sorted.map(bot => `
+      <div data-bot="${bot.id}" class="item-card" style="cursor:pointer;">
+        <div style="min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span>${bot.icon}</span><strong>${bot.name}</strong>
+            <span style="font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(56,189,248,0.2);color:#7dd3fc;">Lv ${bot.lv} ${bot.cls}</span>
+          </div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${bot.goalText}</div>
+        </div>
+        <span style="color:#7dd3fc;font-weight:700;">Follow →</span>
+      </div>
+    `).join('');
+    drawerContent.querySelectorAll('[data-rec]').forEach(btn => btn.onclick = () => recruitBot(btn.dataset.rec));
+    drawerContent.querySelectorAll('[data-bot]').forEach(el => {
+      el.onclick = () => {
+        const id = Number(el.dataset.bot);
+        state.selected = { type: 'bot', id }; state.followBotId = id; camLerpTarget = null;
+        updateInspector(); closeDrawer();
+      };
+    });
+  } else if (state.activeDrawerTab === 'chat') {
+    icon.textContent = '💬'; title.textContent = 'Live MMO Global Chat';
+    drawerContent.innerHTML = state.chat.map(c => `
+      <div style="padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.05);">
+        <span style="font-size:10px;color:#64748b;margin-right:4px;">${c.time}</span>
+        <span style="color:${c.color};font-weight:700;">[${c.channel}]</span>
+        <strong>${c.sender}:</strong> <span style="color:#cbd5e1;">${c.msg}</span>
+      </div>
+    `).join('');
+  }
+}
+
+document.querySelectorAll('.loc-btn').forEach(btn => btn.onclick = () => focusLocation(btn.dataset.loc));
+document.querySelectorAll('[data-tab]').forEach(btn => btn.onclick = () => openDrawer(btn.dataset.tab));
+document.getElementById('closeDrawerBtn').onclick = closeDrawer;
+document.getElementById('inspClose').onclick = () => { state.selected = null; state.followBotId = null; updateInspector(); };
+document.getElementById('quickRecruitBtn').onclick = () => recruitBot();
+document.getElementById('speedBtn').onclick = (e) => {
+  const speeds = [1, 2, 4];
+  state.simSpeed = speeds[(speeds.indexOf(state.simSpeed) + 1) % speeds.length];
+  e.target.textContent = `${state.simSpeed}x`;
+  e.target.classList.toggle('active', state.simSpeed > 1);
+};
+document.getElementById('labelsBtn').onclick = (e) => {
+  state.showLabels = !state.showLabels;
+  e.currentTarget.classList.toggle('active', state.showLabels);
+};
+document.getElementById('festivalBtn').onclick = () => {
+  if (state.festivalTimer > 0) return;
+  if (state.gold < 120) { showToast('Need 120g to host a Town Festival!'); return; }
+  state.gold -= 120; state.festivalTimer = 25; updateFestivalUI();
+  pushChat('World', 'Festival', '🎉 Aethelgard Festival begun! 2x Gold & XP for 25s!');
+  BOTS.slice(0, 4).forEach(b => botSay(b, 'FESTIVAL TIME! 2x XP!!'));
+};
+document.getElementById('raidBtn').onclick = () => {
+  const boss = MONSTERS.find(m => m.kind === 'boss');
+  if (boss.respawn > 0) boss.respawn = 0.05;
+  state.raidActive = true; focusLocation('ruins');
+  pushChat('World', 'Raid Call', '🐉 World Boss Raid at Shadow Ruins! Adventurers rallying!');
+  BOTS.forEach(b => {
+    if (b.role !== 'trade') { b.state = 'HUNT'; b.targetMonsterId = boss.id; b.goalText = 'Raiding Dread Knight!'; }
+  });
+};
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// =========================================================================
+// 9. BOOTSTRAP & MAIN LOOP
+// =========================================================================
+async function init() {
+  await loadAllAssets();
+  buildWorldGeometry();
+
+  // Spawn Monsters
+  for (let i = 0; i < 4; i++) spawnMonster('minion', 0, 24);
+  for (let i = 0; i < 3; i++) spawnMonster('raider', 14, 18);
+  spawnMonster('boss', 25, 22);
+
+  if (!loadGame()) {
+    for (let i = 0; i < 12; i++) createBot();
+  }
+  syncBuildingVisuals();
+  updateHUD();
+  pushChat('World', 'Realm', `Welcome to Aethelgard Online! ${BOTS.length} players online.`);
+
+  document.getElementById('loader').classList.add('hide');
+  showToast('Drag to orbit • Pinch to zoom • Tap any hero or building', 5000);
+
+  let lastT = performance.now(), hudTimer = 0;
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+
+    // Follow Bot or smooth location transition
+    if (state.followBotId) {
+      const fb = BOTS.find(b => b.id === state.followBotId);
+      if (fb) {
+        controls.target.lerp(new THREE.Vector3(fb.x, 1.0, fb.z), 0.1);
+      }
+    } else if (camLerpTarget) {
+      const goal = new THREE.Vector3(camLerpTarget.x, 0.5, camLerpTarget.z);
+      controls.target.lerp(goal, 0.1);
+      const offset = camera.position.clone().sub(controls.target);
+      const curDist = offset.length();
+      if (Math.abs(curDist - camLerpTarget.dist) > 0.2) {
+        offset.setLength(THREE.MathUtils.lerp(curDist, camLerpTarget.dist, 0.1));
+        camera.position.copy(controls.target).add(offset);
+      }
+      if (controls.target.distanceTo(goal) < 0.25 && Math.abs(curDist - camLerpTarget.dist) < 0.4) {
+        camLerpTarget = null;
+      }
+    }
+
+    controls.update();
+    updateSimulation(dt);
+    renderer.render(scene, camera);
+    renderOverlay();
+
+    hudTimer += dt;
+    if (hudTimer >= 0.25) { hudTimer = 0; updateHUD(); }
+  }
+  requestAnimationFrame(animate);
+}
+
+init().catch((err) => {
+  console.error(err);
+  document.getElementById('loadStatus').textContent = 'Failed to load 3D assets: ' + err.message;
+});
+</script>
+</body>
+</html>
