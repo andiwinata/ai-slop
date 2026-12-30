@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Aethelgard Online — 3D MMO Town Sim</title>
+<title>WoW: Forever · Living Azeroth 3D</title>
+<meta name="theme-color" content="#0b1220" />
 <script type="importmap">
 {
   "imports": {
@@ -13,48 +14,66 @@
 }
 </script>
 <style>
+  :root {
+    --bg: #0b1220;
+    --card: rgba(17, 27, 46, 0.86);
+    --border: rgba(245, 158, 11, 0.28);
+    --border-subtle: rgba(148, 163, 184, 0.22);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --gold: #f59e0b;
+    --gold-light: #fcd34d;
+    --arcane: #38bdf8;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
     margin: 0; padding: 0; width: 100%; height: 100%;
-    overflow: hidden; background: #182338; color: #f1f5f9;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     touch-action: none;
   }
   #sceneWrap, #overlayCanvas { position: fixed; inset: 0; width: 100%; height: 100%; }
   #overlayCanvas { pointer-events: none; z-index: 5; }
 
-  .glass {
-    background: rgba(13, 20, 34, 0.82);
+  .wf-panel {
+    background: var(--card);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    color: #f1f5f9;
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: var(--text);
   }
-  .pill {
-    background: rgba(13, 20, 34, 0.74);
+  .wf-pill {
+    background: rgba(11, 18, 32, 0.80);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid var(--border-subtle);
     color: #e2e8f0;
     cursor: pointer;
-    transition: transform 0.1s ease, background 0.15s ease;
+    transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
   }
-  .pill:active { transform: scale(0.95); }
-  .pill.active {
-    background: rgba(245, 158, 11, 0.28);
-    border-color: rgba(251, 191, 36, 0.72);
-    color: #fde68a;
+  .wf-pill:active { transform: scale(0.95); }
+  .wf-pill.active {
+    background: rgba(245, 158, 11, 0.22);
+    border-color: var(--gold);
+    color: var(--gold-light);
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45);
   }
 
   #loader {
     position: fixed; inset: 0; z-index: 100;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 50% 35%, #243658 0%, #0f172a 100%);
-    transition: opacity 0.5s ease; padding: 24px; text-align: center;
+    background: radial-gradient(circle at 50% 35%, #1a2a47 0%, #0b1220 100%);
+    transition: opacity 0.55s ease; padding: 24px; text-align: center;
   }
   #loader.hide { opacity: 0; pointer-events: none; }
-  .bar-track { width: min(260px, 78vw); height: 8px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-top: 14px; }
-  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #fbbf24); transition: width 0.2s ease; }
+  .brand-title {
+    font-size: 22px; font-weight: 800; letter-spacing: 0.02em;
+    background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .bar-track { width: min(270px, 78vw); height: 8px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; margin-top: 14px; border: 1px solid rgba(245,158,11,0.3); }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #f59e0b); transition: width 0.2s ease; }
 
   .top-hud {
     position: fixed; top: 0; left: 0; right: 0; z-index: 20;
@@ -64,12 +83,12 @@
   .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .stats-box {
     pointer-events: auto; border-radius: 16px; padding: 6px 12px;
-    display: flex; align-items: center; gap: 11px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    display: flex; align-items: center; gap: 11px;
   }
   .stat { display: flex; align-items: center; gap: 6px; line-height: 1.15; }
   .stat-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .stat-sub { font-size: 10px; color: #94a3b8; font-variant-numeric: tabular-nums; }
-  .divider { width: 1px; height: 22px; background: rgba(255,255,255,0.15); }
+  .stat-sub { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .divider { width: 1px; height: 22px; background: rgba(255,255,255,0.14); }
   .ctrl-row { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
   .ctrl-btn { border-radius: 12px; padding: 7px 10px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
 
@@ -82,18 +101,17 @@
 
   #miniChatBox {
     position: fixed; left: 10px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 15;
-    width: min(315px, 76vw); display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+    width: min(330px, 76vw); display: flex; flex-direction: column; gap: 4px; pointer-events: none;
   }
   .mini-line {
-    background: rgba(9, 14, 24, 0.68); backdrop-filter: blur(6px);
-    border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+    background: rgba(11, 18, 32, 0.72); backdrop-filter: blur(6px);
+    border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 8px;
     padding: 3px 8px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
   #inspectorCard {
     position: fixed; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 25;
     width: min(280px, 86vw); border-radius: 18px; padding: 12px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.5);
   }
   #inspectorCard.hidden { display: none; }
 
@@ -104,7 +122,7 @@
   }
   .bottom-nav {
     pointer-events: auto; border-radius: 18px; padding: 4px;
-    display: flex; align-items: center; gap: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    display: flex; align-items: center; gap: 4px;
   }
   .nav-btn {
     border: none; background: transparent; color: #e2e8f0; cursor: pointer;
@@ -117,31 +135,30 @@
 
   #bottomDrawer {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-    max-height: 64vh; display: flex; flex-direction: column;
+    max-height: 66vh; display: flex; flex-direction: column;
     border-radius: 24px 24px 0 0; border-bottom: none;
-    box-shadow: 0 -10px 40px rgba(0,0,0,0.55);
     transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     padding-bottom: env(safe-area-inset-bottom);
   }
   #bottomDrawer.closed { transform: translateY(105%); }
   .drawer-head {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding: 12px 16px; border-bottom: 1px solid rgba(245, 158, 11, 0.2);
   }
   .drawer-body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
 
   .item-card {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 10px; border-radius: 14px;
-    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(148,163,184,0.16);
   }
   .btn-amber {
     border: none; border-radius: 11px; padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
-    background: #fbbf24; color: #0f172a; white-space: nowrap;
+    background: linear-gradient(180deg, #fbbf24, #d97706); color: #0b1220; white-space: nowrap;
   }
   .btn-amber:disabled, .btn-disabled {
     border: none; border-radius: 11px; padding: 8px 12px; font-size: 12px; font-weight: 700;
-    background: rgba(255,255,255,0.1); color: #94a3b8; white-space: nowrap;
+    background: rgba(255,255,255,0.09); color: #94a3b8; white-space: nowrap;
   }
   .btn-green {
     border: none; border-radius: 10px; padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
@@ -162,9 +179,9 @@
 <body>
 
 <div id="loader">
-  <div style="font-size: 38px; margin-bottom: 6px;">🦅</div>
-  <div style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em;">Aethelgard Online</div>
-  <div id="loadStatus" style="font-size: 12px; color: #94a3b8; margin-top: 4px;">Loading Expanded 3D Realm, Parties &amp; Gryphons...</div>
+  <div style="font-size: 40px; margin-bottom: 6px;">⚔️</div>
+  <div class="brand-title">WoW: Forever · Living Azeroth 3D</div>
+  <div id="loadStatus" style="font-size: 12px; color: #94a3b8; margin-top: 6px;">Loading Stormwind, Ironforge, Darnassus &amp; 50-Player Realm...</div>
   <div class="bar-track"><div id="loadBar" class="bar-fill"></div></div>
 </div>
 
@@ -174,11 +191,11 @@
 <!-- Top HUD -->
 <div class="top-hud">
   <div class="top-row">
-    <div class="glass stats-box">
+    <div class="wf-panel stats-box">
       <div class="stat">
         <span style="font-size:16px;">🪙</span>
         <div>
-          <div id="goldDisplay" class="stat-val" style="color:#fcd34d;">300</div>
+          <div id="goldDisplay" class="stat-val" style="color:#fcd34d;">400</div>
           <div id="gpsDisplay" class="stat-sub" style="color:#6ee7b7;">+0.0/s</div>
         </div>
       </div>
@@ -186,8 +203,8 @@
       <div class="stat">
         <span style="font-size:14px;">⚔️</span>
         <div>
-          <div id="popDisplay" class="stat-val">14/18</div>
-          <div class="stat-sub">Online</div>
+          <div id="popDisplay" class="stat-val">20/50</div>
+          <div class="stat-sub">Players</div>
         </div>
       </div>
       <div class="divider hide-sm"></div>
@@ -201,22 +218,24 @@
     </div>
 
     <div class="ctrl-row">
-      <button id="speedBtn" class="pill ctrl-btn">1x</button>
-      <button id="labelsBtn" class="pill active ctrl-btn" title="Toggle Labels">🏷️</button>
-      <button id="gryphonCamBtn" class="pill ctrl-btn" title="Watch a flying Gryphon!">🦅</button>
-      <button id="festivalBtn" class="pill ctrl-btn" title="Host Festival (120g, 2x Gold & XP)">
+      <button id="speedBtn" class="wf-pill ctrl-btn">1x</button>
+      <button id="labelsBtn" class="wf-pill active ctrl-btn" title="Toggle Nameplates">🏷️</button>
+      <button id="gryphonCamBtn" class="wf-pill ctrl-btn" title="Ride an airborne Gryphon!">🦅</button>
+      <button id="festivalBtn" class="wf-pill ctrl-btn" title="Darkmoon Festival (120g, 2x Gold & XP)">
         <span>🎉</span><span id="festivalText" class="hide-sm">Festival</span>
       </button>
     </div>
   </div>
 
+  <!-- Azeroth Cities & Zones Strip -->
   <div class="loc-strip">
-    <button data-loc="capital" class="loc-btn pill active">🏰 Aethelgard</button>
-    <button data-loc="oakhaven" class="loc-btn pill">🌲 Oakhaven (1-5)</button>
-    <button data-loc="ironcrag" class="loc-btn pill">⛏️ Ironcrag (5-10)</button>
-    <button data-loc="mistbrook" class="loc-btn pill">🌙 Duskwood (10-15)</button>
-    <button data-loc="ruins" class="loc-btn pill">💀 Shadow Ruins (15+)</button>
-    <button data-loc="overview" class="loc-btn pill">🗺️ Realm</button>
+    <button data-loc="stormwind" class="loc-btn wf-pill active">🏰 Stormwind</button>
+    <button data-loc="ironforge" class="loc-btn wf-pill">⚒️ Ironforge</button>
+    <button data-loc="darnassus" class="loc-btn wf-pill">🌙 Darnassus</button>
+    <button data-loc="goldshire" class="loc-btn wf-pill">🍺 Goldshire (1-5)</button>
+    <button data-loc="duskwood" class="loc-btn wf-pill">🕯️ Darkshire (10-15)</button>
+    <button data-loc="plaguelands" class="loc-btn wf-pill">💀 Plaguelands (15+)</button>
+    <button data-loc="overview" class="loc-btn wf-pill">🗺️ Azeroth</button>
   </div>
 </div>
 
@@ -224,12 +243,12 @@
 <div id="miniChatBox"></div>
 
 <!-- Inspector Card -->
-<div id="inspectorCard" class="glass hidden">
+<div id="inspectorCard" class="wf-panel hidden">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
     <div style="min-width:0;">
       <div style="display:flex;align-items:center;gap:6px;">
         <span id="inspBadge">⚔️</span>
-        <strong id="inspName" style="font-size:14px;">SirBramble</strong>
+        <strong id="inspName" style="font-size:14px;color:#fde68a;">SirBramble</strong>
       </div>
       <div id="inspSub" style="font-size:11px;color:#cbd5e1;">Lv 1 Knight</div>
     </div>
@@ -241,8 +260,8 @@
 
 <!-- Bottom Nav -->
 <div class="bottom-nav-wrap">
-  <div class="glass bottom-nav">
-    <button data-tab="build" class="nav-btn"><span>🏗️</span><span>Realm</span></button>
+  <div class="wf-panel bottom-nav">
+    <button data-tab="build" class="nav-btn"><span>🏗️</span><span>Cities</span></button>
     <button data-tab="bots" class="nav-btn"><span>🧙</span><span>Players</span></button>
     <button data-tab="chat" class="nav-btn"><span>💬</span><span>Chat</span></button>
     <button id="quickRecruitBtn" class="nav-btn join"><span>📣</span><span class="hide-sm">+Join</span></button>
@@ -251,18 +270,18 @@
 </div>
 
 <!-- Slide-up Drawer -->
-<div id="bottomDrawer" class="glass closed">
+<div id="bottomDrawer" class="wf-panel closed">
   <div class="drawer-head">
     <div style="display:flex;align-items:center;gap:8px;">
       <span id="drawerIcon" style="font-size:16px;">🏗️</span>
-      <strong id="drawerTitle" style="font-size:14px;">Realm &amp; Flight Network</strong>
+      <strong id="drawerTitle" style="font-size:14px;color:#fde68a;">Azeroth Cities &amp; Flight Network</strong>
     </div>
     <button id="closeDrawerBtn" style="border:none;background:rgba(255,255,255,0.12);color:#f1f5f9;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;">Close</button>
   </div>
   <div id="drawerContent" class="drawer-body"></div>
 </div>
 
-<div id="toast" class="glass" style="opacity:0;"></div>
+<div id="toast" class="wf-panel" style="opacity:0;"></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -270,50 +289,178 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const SAVE_KEY = 'aethelgard_classic_v2';
+const SAVE_KEY = 'wow_forever_living_3d_v3';
 
 // =========================================================================
-// 1. THREE.JS SCENE, CAMERA, LIGHTING & CONTROLS
+// 1. PROCEDURAL PAINTED WOW-STYLE CANVAS TEXTURES
+// =========================================================================
+function createPaintedGrassTexture(base, patch1, patch2, flowerCol, repeat = 18) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Painterly dappled meadow patches
+  let seed = 1337;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 240; i++) {
+    const x = rand() * 512, y = rand() * 512, r = 14 + rand() * 44;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, i % 2 === 0 ? patch1 : patch2);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // Grass blade strokes
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 950; i++) {
+    const x = rand() * 512, y = rand() * 512;
+    ctx.strokeStyle = rand() > 0.5 ? 'rgba(255,255,210,0.13)' : 'rgba(20,45,18,0.18)';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rand()-0.5)*5, y - 6 - rand()*7); ctx.stroke();
+  }
+  // Tiny wildflowers
+  if (flowerCol) {
+    for (let i = 0; i < 75; i++) {
+      ctx.fillStyle = flowerCol[i % flowerCol.length];
+      ctx.beginPath(); ctx.arc(rand()*512, rand()*512, 1.8 + rand()*1.6, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createCobbleTexture(stoneA = '#9ca3af', stoneB = '#b8b5aa', grout = '#525866', repeat = 9) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = grout;
+  ctx.fillRect(0, 0, 512, 512);
+  let seed = 4242;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const rows = 12, cols = 12;
+  const rw = 512 / cols, rh = 512 / rows;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * (rw * 0.5);
+    for (let col = -1; col <= cols; col++) {
+      const x = col * rw + off + 3;
+      const y = r * rh + 3;
+      const w = rw - 6, h = rh - 6;
+      const shade = 0.88 + rand() * 0.24;
+      ctx.fillStyle = rand() > 0.5 ? stoneA : stoneB;
+      ctx.globalAlpha = Math.min(1, shade);
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 7);
+      ctx.fill();
+      ctx.globalAlpha = 0.18;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createRoadTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#9c7e56';
+  ctx.fillRect(0, 0, 256, 512);
+  // Darker edges & lighter worn center
+  const grad = ctx.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0, 'rgba(65,58,36,0.55)');
+  grad.addColorStop(0.22, 'rgba(195,165,120,0.35)');
+  grad.addColorStop(0.5, 'rgba(218,190,145,0.45)');
+  grad.addColorStop(0.78, 'rgba(195,165,120,0.35)');
+  grad.addColorStop(1, 'rgba(65,58,36,0.55)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 512);
+  let seed = 99;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let i = 0; i < 450; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(90,70,45,0.3)' : 'rgba(235,215,180,0.28)';
+    ctx.beginPath(); ctx.arc(rand()*256, rand()*512, 1.5 + rand()*3.5, 0, Math.PI*2); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createWaterTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1e7db8';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+  ctx.lineWidth = 3;
+  for (let y = 16; y < 256; y += 32) {
+    ctx.beginPath();
+    for (let x = 0; x <= 256; x += 16) {
+      const yy = y + Math.sin(x * 0.08 + y) * 5;
+      if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// =========================================================================
+// 2. THREE.JS SCENE, CAMERA, LIGHTING & CONTROLS
 // =========================================================================
 const sceneWrap = document.getElementById('sceneWrap');
 const overlayCanvas = document.getElementById('overlayCanvas');
 const ctx2d = overlayCanvas.getContext('2d');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.15;
 sceneWrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x84b8e6);
-scene.fog = new THREE.Fog(0x84b8e6, 90, 265);
+scene.background = new THREE.Color(0x7cb4e4);
+scene.fog = new THREE.Fog(0x7cb4e4, 105, 320);
 
-const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 420);
-camera.position.set(24, 25, 32);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.5, 500);
+camera.position.set(32, 30, 42);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.45;
 controls.minPolarAngle = 0.22;
-controls.minDistance = 10;
-controls.maxDistance = 135;
+controls.minDistance = 11;
+controls.maxDistance = 165;
 controls.target.set(0, 0.5, 0);
 
-const hemiLight = new THREE.HemisphereLight(0xdff2ff, 0x3b5c34, 0.88);
+const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x3b5c34, 0.92);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.55);
-sunLight.position.set(55, 80, 45);
+const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.6);
+sunLight.position.set(65, 95, 55);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
-sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 230;
-const dShadow = 88;
+sunLight.shadow.camera.near = 15;
+sunLight.shadow.camera.far = 280;
+const dShadow = 105;
 sunLight.shadow.camera.left = -dShadow;
 sunLight.shadow.camera.right = dShadow;
 sunLight.shadow.camera.top = dShadow;
@@ -322,39 +469,73 @@ sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
 // =========================================================================
-// 2. LOAD REAL CC0 KAYKIT 3D ASSETS
+// 3. LOAD ALL FREE CC0 KAYKIT 3D ASSETS
 // =========================================================================
 const loader = new GLTFLoader();
 const MODELS = {};
 const CHAR_ASSETS = {};
 
 const STATIC_MANIFEST = {
-  castle:     './assets/buildings/building_castle_blue.gltf',
-  tavern:     './assets/buildings/building_tavern_blue.gltf',
-  blacksmith: './assets/buildings/building_blacksmith_blue.gltf',
-  market:     './assets/buildings/building_market_blue.gltf',
-  church:     './assets/buildings/building_church_blue.gltf',
-  tower:      './assets/buildings/building_tower_A_blue.gltf',
-  well:       './assets/buildings/building_well_blue.gltf',
-  homeBlue:   './assets/buildings/building_home_A_blue.gltf',
-  homeBlueB:  './assets/buildings/building_home_B_blue.gltf',
-  lumbermill: './assets/buildings/building_lumbermill_green.gltf',
-  windmill:   './assets/buildings/building_windmill_green.gltf',
-  homeGreen:  './assets/buildings/building_home_A_green.gltf',
-  mine:       './assets/buildings/building_mine_red.gltf',
-  homeRed:    './assets/buildings/building_home_A_red.gltf',
-  watermill:  './assets/buildings/building_watermill_blue.gltf',
-  homeYellow: './assets/buildings/building_home_A_yellow.gltf',
-  treesA:     './assets/nature/trees_A_large.gltf',
-  treesB:     './assets/nature/trees_B_large.gltf',
-  treeSingle: './assets/nature/tree_single_A.gltf',
-  mountainA:  './assets/nature/mountain_A_grass.gltf',
-  mountainB:  './assets/nature/mountain_B_grass.gltf',
-  rockA:      './assets/nature/rock_single_A.gltf',
-  cloud:      './assets/nature/cloud_big.gltf',
-  lily:       './assets/nature/waterlily_A.gltf',
-  tent:       './assets/nature/tent.gltf',
-  barrel:     './assets/nature/barrel.gltf',
+  // Stormwind (Blue)
+  castleBlue:     './assets/buildings/building_castle_blue.gltf',
+  tavernBlue:     './assets/buildings/building_tavern_blue.gltf',
+  blacksmithBlue: './assets/buildings/building_blacksmith_blue.gltf',
+  marketBlue:     './assets/buildings/building_market_blue.gltf',
+  churchBlue:     './assets/buildings/building_church_blue.gltf',
+  barracksBlue:   './assets/buildings/building_barracks_blue.gltf',
+  archeryBlue:    './assets/buildings/building_archeryrange_blue.gltf',
+  towerBlue:      './assets/buildings/building_tower_A_blue.gltf',
+  towerBBlue:     './assets/buildings/building_tower_B_blue.gltf',
+  wellBlue:       './assets/buildings/building_well_blue.gltf',
+  homeBlueA:      './assets/buildings/building_home_A_blue.gltf',
+  homeBlueB:      './assets/buildings/building_home_B_blue.gltf',
+  watermillBlue:  './assets/buildings/building_watermill_blue.gltf',
+  // Ironforge (Red)
+  castleRed:      './assets/buildings/building_castle_red.gltf',
+  tavernRed:      './assets/buildings/building_tavern_red.gltf',
+  blacksmithRed:  './assets/buildings/building_blacksmith_red.gltf',
+  marketRed:      './assets/buildings/building_market_red.gltf',
+  mineRed:        './assets/buildings/building_mine_red.gltf',
+  towerRed:       './assets/buildings/building_tower_A_red.gltf',
+  homeRedA:       './assets/buildings/building_home_A_red.gltf',
+  homeRedB:       './assets/buildings/building_home_B_red.gltf',
+  // Darnassus & Elwynn (Green)
+  castleGreen:    './assets/buildings/building_castle_green.gltf',
+  churchGreen:    './assets/buildings/building_church_green.gltf',
+  archeryGreen:   './assets/buildings/building_archeryrange_green.gltf',
+  lumbermill:     './assets/buildings/building_lumbermill_green.gltf',
+  windmill:       './assets/buildings/building_windmill_green.gltf',
+  towerGreen:     './assets/buildings/building_tower_A_green.gltf',
+  homeGreenA:     './assets/buildings/building_home_A_green.gltf',
+  homeGreenB:     './assets/buildings/building_home_B_green.gltf',
+  // Goldshire & Shops (Yellow)
+  tavernYellow:   './assets/buildings/building_tavern_yellow.gltf',
+  marketYellow:   './assets/buildings/building_market_yellow.gltf',
+  homeYellowA:    './assets/buildings/building_home_A_yellow.gltf',
+  homeYellowB:    './assets/buildings/building_home_B_yellow.gltf',
+  // Free KayKit Trees, Hills, Mountains & City Props
+  treesALarge:    './assets/nature/trees_A_large.gltf',
+  treesBLarge:    './assets/nature/trees_B_large.gltf',
+  treesAMed:      './assets/nature/trees_A_medium.gltf',
+  treesBMed:      './assets/nature/trees_B_medium.gltf',
+  treeSingleA:    './assets/nature/tree_single_A.gltf',
+  treeSingleB:    './assets/nature/tree_single_B.gltf',
+  hillsATrees:    './assets/nature/hills_A_trees.gltf',
+  hillsBTrees:    './assets/nature/hills_B_trees.gltf',
+  mountainA:      './assets/nature/mountain_A_grass.gltf',
+  mountainB:      './assets/nature/mountain_B_grass.gltf',
+  mountainC:      './assets/nature/mountain_C_grass_trees.gltf',
+  rockA:          './assets/nature/rock_single_A.gltf',
+  cloud:          './assets/nature/cloud_big.gltf',
+  lily:           './assets/nature/waterlily_A.gltf',
+  tent:           './assets/nature/tent.gltf',
+  barrel:         './assets/nature/barrel.gltf',
+  crate:          './assets/nature/crate_A_big.gltf',
+  wheelbarrow:    './assets/nature/wheelbarrow.gltf',
+  lumber:         './assets/nature/resource_lumber.gltf',
+  flagBlue:       './assets/nature/flag_blue.gltf',
+  flagRed:        './assets/nature/flag_red.gltf',
+  flagGreen:      './assets/nature/flag_green.gltf',
 };
 
 const CHAR_MANIFEST = {
@@ -366,9 +547,9 @@ const CHAR_MANIFEST = {
   SkelWarrior: './assets/characters/Skeleton_Warrior.glb',
 };
 
-function prepShadows(root) {
+function prepShadows(root, cast = true) {
   root.traverse((o) => {
-    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    if (o.isMesh) { o.castShadow = cast; o.receiveShadow = true; }
   });
 }
 
@@ -385,21 +566,24 @@ async function loadAllAssets() {
   await Promise.all([
     ...staticEntries.map(([key, url]) =>
       loader.loadAsync(url).then((gltf) => {
-        prepShadows(gltf.scene); MODELS[key] = gltf.scene; loaded++;
-        updateBar('Loading expanded zones & buildings');
+        const isSmallProp = ['barrel','crate','wheelbarrow','lumber','lily','flagBlue','flagRed','flagGreen'].includes(key);
+        prepShadows(gltf.scene, !isSmallProp);
+        MODELS[key] = gltf.scene; loaded++;
+        updateBar('Loading Stormwind, Ironforge, Darnassus & Forests');
       })
     ),
     ...charEntries.map(([key, url]) =>
       loader.loadAsync(url).then((gltf) => {
-        prepShadows(gltf.scene); CHAR_ASSETS[key] = { scene: gltf.scene, animations: gltf.animations }; loaded++;
-        updateBar('Loading animated 3D heroes & skeletons');
+        prepShadows(gltf.scene, true);
+        CHAR_ASSETS[key] = { scene: gltf.scene, animations: gltf.animations }; loaded++;
+        updateBar('Loading animated 3D heroes & monsters');
       })
     ),
   ]);
 }
 
 // =========================================================================
-// 3. PROCEDURAL 3D GRYPHON & CAMPFIRE BUILDERS
+// 4. PROCEDURAL 3D GRYPHON & CAMPFIRE
 // =========================================================================
 function createGryphonMesh() {
   const g = new THREE.Group();
@@ -407,50 +591,30 @@ function createGryphonMesh() {
   const matCream  = new THREE.MeshStandardMaterial({ color: 0xf7ecd5, roughness: 0.7 });
   const matBeak   = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 });
   const matWing   = new THREE.MeshStandardMaterial({ color: 0xc27d28, roughness: 0.7 });
-  const matSaddle = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 });
+  const matSaddle = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 });
 
-  // Lion Body
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.75, 1.85), matGold);
-  body.position.set(0, 0.5, 0); body.castShadow = true;
-  g.add(body);
-  // Saddle
+  body.position.set(0, 0.5, 0); body.castShadow = true; g.add(body);
   const saddle = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.16, 0.75), matSaddle);
-  saddle.position.set(0, 0.92, -0.05);
-  g.add(saddle);
-  // Feathered Neck & Eagle Head
+  saddle.position.set(0, 0.92, -0.05); g.add(saddle);
   const neck = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.72, 0.75), matCream);
-  neck.position.set(0, 0.92, 0.95); neck.castShadow = true;
-  g.add(neck);
+  neck.position.set(0, 0.92, 0.95); g.add(neck);
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.54, 0.65), matCream);
-  head.position.set(0, 1.32, 1.25); head.castShadow = true;
-  g.add(head);
+  head.position.set(0, 1.32, 1.25); g.add(head);
   const beak = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.48, 4), matBeak);
-  beak.rotation.x = Math.PI / 2;
-  beak.position.set(0, 1.26, 1.72);
-  g.add(beak);
-  // Tail
+  beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.26, 1.72); g.add(beak);
   const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.9), matGold);
-  tail.position.set(0, 0.52, -1.25); tail.rotation.x = -0.25;
-  g.add(tail);
+  tail.position.set(0, 0.52, -1.25); tail.rotation.x = -0.25; g.add(tail);
 
-  // Articulated Wings (pivot at shoulder)
-  const wingL = new THREE.Group();
-  wingL.position.set(-0.48, 0.85, 0.25);
-  const wL1 = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.10, 0.95), matWing);
-  wL1.position.set(-0.92, 0, 0); wL1.castShadow = true;
-  const wL2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.65), matCream);
-  wL2.position.set(-2.05, 0, -0.1);
-  wingL.add(wL1, wL2);
-  g.add(wingL);
+  const wingL = new THREE.Group(); wingL.position.set(-0.48, 0.85, 0.25);
+  const wL1 = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.10, 0.95), matWing); wL1.position.set(-0.92, 0, 0);
+  const wL2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.65), matCream); wL2.position.set(-2.05, 0, -0.1);
+  wingL.add(wL1, wL2); g.add(wingL);
 
-  const wingR = new THREE.Group();
-  wingR.position.set(0.48, 0.85, 0.25);
-  const wR1 = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.10, 0.95), matWing);
-  wR1.position.set(0.92, 0, 0); wR1.castShadow = true;
-  const wR2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.65), matCream);
-  wR2.position.set(2.05, 0, -0.1);
-  wingR.add(wR1, wR2);
-  g.add(wingR);
+  const wingR = new THREE.Group(); wingR.position.set(0.48, 0.85, 0.25);
+  const wR1 = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.10, 0.95), matWing); wR1.position.set(0.92, 0, 0);
+  const wR2 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, 0.65), matCream); wR2.position.set(2.05, 0, -0.1);
+  wingR.add(wR1, wR2); g.add(wingR);
 
   g.userData = { wingL, wingR };
   return g;
@@ -460,235 +624,307 @@ function createCampfireMesh() {
   const g = new THREE.Group();
   const matLog = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.95 });
   const matStone = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 });
-  // Ring of stones
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), matStone);
-    st.position.set(Math.cos(a) * 0.65, 0.12, Math.sin(a) * 0.65);
-    g.add(st);
+    st.position.set(Math.cos(a) * 0.65, 0.12, Math.sin(a) * 0.65); g.add(st);
   }
-  // Crossed logs
   for (let i = 0; i < 3; i++) {
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.15, 6), matLog);
-    log.rotation.z = Math.PI / 2;
-    log.rotation.y = (i / 3) * Math.PI;
-    log.position.y = 0.16;
-    g.add(log);
+    log.rotation.z = Math.PI / 2; log.rotation.y = (i / 3) * Math.PI; log.position.y = 0.16; g.add(log);
   }
-  // Flickering flames
-  const flameOuter = new THREE.Mesh(
-    new THREE.ConeGeometry(0.36, 0.95, 5),
-    new THREE.MeshBasicMaterial({ color: 0xf97316 })
-  );
+  const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.95, 5), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
   flameOuter.position.y = 0.55;
-  const flameInner = new THREE.Mesh(
-    new THREE.ConeGeometry(0.20, 0.65, 5),
-    new THREE.MeshBasicMaterial({ color: 0xfef08a })
-  );
+  const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.65, 5), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
   flameInner.position.y = 0.45;
   g.add(flameOuter, flameInner);
-
-  const light = new THREE.PointLight(0xff8c2b, 3.2, 12);
-  light.position.y = 0.9;
-  g.add(light);
-
+  const light = new THREE.PointLight(0xff8c2b, 3.2, 13);
+  light.position.y = 0.9; g.add(light);
   g.userData = { flameOuter, flameInner, light };
   return g;
 }
 
 // =========================================================================
-// 4. EXPANDED WORLD MAP (190x190 REALM, 5 BIOMES, FLIGHT MASTERS)
+// 5. WORLD MAP: 3 MAJOR CITIES + 3 VILLAGES + TEXTURED TERRAIN + 170+ TREES
 // =========================================================================
 const LOCATIONS = {
-  capital:   { name: 'Aethelgard City',     x: 0,   z: 0,   dist: 30 },
-  oakhaven:  { name: 'Oakhaven Woods',      x: -46, z: -42, dist: 24 },
-  ironcrag:  { name: 'Ironcrag Frontier',   x: 50,  z: -40, dist: 24 },
-  mistbrook: { name: 'Duskwood & Mistbrook',x: -48, z: 44,  dist: 24 },
-  ruins:     { name: 'Shadow Ruins',        x: 52,  z: 48,  dist: 25 },
-  overview:  { name: 'Realm Overview',      x: 0,   z: 2,   dist: 112 },
+  stormwind:   { name: 'Stormwind City',    x: 0,   z: 0,   dist: 40 },
+  ironforge:   { name: 'Ironforge Citadel', x: 74,  z: -60, dist: 32 },
+  darnassus:   { name: 'Darnassus Glade',   x: -74, z: -56, dist: 32 },
+  goldshire:   { name: 'Goldshire',         x: -34, z: -28, dist: 24 },
+  duskwood:    { name: 'Darkshire',         x: -64, z: 62,  dist: 26 },
+  plaguelands: { name: 'Plaguelands',       x: 68,  z: 64,  dist: 28 },
+  overview:    { name: 'Azeroth Realm',     x: 0,   z: 2,   dist: 148 },
 };
 
 const FLIGHT_NODES = {
-  capital:   { id: 'capital',   name: 'Aethelgard Roost', x: 9.2,  z: 9.2,  reqLv: 1 },
-  oakhaven:  { id: 'oakhaven',  name: 'Oakhaven Perch',   x: -38,  z: -35,  reqLv: 1 },
-  ironcrag:  { id: 'ironcrag',  name: 'Ironcrag Perch',   x: 41,   z: -33,  reqLv: 1 },
-  mistbrook: { id: 'mistbrook', name: 'Duskwood Perch',   x: -40,  z: 37,   reqLv: 2 },
-  ruins:     { id: 'ruins',     name: 'Shadow Outpost',   x: 38,   z: 36,   reqLv: 3 },
+  stormwind:   { id: 'stormwind',   name: 'Stormwind Roost',  x: 16,  z: 16,  reqLv: 1 },
+  ironforge:   { id: 'ironforge',   name: 'Ironforge Perch',  x: 60,  z: -48, reqLv: 1 },
+  darnassus:   { id: 'darnassus',   name: 'Darnassus Perch',  x: -60, z: -45, reqLv: 1 },
+  goldshire:   { id: 'goldshire',   name: 'Goldshire Post',   x: -28, z: -22, reqLv: 1 },
+  duskwood:    { id: 'duskwood',    name: 'Darkshire Perch',  x: -54, z: 54,  reqLv: 2 },
+  plaguelands: { id: 'plaguelands', name: 'Light\'s Hope',    x: 54,  z: 52,  reqLv: 3 },
 };
 
 const CLOUDS = [];
 const PERCHED_GRYPHONS = [];
+let waterTexRef = null;
+
+function placeModel(key, x, z, scale = 2.2, rotY = 0, y = 0) {
+  const m = MODELS[key].clone();
+  m.position.set(x, y, z);
+  m.scale.setScalar(scale);
+  m.rotation.y = rotY;
+  scene.add(m);
+  return m;
+}
 
 function buildWorldGeometry() {
-  const matGrass   = new THREE.MeshStandardMaterial({ color: 0x568d46, roughness: 0.92 });
-  const matOakhvn  = new THREE.MeshStandardMaterial({ color: 0x4b873e, roughness: 0.92 });
-  const matIron    = new THREE.MeshStandardMaterial({ color: 0x867a69, roughness: 0.94 });
-  const matDusk    = new THREE.MeshStandardMaterial({ color: 0x36524b, roughness: 0.95 });
-  const matRuins   = new THREE.MeshStandardMaterial({ color: 0x3d354a, roughness: 0.95 });
-  const matDirt    = new THREE.MeshStandardMaterial({ color: 0xb8966c, roughness: 0.95 });
-  const matStone   = new THREE.MeshStandardMaterial({ color: 0xb4b1a6, roughness: 0.85 });
-  const matWall    = new THREE.MeshStandardMaterial({ color: 0x8d939e, roughness: 0.8 });
-  const matWater   = new THREE.MeshStandardMaterial({ color: 0x2686bd, roughness: 0.25, metalness: 0.1 });
+  // Rich Painted Procedural Textures
+  const grassTex   = createPaintedGrassTexture('#4f8a42', 'rgba(104,158,66,0.42)', 'rgba(54,108,45,0.42)', ['#fde047','#f472b6','#ffffff'], 24);
+  const elwynnTex  = createPaintedGrassTexture('#468239', 'rgba(92,150,58,0.45)', 'rgba(42,92,38,0.45)', ['#facc15','#fef08a'], 10);
+  const ironTex    = createPaintedGrassTexture('#786c5d', 'rgba(148,134,116,0.45)', 'rgba(95,86,74,0.45)', null, 8);
+  const duskTex    = createPaintedGrassTexture('#2c4743', 'rgba(52,82,78,0.45)', 'rgba(28,44,48,0.5)', ['#a78bfa'], 8);
+  const plagueTex  = createPaintedGrassTexture('#43374f', 'rgba(84,65,98,0.45)', 'rgba(48,36,58,0.5)', null, 8);
+  const cobbleSW   = createCobbleTexture('#a8afb8', '#c4c1b6', '#565e6d', 12);
+  const cobbleIF   = createCobbleTexture('#8d8680', '#a69d95', '#4b4540', 8);
+  const cobbleDN   = createCobbleTexture('#9db5a4', '#bfd4c3', '#4c6659', 8);
+  const roadTex    = createRoadTexture();
+  waterTexRef      = createWaterTexture();
 
-  // Huge 190x190 Fantasy Island Base
-  const ground = new THREE.Mesh(new THREE.BoxGeometry(190, 3, 190), matGrass);
+  const matGrass   = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.92 });
+  const matElwynn  = new THREE.MeshStandardMaterial({ map: elwynnTex, roughness: 0.92 });
+  const matIron    = new THREE.MeshStandardMaterial({ map: ironTex, roughness: 0.94 });
+  const matDusk    = new THREE.MeshStandardMaterial({ map: duskTex, roughness: 0.95 });
+  const matPlague  = new THREE.MeshStandardMaterial({ map: plagueTex, roughness: 0.95 });
+  const matCobSW   = new THREE.MeshStandardMaterial({ map: cobbleSW, roughness: 0.84 });
+  const matCobIF   = new THREE.MeshStandardMaterial({ map: cobbleIF, roughness: 0.86 });
+  const matCobDN   = new THREE.MeshStandardMaterial({ map: cobbleDN, roughness: 0.84 });
+  const matWallSW  = new THREE.MeshStandardMaterial({ map: createCobbleTexture('#8e96a3','#a2a9b5','#4a515e', 4), roughness: 0.82 });
+  const matWallIF  = new THREE.MeshStandardMaterial({ map: createCobbleTexture('#6e6560','#827871','#3a3430', 4), roughness: 0.88 });
+  const matWater   = new THREE.MeshStandardMaterial({ map: waterTexRef, roughness: 0.22, metalness: 0.12 });
+
+  // Huge 250x250 Textured Azeroth Continent
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(250, 3, 250), matGrass);
   ground.position.y = -1.5; ground.receiveShadow = true;
   scene.add(ground);
-  const earth = new THREE.Mesh(new THREE.BoxGeometry(182, 3, 182), new THREE.MeshStandardMaterial({ color: 0x614a35, roughness: 0.95 }));
-  earth.position.y = -4.5;
+  const earth = new THREE.Mesh(new THREE.BoxGeometry(242, 4, 242), new THREE.MeshStandardMaterial({ color: 0x57432f, roughness: 0.96 }));
+  earth.position.y = -5.0;
   scene.add(earth);
 
-  // Distinct Biome Ground Regions
-  const addDisc = (x, z, r, mat, y = 0.03) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.1, 24), mat);
-    m.position.set(x, y, z); m.receiveShadow = true;
-    scene.add(m);
+  const addBiomeDisc = (x, z, r, mat, y = 0.03) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.1, 28), mat);
+    m.position.set(x, y, z); m.receiveShadow = true; scene.add(m);
   };
-  addDisc(-46, -42, 30, matOakhvn, 0.02); // Elwynn/Oakhaven Woods
-  addDisc( 50, -40, 30, matIron,   0.02); // Ironcrag Frontier
-  addDisc(-48,  44, 30, matDusk,   0.02); // Duskwood / Mistbrook
-  addDisc( 52,  48, 28, matRuins,  0.02); // Shadow Ruins
-  addDisc(-58,  52, 11, matWater,  0.05); // Mistbrook Lake
-  addDisc(  0,  22, 5.5, matDirt,  0.04); // Duel Ring outside South Gate
+  addBiomeDisc(-34, -28, 30, matElwynn, 0.02); // Elwynn Forest
+  addBiomeDisc( 74, -60, 36, matIron,   0.02); // Dun Morogh / Ironforge
+  addBiomeDisc(-74, -56, 36, matElwynn, 0.02); // Teldrassil / Darnassus
+  addBiomeDisc(-64,  62, 34, matDusk,   0.02); // Duskwood
+  addBiomeDisc( 68,  64, 34, matPlague, 0.02); // Eastern Plaguelands
+  addBiomeDisc(-78,  72, 13, matWater,  0.06); // Darkshire Lake
+  addBiomeDisc(-86, -48, 10, matWater,  0.06); // Darnassus Moonwell Pond
 
-  // Capital City Stone Plaza & Walls
-  const plaza = new THREE.Mesh(new THREE.BoxGeometry(26, 0.14, 26), matStone);
-  plaza.position.y = 0.05; plaza.receiveShadow = true;
-  scene.add(plaza);
+  // =========================================================================
+  // CITY 1: STORMWIND (Center 0, 0 — Huge Walled City w/ Canals, Houses & Shops!)
+  // =========================================================================
+  const swPlaza = new THREE.Mesh(new THREE.BoxGeometry(44, 0.16, 44), matCobSW);
+  swPlaza.position.y = 0.06; swPlaza.receiveShadow = true; scene.add(swPlaza);
 
-  const well = MODELS.well.clone();
-  well.scale.setScalar(2.2);
-  scene.add(well);
+  // Stormwind Canal + Arched Stone Bridges!
+  const canal = new THREE.Mesh(new THREE.BoxGeometry(42, 0.12, 3.6), matWater);
+  canal.position.set(0, 0.11, 5.2); scene.add(canal);
+  for (const bx of [-10, 0, 10]) {
+    const br = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.35, 4.6), matCobSW);
+    br.position.set(bx, 0.22, 5.2); br.receiveShadow = true; scene.add(br);
+  }
 
-  const wR = 13.5;
-  const wallDefs = [
-    [-8.0,-wR,9.4,1.2],[8.0,-wR,9.4,1.2],[-8.0,wR,9.4,1.2],[8.0,wR,9.4,1.2],
-    [-wR,-8.0,1.2,9.4],[-wR,8.0,1.2,9.4],[wR,-8.0,1.2,9.4],[wR,8.0,1.2,9.4],
+  // Central Trade Square Fountain/Well
+  placeModel('wellBlue', 0, 0, 2.3, 0);
+
+  // Stormwind City Walls (wR = 22.5) + Corner & Gate Towers
+  const wR = 22.5;
+  const swWalls = [
+    [-13.2,-wR,17.2,1.5],[13.2,-wR,17.2,1.5],[-13.2,wR,17.2,1.5],[13.2,wR,17.2,1.5],
+    [-wR,-13.2,1.5,17.2],[-wR,13.2,1.5,17.2],[wR,-13.2,1.5,17.2],[wR,13.2,1.5,17.2],
   ];
-  for (const [wx, wz, sx, sz] of wallDefs) {
-    const w = new THREE.Mesh(new THREE.BoxGeometry(sx, 2.4, sz), matWall);
-    w.position.set(wx, 1.2, wz); w.castShadow = true; w.receiveShadow = true;
-    scene.add(w);
+  for (const [wx, wz, sx, sz] of swWalls) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(sx, 2.9, sz), matWallSW);
+    w.position.set(wx, 1.45, wz); w.castShadow = true; w.receiveShadow = true; scene.add(w);
   }
-  for (const [tx, tz] of [[-wR,-wR],[wR,-wR],[-wR,wR],[wR,wR]]) {
-    const tw = MODELS.tower.clone();
-    tw.position.set(tx, 0, tz); tw.scale.setScalar(2.6);
-    scene.add(tw);
+  for (const [tx, tz] of [[-wR,-wR],[wR,-wR],[-wR,wR],[wR,wR],[-4.5,wR],[4.5,wR],[-4.5,-wR],[4.5,-wR]]) {
+    placeModel('towerBlue', tx, tz, 2.6, 0);
   }
 
-  // Long Scenic Roads connecting Capital -> All 4 Outer Zones + Cross-Country Trails
-  const addRoad = (x1, z1, x2, z2, width = 2.6) => {
-    const dx = x2 - x1, dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    const road = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, len), matDirt);
-    road.position.set((x1 + x2) / 2, 0.04, (z1 + z2) / 2);
+  // Stormwind Random Housing, Shops, Barracks & District Fillers (Makes it feel like a REAL dense MMO capital!)
+  const swDistrictHouses = [
+    // Trade District & Old Town Houses/Shops
+    ['homeBlueA', -16, -15, 2.2, 0.0], ['homeBlueB', -11, -16, 2.3, 0.2],
+    ['homeYellowA', -17, -9, 2.2, 1.5], ['homeBlueB', -17, -3, 2.2, 1.6],
+    ['homeBlueA', -16, 12, 2.2, 0.1], ['homeYellowB', -11, 16, 2.3, 3.1],
+    ['homeBlueB', -5, 16, 2.1, 3.0], ['marketYellow', -12, 0, 2.1, 1.5],
+    // East / Forge & Barracks Quarter
+    ['barracksBlue', 16, -14, 2.4, -0.5], ['archeryBlue', 16, -7, 2.3, -1.5],
+    ['homeBlueA', 11, -16, 2.2, -0.1], ['homeBlueB', 17, 0, 2.2, -1.6],
+    ['homeYellowA', 16, 10, 2.1, -1.5], ['homeBlueA', 9, 16, 2.2, 3.1],
+    ['homeBlueB', 4, 16, 2.1, 3.0], ['marketYellow', 11, 11, 2.0, -2.5],
+    // Street Props (Crates, Barrels, Banners, Wheelbarrows)
+    ['flagBlue', -3.6, 18.5, 2.0, 0], ['flagBlue', 3.6, 18.5, 2.0, 0],
+    ['flagBlue', -3.6, -18.5, 2.0, 0], ['flagBlue', 3.6, -18.5, 2.0, 0],
+    ['crate', -6, 1.5, 1.6, 0.4], ['barrel', -7.2, 1.8, 1.6, 0],
+    ['wheelbarrow', 6.5, 1.2, 1.6, -0.6], ['crate', 7.8, 1.5, 1.5, 0.2],
+  ];
+  for (const [k, x, z, sc, r] of swDistrictHouses) placeModel(k, x, z, sc, r);
+
+  // =========================================================================
+  // CITY 2: IRONFORGE (North-East 74, -60 — Dwarven Mountain Fortress City!)
+  // =========================================================================
+  const ifPlaza = new THREE.Mesh(new THREE.CylinderGeometry(20, 21, 0.22, 12), matCobIF);
+  ifPlaza.position.set(74, 0.08, -60); ifPlaza.receiveShadow = true; scene.add(ifPlaza);
+  // Ironforge Outer Stone Bastion Walls
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    if (i === 5) continue; // Southwest main entrance gate!
+    const bx = 74 + Math.cos(a) * 19.5, bz = -60 + Math.sin(a) * 19.5;
+    placeModel('towerRed', bx, bz, 2.4, -a);
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(10, 2.6, 1.4), matWallIF);
+    seg.position.set(74 + Math.cos(a + 0.39) * 18.5, 1.3, -60 + Math.sin(a + 0.39) * 18.5);
+    seg.rotation.y = -(a + 0.39) + Math.PI / 2;
+    seg.castShadow = true; seg.receiveShadow = true; scene.add(seg);
+  }
+  const ifBuildings = [
+    ['castleRed', 74, -70, 2.7, 0], ['tavernRed', 64, -62, 2.3, 1.2],
+    ['marketRed', 84, -62, 2.3, -1.2], ['homeRedA', 66, -52, 2.2, 2.2],
+    ['homeRedB', 82, -52, 2.2, -2.2], ['homeRedA', 65, -69, 2.1, 0.5],
+    ['homeRedB', 83, -69, 2.1, -0.5], ['flagRed', 62, -52, 2.2, 0],
+    ['flagRed', 66, -47, 2.2, 0], ['crate', 72, -56, 1.7, 0.3], ['barrel', 76, -56, 1.7, 0],
+  ];
+  for (const [k, x, z, sc, r] of ifBuildings) placeModel(k, x, z, sc, r);
+
+  // =========================================================================
+  // CITY 3: DARNASSUS (North-West -74, -56 — Elven Forest Capital!)
+  // =========================================================================
+  const dnPlaza = new THREE.Mesh(new THREE.CylinderGeometry(19, 20, 0.18, 16), matCobDN);
+  dnPlaza.position.set(-74, 0.08, -56); dnPlaza.receiveShadow = true; scene.add(dnPlaza);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    if (i === 1) continue; // Southeast entrance road
+    placeModel('towerGreen', -74 + Math.cos(a) * 18.5, -56 + Math.sin(a) * 18.5, 2.3, -a);
+  }
+  const dnBuildings = [
+    ['castleGreen', -74, -66, 2.6, 0], ['archeryGreen', -84, -56, 2.3, 1.4],
+    ['homeGreenA', -64, -62, 2.2, -1.2], ['homeGreenB', -82, -48, 2.2, 0.8],
+    ['homeGreenA', -66, -46, 2.1, -2.2], ['homeGreenB', -82, -64, 2.1, 0.4],
+    ['wellBlue', -74, -56, 2.0, 0], ['flagGreen', -64, -48, 2.2, 0],
+    ['lily', -85, -48, 2.2, 0], ['lily', -88, -46, 2.0, 1],
+  ];
+  for (const [k, x, z, sc, r] of dnBuildings) placeModel(k, x, z, sc, r);
+
+  // =========================================================================
+  // ROADS CONNECTING ALL 3 CITIES + 3 VILLAGES
+  // =========================================================================
+  const roads = [
+    [0, -22.5, -34, -28, 3.0],   // Stormwind -> Goldshire
+    [-34, -28, -74, -56, 2.8],   // Goldshire -> Darnassus
+    [0, -22.5,  74, -60, 3.0],   // Stormwind -> Ironforge
+    [-22.5, 0, -64,  62, 2.8],   // Stormwind -> Darkshire
+    [ 22.5, 0,  68,  64, 2.6],   // Stormwind -> Plaguelands
+    [-74, -56, -64,  62, 2.2],   // West Forest Highway
+    [ 74, -60,  68,  64, 2.2],   // East Mountain Highway
+    [-64,  62,  68,  64, 2.0],   // Southern Duskwood->Plaguelands trail
+  ];
+  for (const [x1, z1, x2, z2, width] of roads) {
+    const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+    const rt = roadTex.clone(); rt.needsUpdate = true; rt.repeat.set(1, Math.max(2, len / 10));
+    const road = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, len), new THREE.MeshStandardMaterial({ map: rt, roughness: 0.96 }));
+    road.position.set((x1 + x2) / 2, 0.05, (z1 + z2) / 2);
     road.rotation.y = Math.atan2(dx, dz);
-    road.receiveShadow = true;
-    scene.add(road);
-  };
-  addRoad(0, -13.5, -46, -42, 2.6); // Capital -> Oakhaven
-  addRoad(0, -13.5,  50, -40, 2.6); // Capital -> Ironcrag
-  addRoad(-13.5, 0, -48,  44, 2.6); // Capital -> Duskwood/Mistbrook
-  addRoad( 13.5, 0,  52,  48, 2.4); // Capital -> Shadow Ruins
-  addRoad(-46, -42, -48,  44, 1.9); // West highway
-  addRoad( 50, -40,  52,  48, 1.9); // East frontier trail
-  addRoad(0, 13.5, 0, 22, 2.2);     // South gate -> Duel Ring
+    road.receiveShadow = true; scene.add(road);
+  }
 
   // Flight Master Perches + Perched Gryphons
   const matBeacon = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   for (const fn of Object.values(FLIGHT_NODES)) {
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 0.4, 8), matStone);
-    pad.position.set(fn.x, 0.2, fn.z); pad.receiveShadow = true;
-    scene.add(pad);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.6, 0.4, 8), matCobSW);
+    pad.position.set(fn.x, 0.2, fn.z); pad.receiveShadow = true; scene.add(pad);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 6), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
-    post.position.set(fn.x + 1.6, 1.6, fn.z - 1.2);
-    scene.add(post);
+    post.position.set(fn.x + 1.6, 1.6, fn.z - 1.2); scene.add(post);
     const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), matBeacon);
-    orb.position.set(fn.x + 1.6, 3.5, fn.z - 1.2);
-    scene.add(orb);
+    orb.position.set(fn.x + 1.6, 3.5, fn.z - 1.2); scene.add(orb);
     const pg = createGryphonMesh();
-    pg.position.set(fn.x, 0.4, fn.z);
-    pg.scale.setScalar(0.85);
-    pg.rotation.y = Math.atan2(-fn.x, -fn.z);
-    scene.add(pg);
+    pg.position.set(fn.x, 0.4, fn.z); pg.scale.setScalar(0.85);
+    pg.rotation.y = Math.atan2(-fn.x, -fn.z); scene.add(pg);
     PERCHED_GRYPHONS.push(pg);
   }
 
-  // Mistbrook Waterlilies
-  for (const [lx, lz] of [[-56,49],[-61,54],[-55,56],[-63,49]]) {
-    const l = MODELS.lily.clone(); l.position.set(lx, 0.12, lz); l.scale.setScalar(2.1); scene.add(l);
-  }
-
-  // Mountains bordering Ironcrag & Outer Rim
+  // Mountains bordering Ironforge & Continent Edges
   const mtSpots = [
-    [66,-56,7.5,'mountainA'],[54,-64,6.8,'mountainB'],[72,-38,6.2,'mountainA'],
-    [36,-66,5.4,'mountainB'],[-68,-58,6.0,'mountainB'],[-72,22,5.8,'mountainA'],
-    [72,24,6.2,'mountainB'],[68,66,7.0,'mountainA']
+    [94,-80,8.5,'mountainC'],[76,-90,8.0,'mountainA'],[100,-56,7.5,'mountainB'],
+    [54,-88,6.5,'mountainC'],[-96,-80,7.5,'mountainC'],[-102,-20,7.0,'mountainA'],
+    [102,10,7.5,'mountainB'],[92,88,8.5,'mountainA'],[-94,86,7.5,'mountainB'],
+    [0,-102,7.2,'mountainC'],[28,-96,6.4,'mountainB'],[-36,-98,6.8,'mountainC']
   ];
-  for (const [mx, mz, sc, k] of mtSpots) {
-    const mt = MODELS[k].clone();
-    mt.position.set(mx, 0, mz); mt.scale.setScalar(sc); mt.rotation.y = mx * 0.3;
-    scene.add(mt);
-  }
+  for (const [mx, mz, sc, k] of mtSpots) placeModel(k, mx, mz, sc, mx * 0.25);
 
-  // Raider Camp Tents (Ironcrag Frontier)
-  for (const [tx, tz, rot] of [[31,-56,0.5],[36,-52,-0.8],[29,-51,1.2]]) {
-    const t = MODELS.tent.clone(); t.position.set(tx, 0, tz); t.scale.setScalar(2.4); t.rotation.y = rot; scene.add(t);
-  }
-
-  // Shadow Ruins Monoliths & Portal Crystal
+  // Raider Tents (Redridge/Ironforge Frontier) & Plaguelands Monoliths
+  for (const [tx, tz, r] of [[34,-66,0.5],[40,-61,-0.8],[32,-60,1.2]]) placeModel('tent', tx, tz, 2.5, r);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 5.2 - (i % 2) * 1.4, 1.4), matRuins);
-    p.position.set(52 + Math.cos(a) * 10.5, 2.4, 48 + Math.sin(a) * 10.5);
-    p.rotation.y = a; p.castShadow = true;
-    scene.add(p);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.5, 5.6 - (i % 2) * 1.4, 1.5), matPlague);
+    p.position.set(68 + Math.cos(a) * 11, 2.6, 64 + Math.sin(a) * 11);
+    p.rotation.y = a; p.castShadow = true; scene.add(p);
   }
   const altar = new THREE.Mesh(
-    new THREE.OctahedronGeometry(1.5, 0),
-    new THREE.MeshStandardMaterial({ color: 0xc026d3, emissive: 0x9333ea, emissiveIntensity: 1.5 })
+    new THREE.OctahedronGeometry(1.7, 0),
+    new THREE.MeshStandardMaterial({ color: 0xc026d3, emissive: 0x9333ea, emissiveIntensity: 1.6 })
   );
-  altar.position.set(52, 3.0, 48);
-  scene.add(altar);
+  altar.position.set(68, 3.2, 64); scene.add(altar);
 
-  // Abundant Forests across the expanded 190x190 map
-  const treeSpots = [
-    [-64,-34,'treesA'],[-56,-58,'treesB'],[-32,-58,'treesA'],[-22,-36,'treesB'],
-    [-62,-12,'treesA'],[-54,8,'treesB'],[-30,16,'treesA'],[-64,28,'treesB'],
-    [-34,64,'treesA'],[-14,52,'treesB'],[-16,32,'treeSingle'],[16,-36,'treesA'],
-    [22,-22,'treeSingle'],[64,-16,'treesB'],[68,6,'treesA'],[30,18,'treesB'],
-    [26,64,'treesA'],[12,56,'treesB'],[-18,-18,'treeSingle'],[18,-16,'treeSingle'],
-    [-22,10,'treeSingle'],[22,12,'treeSingle'],[-4,38,'treesA'],[14,34,'treeSingle'],
-    [-32,-16,'treesB'],[34,-12,'treesA'],[-12,-48,'treesB'],[8,-52,'treesA']
+  // =========================================================================
+  // LUSH FREE KAYKIT FORESTS ACROSS THE ENTIRE CONTINENT (~175 TREE CLUSTERS!)
+  // =========================================================================
+  const clearZones = [
+    [0, 0, 27], [74, -60, 25], [-74, -56, 25], [-34, -28, 13],
+    [-64, 62, 14], [68, 64, 17], [-78, 72, 14], [-86, -48, 12],
+    [36, -64, 10], [-20, -48, 9], [-36, 54, 10], [0, 30, 8],
   ];
-  for (let i = 0; i < treeSpots.length; i++) {
-    const [tx, tz, key] = treeSpots[i];
-    const t = MODELS[key].clone();
-    t.position.set(tx, 0, tz); t.scale.setScalar(2.7 + (i % 3) * 0.45); t.rotation.y = i * 1.1;
-    scene.add(t);
+  function distToSegment(px, pz, x1, z1, x2, z2) {
+    const dx = x2 - x1, dz = z2 - z1;
+    const l2 = dx*dx + dz*dz || 1;
+    const t = Math.max(0, Math.min(1, ((px - x1)*dx + (pz - z1)*dz) / l2));
+    return Math.hypot(px - (x1 + t*dx), pz - (z1 + t*dz));
   }
-  for (const [rx, rz] of [[56,-30],[40,-48],[36,30],[-24,48],[-32,-48],[18,44]]) {
-    const r = MODELS.rockA.clone(); r.position.set(rx, 0, rz); r.scale.setScalar(2.4); scene.add(r);
+  let fSeed = 2026;
+  const fRand = () => { fSeed = (fSeed * 16807) % 2147483647; return (fSeed - 1) / 2147483646; };
+  const treeKeys = ['treesALarge','treesBLarge','treesAMed','treesBMed','treeSingleA','treeSingleB','hillsATrees','hillsBTrees'];
+  let placedTrees = 0;
+  for (let attempt = 0; attempt < 520 && placedTrees < 175; attempt++) {
+    const tx = (fRand() - 0.5) * 212;
+    const tz = (fRand() - 0.5) * 212;
+    if (clearZones.some(([cx, cz, cr]) => Math.hypot(tx - cx, tz - cz) < cr)) continue;
+    if (roads.some(([x1, z1, x2, z2]) => distToSegment(tx, tz, x1, z1, x2, z2) < 5.2)) continue;
+    const key = treeKeys[Math.floor(fRand() * treeKeys.length)];
+    const sc = key.startsWith('hills') ? 3.2 + fRand() * 1.4 : 2.3 + fRand() * 1.2;
+    placeModel(key, tx, tz, sc, fRand() * Math.PI * 2);
+    placedTrees++;
   }
 
-  // High Drifting Clouds
+  // Drifting KayKit Clouds
   const cloudCoords = [
-    [-65,30,-45,4.2,0.75],[10,33,-30,3.6,0.55],[-25,31,32,4.4,0.65],
-    [55,34,40,3.8,0.50],[-55,29,12,3.4,0.80],[35,32,-60,4.0,0.60]
+    [-85,36,-65,4.8,0.8],[10,39,-40,4.0,0.55],[-35,37,42,5.0,0.65],
+    [70,40,50,4.2,0.5],[-75,35,16,3.8,0.85],[45,38,-80,4.4,0.6]
   ];
   for (const [cx, cy, cz, sc, sp] of cloudCoords) {
-    const cl = MODELS.cloud.clone();
-    cl.position.set(cx, cy, cz); cl.scale.setScalar(sc); scene.add(cl);
+    const cl = placeModel('cloud', cx, cz, sc, 0, cy);
     CLOUDS.push({ mesh: cl, speed: sp });
   }
 }
 
 // =========================================================================
-// 5. STATE, BUILDINGS, PARTIES, CAMPFIRES & PERSISTENCE
+// 6. STATE, UPGRADABLE CITIES/LANDMARKS, PARTIES, CAMPFIRES & 50-BOT CAP
 // =========================================================================
 const state = {
-  gold: 300,
-  totalGoldEarned: 300,
+  gold: 400,
+  totalGoldEarned: 400,
   goldHistory: [],
   simSpeed: 1,
   showLabels: true,
@@ -705,32 +941,31 @@ const state = {
 };
 
 const BUILDINGS = [
-  { id: 'guild',      model: 'castle',     name: 'Adventurer Guild',  icon: '🛡️', desc: '+3 Max Players & stronger parties', x: 0,   z: -7.5, rot: 0,      lv: 1, baseCost: 90,  income: 3, zone: 'Aethelgard' },
-  { id: 'flight',     model: 'tower',      name: 'Gryphon Roost',     icon: '🦅', desc: 'Unlocks flight paths (Lv2 Dusk, Lv3 Ruins)', x: 9.2, z: 9.2, rot: -0.7, lv: 1, baseCost: 120, income: 5, zone: 'Aethelgard' },
-  { id: 'tavern',     model: 'tavern',     name: 'Golden Mug Inn',    icon: '🍺', desc: '+2 Max Players, Rested XP & Tavern gold', x: -7.5, z: -2.4, rot: 0.6, lv: 1, baseCost: 80, income: 4, zone: 'Aethelgard' },
-  { id: 'blacksmith', model: 'blacksmith', name: 'Ironheart Forge',   icon: '⚒️', desc: '+Bot ATK power & repair fees', x: 7.5, z: -2.4, rot: -0.6, lv: 1, baseCost: 110, income: 4, zone: 'Aethelgard' },
-  { id: 'market',     model: 'market',     name: 'Auction Market',    icon: '⚖️', desc: 'Multiplies caravan, flight & loot gold', x: 0, z: 7.4, rot: Math.PI, lv: 1, baseCost: 100, income: 5, zone: 'Aethelgard' },
-  { id: 'spire',      model: 'church',     name: 'Arcane Sanctuary',  icon: '🔮', desc: '+Bot XP gain & magic buffs', x: -7.5, z: 6.4, rot: 2.3, lv: 1, baseCost: 150, income: 5, zone: 'Aethelgard' },
-  { id: 'oakhaven',   model: 'windmill',   name: 'Oakhaven Hamlet',   icon: '🌲', desc: 'Lv 1-5 starter village (+2 Max Players)', x: -46, z: -42, rot: 0.4, lv: 1, baseCost: 130, income: 6, zone: 'Oakhaven' },
-  { id: 'ironcrag',   model: 'mine',       name: 'Ironcrag Outpost',  icon: '⛏️', desc: 'Lv 5-10 mining frontier (+2 Max Players)', x: 50, z: -40, rot: -0.4, lv: 1, baseCost: 165, income: 8, zone: 'Ironcrag' },
-  { id: 'mistbrook',  model: 'watermill',  name: 'Duskwood Hamlet',   icon: '🌙', desc: 'Lv 10-15 haunted wilds (+2 Max Players)', x: -48, z: 44, rot: 0.6, lv: 1, baseCost: 190, income: 9, zone: 'Duskwood' },
+  { id: 'guild',      model: 'castleBlue',     name: 'Stormwind Keep',    icon: '🏰', desc: '+4 Max Players & stronger parties', x: 0,   z: -14, rot: 0,      lv: 1, baseCost: 95,  income: 4, zone: 'Stormwind' },
+  { id: 'flight',     model: 'towerBBlue',     name: 'Gryphon Roost',     icon: '🦅', desc: 'Unlocks flight paths (Lv2 Darkshire, Lv3 Plague)', x: 16, z: 16, rot: -0.7, lv: 1, baseCost: 120, income: 6, zone: 'Stormwind' },
+  { id: 'tavern',     model: 'tavernBlue',     name: 'Blue Recluse Inn',  icon: '🍺', desc: '+3 Max Players, Rested XP & Inn gold', x: -8.5, z: -7.5, rot: 0.6, lv: 1, baseCost: 80, income: 5, zone: 'Stormwind' },
+  { id: 'blacksmith', model: 'blacksmithBlue', name: 'Stormwind Forge',   icon: '⚒️', desc: '+Bot ATK power & repair fees', x: 8.5, z: -7.5, rot: -0.6, lv: 1, baseCost: 110, income: 5, zone: 'Stormwind' },
+  { id: 'market',     model: 'marketBlue',     name: 'Auction House',     icon: '⚖️', desc: 'Multiplies caravan, flight & loot gold', x: 0, z: 12, rot: Math.PI, lv: 1, baseCost: 105, income: 6, zone: 'Stormwind' },
+  { id: 'spire',      model: 'churchBlue',     name: 'Cathedral of Light',icon: '✨', desc: '+Bot XP gain & holy buffs', x: -9.5, z: 11, rot: 2.4, lv: 1, baseCost: 145, income: 6, zone: 'Stormwind' },
+  { id: 'ironforge',  model: 'blacksmithRed',  name: 'Ironforge Great Forge', icon: '🔥', desc: 'Dwarven Capital (+4 Max Players & ore)', x: 74, z: -60, rot: -0.4, lv: 1, baseCost: 180, income: 10, zone: 'Ironforge' },
+  { id: 'darnassus',  model: 'churchGreen',    name: 'Temple of the Moon',icon: '🌙', desc: 'Elven Capital (+4 Max Players & XP)', x: -74, z: -56, rot: 0.4, lv: 1, baseCost: 180, income: 10, zone: 'Darnassus' },
+  { id: 'goldshire',  model: 'tavernYellow',   name: 'Lion\'s Pride Inn', icon: '🍺', desc: 'Goldshire Lv 1-5 hub (+3 Max Players)', x: -34, z: -28, rot: 0.5, lv: 1, baseCost: 120, income: 7, zone: 'Goldshire' },
+  { id: 'duskwood',   model: 'watermillBlue',  name: 'Darkshire Town Hall',icon: '🕯️', desc: 'Duskwood Lv 10-15 outpost (+3 Players)', x: -64, z: 62, rot: 0.6, lv: 1, baseCost: 195, income: 11, zone: 'Duskwood' },
 ];
 
 const ANNEX_SLOTS = {
-  oakhaven:  [[-52,-39,0.6,'lumbermill'], [-41,-48,-0.5,'homeGreen'], [-51,-48,0.2,'homeYellow']],
-  ironcrag:  [[56,-36,-0.6,'homeRed'], [44,-46,0.5,'homeRed'], [56,-45,-0.2,'homeYellow']],
-  mistbrook: [[-42,49,-0.5,'homeBlue'], [-53,38,0.4,'homeGreen'], [-42,39,-0.8,'homeYellow']],
-  tavern:    [[-8.5, 2.2, 1.2,'homeBlue'], [8.5, 2.2, -1.2,'homeBlueB']],
+  goldshire: [[-40,-25,0.5,'windmill'], [-29,-34,-0.4,'lumbermill'], [-39,-33,0.2,'homeYellowA'], [-28,-22,-0.8,'marketYellow']],
+  duskwood:  [[-58,66,-0.5,'homeBlueA'], [-69,56,0.4,'homeGreenA'], [-58,56,-0.8,'homeYellowB']],
+  ironforge: [[74,-48,0,'mineRed'], [88,-56,-1.2,'homeRedA']],
+  darnassus: [[-66,-68,0.4,'windmill'], [-84,-64,-0.4,'lumbermill']],
 };
 
 function getBuilding(id) { return BUILDINGS.find(b => b.id === id); }
-function getUpgradeCost(b) { return Math.floor(b.baseCost * Math.pow(1.52, b.lv - 1)); }
-function getRecruitCost() { return Math.floor(45 + BOTS.length * 12); }
+function getUpgradeCost(b) { return Math.floor(b.baseCost * Math.pow(1.5, b.lv - 1)); }
+function getRecruitCost() { return Math.floor(35 + BOTS.length * 8); }
 function getMaxBots() {
-  const g = getBuilding('guild').lv;
-  const t = getBuilding('tavern').lv;
-  const v = getBuilding('oakhaven').lv + getBuilding('ironcrag').lv + getBuilding('mistbrook').lv - 3;
-  return Math.min(60, 12 + g * 3 + t * 2 + v * 2);
+  const sum = BUILDINGS.reduce((s, b) => s + (b.lv - 1), 0);
+  return Math.min(50, 26 + sum * 3);
 }
 
 function syncBuildingVisuals() {
@@ -742,16 +977,16 @@ function syncBuildingVisuals() {
       scene.add(b.mesh);
       b.annexMeshes = [];
     }
-    const baseSc = b.id === 'flight' ? 2.1 : 2.65;
-    b.mesh.scale.setScalar(baseSc * (1 + Math.min(0.32, (b.lv - 1) * 0.055)));
+    const baseSc = b.id === 'flight' ? 2.2 : 2.75;
+    b.mesh.scale.setScalar(baseSc * (1 + Math.min(0.30, (b.lv - 1) * 0.05)));
 
     const slots = ANNEX_SLOTS[b.id];
     if (slots) {
-      const targetCount = Math.min(slots.length, b.lv - 1);
+      const targetCount = Math.min(slots.length, b.lv); // spawn first village building right at lv1!
       while (b.annexMeshes.length < targetCount) {
         const [ax, az, arot, mKey] = slots[b.annexMeshes.length];
         const m = MODELS[mKey].clone();
-        m.position.set(ax, 0, az); m.rotation.y = arot; m.scale.setScalar(2.25);
+        m.position.set(ax, 0, az); m.rotation.y = arot; m.scale.setScalar(2.3);
         scene.add(m); b.annexMeshes.push(m);
       }
     }
@@ -771,12 +1006,12 @@ function addGold(amount, x, y, z, label) {
   state.gold += finalAmt;
   state.totalGoldEarned += finalAmt;
   state.goldHistory.push({ t: performance.now(), amt: finalAmt });
-  if (x !== undefined) spawnPopup(x, y || 2.4, z, label || `+${finalAmt}g`, '#fbbf24');
+  if (x !== undefined) spawnPopup(x, y || 2.5, z, label || `+${finalAmt}g`, '#fbbf24');
 }
 
 function spawnPopup(x, y, z, text, color = '#ffffff') {
-  state.popups.push({ x, y, z, text, color, life: 1.5, maxLife: 1.5 });
-  if (state.popups.length > 55) state.popups.shift();
+  state.popups.push({ x, y, z, text, color, life: 1.45, maxLife: 1.45 });
+  if (state.popups.length > 60) state.popups.shift();
 }
 
 const PROJ_GEO = new THREE.OctahedronGeometry(0.24, 0);
@@ -792,19 +1027,19 @@ function spawnProjectile(x, y, z, tx, ty, tz, kind) {
 }
 
 function pushChat(channel, sender, msg, htmlMsg) {
-  const colors = { Town: '#e2e8f0', LFG: '#60a5fa', Party: '#93c5fd', Trade: '#fbbf24', Loot: '#c084fc', World: '#f472b6' };
+  const colors = { Trade: '#fbbf24', LFG: '#60a5fa', Party: '#93c5fd', General: '#e2e8f0', Loot: '#c084fc', World: '#f472b6' };
   state.chat.unshift({
     channel, sender, msg: htmlMsg || msg,
     color: colors[channel] || '#e2e8f0',
     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   });
-  if (state.chat.length > 70) state.chat.pop();
+  if (state.chat.length > 75) state.chat.pop();
   renderMiniChat();
   if (state.activeDrawerTab === 'chat') renderDrawer();
 }
 
 // =========================================================================
-// 6. ANIMATED UNITS, MONSTERS, PARTIES, CAMPFIRES & GRYPHON FLIGHTS
+// 7. ANIMATED CHARACTERS, MONSTERS, PARTIES, CAMPFIRES & GRYPHONS
 // =========================================================================
 function createAnimatedUnit(assetKey, scale = 0.8) {
   const asset = CHAR_ASSETS[assetKey];
@@ -841,18 +1076,17 @@ function createAnimatedUnit(assetKey, scale = 0.8) {
   return ctrl;
 }
 
-// Zone Monster Camps (Classic WoW Level Brackets!)
 const MONSTERS = [];
 let monsterIdSeq = 1;
 function spawnMonster(kind, homeX, homeZ, zoneKey) {
   const cfg = {
-    oakhaven:  { name: 'Forest Scout',   asset: 'SkelMinion',  scale: 0.72, lv: 2,  maxHp: 45,  atk: 5,  xp: 24,  gold: 12 },
-    ironcrag:  { name: 'Defias Raider',  asset: 'SkelWarrior', scale: 0.85, lv: 7,  maxHp: 95,  atk: 10, xp: 52,  gold: 28 },
-    duskwood:  { name: 'Duskwood Ghoul', asset: 'SkelWarrior', scale: 0.96, lv: 12, maxHp: 160, atk: 14, xp: 90,  gold: 48 },
-    boss:      { name: 'Dread Knight',   asset: 'SkelWarrior', scale: 1.60, lv: 18, maxHp: 420, atk: 22, xp: 240, gold: 160 },
+    elwynn:    { name: 'Kobold Scout',   asset: 'SkelMinion',  scale: 0.72, lv: 2,  maxHp: 45,  atk: 5,  xp: 25,  gold: 13 },
+    ironforge: { name: 'Defias Raider',  asset: 'SkelWarrior', scale: 0.85, lv: 7,  maxHp: 98,  atk: 10, xp: 55,  gold: 30 },
+    duskwood:  { name: 'Duskwood Ghoul', asset: 'SkelWarrior', scale: 0.96, lv: 12, maxHp: 165, atk: 14, xp: 95,  gold: 50 },
+    boss:      { name: 'Baron Rivendare',asset: 'SkelWarrior', scale: 1.65, lv: 18, maxHp: 460, atk: 22, xp: 260, gold: 180 },
   }[kind];
   const a = Math.random() * Math.PI * 2;
-  const r = kind === 'boss' ? 1.5 : 2.5 + Math.random() * 4.5;
+  const r = kind === 'boss' ? 1.5 : 2.5 + Math.random() * 5.0;
   const x = homeX + Math.cos(a) * r, z = homeZ + Math.sin(a) * r;
   const anim = createAnimatedUnit(cfg.asset, cfg.scale);
   anim.root.position.set(x, 0, z);
@@ -862,60 +1096,60 @@ function spawnMonster(kind, homeX, homeZ, zoneKey) {
   });
 }
 
-// Party Colors & Ring Mesh
-const PARTY_COLORS = [0x38bdf8, 0xfbbf24, 0xf472b6, 0x4ade80, 0xc084fc, 0xfb923c];
-const PARTY_CSS    = ['#38bdf8','#fbbf24','#f472b6','#4ade80','#c084fc','#fb923c'];
+const PARTY_COLORS = [0x38bdf8, 0xfbbf24, 0xf472b6, 0x4ade80, 0xc084fc, 0xfb923c, 0x2dd4bf, 0xf87171];
+const PARTY_CSS    = ['#38bdf8','#fbbf24','#f472b6','#4ade80','#c084fc','#fb923c','#2dd4bf','#f87171'];
 let partyIdSeq = 1;
-
 function createPartyRing(colorHex) {
   const m = new THREE.Mesh(
-    new THREE.RingGeometry(0.65, 0.92, 20),
+    new THREE.RingGeometry(0.65, 0.92, 18),
     new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
   );
-  m.rotation.x = -Math.PI / 2;
-  m.position.y = 0.08;
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.08;
   return m;
 }
 
-// Bots
 const BOT_NAMES = [
   'SirBramble','LunaSpark','KaelBlade','MiloCraft','TessaHeal','VexShadow','Pippin','AldenForge',
   'NyxFrost','BramIron','Elowen','Garrick','SeraLight','ZaneBow','OrenGold','FayeWind',
   'ThornOak','CyrusMage','LyraStar','Rowan','DaxSlayer','MiraBrew','Korr','ViviHex',
   'Asher','Freya','Bodin','Riven','Talia','Soren','Kira','Wren','Orin','Lina','Balthazar',
-  'Zara','Joren','Nola','Caelum','Petra','Vance','Iris','Marek','Sylvie','Dorian','Yara'
+  'Zara','Joren','Nola','Caelum','Petra','Vance','Iris','Marek','Sylvie','Dorian','Yara',
+  'Leeroy','Bolvar','Jaina','Thrall','Uther','Sylvanas','Varian','Anduin','Tyrande','Muradin'
 ];
 const CLASSES = [
-  { name: 'Knight',   asset: 'Knight',   icon: '⚔️', hp: 120, atk: 13, speed: 4.5, role: 'tank' },
-  { name: 'Mage',     asset: 'Mage',     icon: '🔮', hp: 82,  atk: 19, speed: 4.6, role: 'dps' },
-  { name: 'Ranger',   asset: 'Ranger',   icon: '🏹', hp: 92,  atk: 16, speed: 5.0, role: 'dps' },
-  { name: 'Healer',   asset: 'Mage',     icon: '✨', hp: 92,  atk: 10, speed: 4.7, role: 'support' },
-  { name: 'Merchant', asset: 'Merchant', icon: '🎒', hp: 98,  atk: 10, speed: 4.8, role: 'trade' },
+  { name: 'Paladin',  asset: 'Knight',   icon: '⚔️', hp: 125, atk: 13, speed: 4.6, role: 'tank' },
+  { name: 'Mage',     asset: 'Mage',     icon: '🔮', hp: 82,  atk: 19, speed: 4.7, role: 'dps' },
+  { name: 'Hunter',   asset: 'Ranger',   icon: '🏹', hp: 92,  atk: 16, speed: 5.1, role: 'dps' },
+  { name: 'Priest',   asset: 'Mage',     icon: '✨', hp: 92,  atk: 10, speed: 4.8, role: 'support' },
+  { name: 'Merchant', asset: 'Merchant', icon: '🎒', hp: 98,  atk: 10, speed: 4.9, role: 'trade' },
 ];
-
 const LOOT_TABLE = [
-  { name: 'Wolfskin Boots', col: '#4ade80' },
-  { name: 'Ironcrag Buckler', col: '#4ade80' },
+  { name: 'Defias Leather Boots', col: '#4ade80' },
+  { name: 'Ironforge Buckler', col: '#4ade80' },
   { name: 'Cruel Barb', col: '#60a5fa' },
-  { name: 'Staff of the Owl', col: '#60a5fa' },
+  { name: 'Staff of Westfall', col: '#60a5fa' },
   { name: 'Duskwood Cloak', col: '#60a5fa' },
-  { name: 'Dreadblade of Aethelgard', col: '#c084fc' },
+  { name: 'Runeblade of Baron Rivendare', col: '#c084fc' },
 ];
 
 const BOTS = [];
 let botIdSeq = 1;
+const CITY_SPAWNS = [[0, 0], [74, -60], [-74, -56], [-34, -28]];
+
 function createBot(forceClass, spawnAtGate = false, savedData = null) {
   const cls = CLASSES.find(c => c.name === (savedData?.cls || forceClass)) || CLASSES[BOTS.length % CLASSES.length];
   const used = new Set(BOTS.map(b => b.name));
   const name = savedData?.name || BOT_NAMES.find(n => !used.has(n)) || `Hero_${botIdSeq}`;
   let sx, sz;
   if (spawnAtGate) {
-    const gates = [[0,-18],[0,18],[-18,0],[18,0]];
+    const gates = [[0,-26],[0,26],[-26,0],[26,0]];
     const g = gates[Math.floor(Math.random() * gates.length)];
-    sx = g[0] + (Math.random() - 0.5) * 1.5; sz = g[1] + (Math.random() - 0.5) * 1.5;
+    sx = g[0] + (Math.random() - 0.5) * 2; sz = g[1] + (Math.random() - 0.5) * 2;
   } else {
-    const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 6.5;
-    sx = Math.cos(a) * r; sz = Math.sin(a) * r;
+    // Spread initial bots across Stormwind, Ironforge, Darnassus & Goldshire!
+    const hub = CITY_SPAWNS[BOTS.length % CITY_SPAWNS.length];
+    const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 8;
+    sx = hub[0] + Math.cos(a) * r; sz = hub[1] + Math.sin(a) * r;
   }
   const lv = savedData?.lv || 1;
   const maxHp = cls.hp + (lv - 1) * 20;
@@ -928,8 +1162,8 @@ function createBot(forceClass, spawnAtGate = false, savedData = null) {
     maxHp, hp: maxHp, baseAtk: cls.atk + (lv - 1) * 4, speed: cls.speed,
     x: sx, y: 0, z: sz, tx: 0, tz: 0, rot: 0,
     state: spawnAtGate ? 'ARRIVING' : 'IDLE',
-    goalText: spawnAtGate ? 'Entering Aethelgard!' : 'Chilling in Aethelgard',
-    timer: 0.5 + Math.random() * 2.5,
+    goalText: spawnAtGate ? 'Entering Stormwind!' : 'Exploring Azeroth',
+    timer: 0.4 + Math.random() * 2.5,
     targetMonsterId: null, targetBuildingId: null,
     partyId: null, partyRing: null,
     flight: null, gryphon: null,
@@ -941,7 +1175,7 @@ function createBot(forceClass, spawnAtGate = false, savedData = null) {
   return bot;
 }
 
-// Flight Helper: check if bot can fly to a zone via Gryphon!
+// Gryphon Flights
 function getNearestUnlockedFlightNode(x, z) {
   const flv = getBuilding('flight').lv;
   let best = null, bestD = Infinity;
@@ -961,14 +1195,12 @@ function tryStartGryphonFlight(bot, destZoneKey, nextState, nextGoalText) {
   if (!startNode || startNode.id === destNode.id) return false;
   const distToStart = Math.hypot(startNode.x - bot.x, startNode.z - bot.z);
   const totalDist = Math.hypot(destNode.x - bot.x, destNode.z - bot.z);
-  if (totalDist < 32 || distToStart > 28) return false;
+  if (totalDist < 36 || distToStart > 36) return false;
 
   bot.state = 'GO_FLIGHT';
   bot.flight = {
-    startNode, destNode,
-    nextState, nextGoalText,
-    t: 0,
-    dur: Math.max(4.5, Math.hypot(destNode.x - startNode.x, destNode.z - startNode.z) / (15 + flv * 2.5)),
+    startNode, destNode, nextState, nextGoalText, t: 0,
+    dur: Math.max(4.5, Math.hypot(destNode.x - startNode.x, destNode.z - startNode.z) / (17 + flv * 2.5)),
   };
   bot.tx = startNode.x; bot.tz = startNode.z;
   bot.goalText = `Heading to ${startNode.name} 🦅`;
@@ -976,17 +1208,13 @@ function tryStartGryphonFlight(bot, destZoneKey, nextState, nextGoalText) {
 }
 
 function mountGryphon(bot) {
-  bot.state = 'FLYING';
-  bot.flight.t = 0;
+  bot.state = 'FLYING'; bot.flight.t = 0;
   bot.goalText = `Flying to ${bot.flight.destNode.name} 🦅`;
-  if (!bot.gryphon) {
-    bot.gryphon = createGryphonMesh();
-    scene.add(bot.gryphon);
-  }
+  if (!bot.gryphon) { bot.gryphon = createGryphonMesh(); scene.add(bot.gryphon); }
   bot.gryphon.visible = true;
-  const fee = 8 + getBuilding('flight').lv * 5;
+  const fee = 9 + getBuilding('flight').lv * 5;
   addGold(fee, bot.x, 3.0, bot.z, `+${fee}g 🦅`);
-  if (Math.random() < 0.35) botSay(bot, `Taking Gryphon to ${bot.flight.destNode.name}!`);
+  if (Math.random() < 0.25) botSay(bot, `Flying to ${bot.flight.destNode.name}!`);
 }
 
 function dismountGryphon(bot) {
@@ -994,55 +1222,40 @@ function dismountGryphon(bot) {
   bot.y = 0;
   const nextState = bot.flight.nextState;
   bot.goalText = bot.flight.nextGoalText;
-  bot.flight = null;
-  bot.state = nextState;
+  bot.flight = null; bot.state = nextState;
 }
 
-// Campfire Helper
+// Campfire
 let campIdSeq = 1;
 function setupWildernessCampfire(leader, members) {
-  // Don't drop campfire inside Aethelgard Plaza
-  if (Math.hypot(leader.x, leader.z) < 18) return false;
+  if (Math.hypot(leader.x, leader.z) < 26) return false;
   const mesh = createCampfireMesh();
-  mesh.position.set(leader.x, 0, leader.z);
-  scene.add(mesh);
+  mesh.position.set(leader.x, 0, leader.z); scene.add(mesh);
   const camp = { id: campIdSeq++, x: leader.x, z: leader.z, mesh, life: 7.5 };
   state.campfires.push(camp);
-
   const seatList = members && members.length ? members : [leader];
   seatList.forEach((b, idx) => {
     if (b.state === 'FLYING' || b.state === 'GO_FLIGHT') return;
     const a = (idx / Math.max(1, seatList.length)) * Math.PI * 2 + 0.4;
-    b.state = 'CAMPING';
-    b.campfireId = camp.id;
-    b.campSeatX = camp.x + Math.cos(a) * 1.9;
-    b.campSeatZ = camp.z + Math.sin(a) * 1.9;
+    b.state = 'CAMPING'; b.campfireId = camp.id;
+    b.campSeatX = camp.x + Math.cos(a) * 1.9; b.campSeatZ = camp.z + Math.sin(a) * 1.9;
     b.goalText = 'Resting by Campfire 🔥';
   });
-  const campLines = [
-    'Setting up campfire, brb drinking mana!',
-    'Roasting boar meat around the fire 🔥',
-    'Nice pull team! Rest up a sec',
-    'Cozy campfire break before next pack',
-  ];
-  botSay(leader, campLines[Math.floor(Math.random() * campLines.length)], seatList.length > 1 ? 'Party' : null);
+  const lines = ['Campfire up, drinking mana!', 'Roasting boar meat 🔥', 'Nice pull! Rest up a sec', 'Cozy campfire break'];
+  botSay(leader, lines[Math.floor(Math.random() * lines.length)], seatList.length > 1 ? 'Party' : null);
   return true;
 }
 
-// Party Formation Helper
+// Parties
 function leaveParty(bot) {
   if (!bot.partyId) return;
   const p = state.parties.find(pt => pt.id === bot.partyId);
   if (p) {
     p.members = p.members.filter(id => id !== bot.id);
     if (p.members.length < 2) {
-      // Disband remaining single member
       for (const remId of p.members) {
         const rb = BOTS.find(b => b.id === remId);
-        if (rb) {
-          rb.partyId = null;
-          if (rb.partyRing) { rb.anim.root.remove(rb.partyRing); rb.partyRing = null; }
-        }
+        if (rb) { rb.partyId = null; if (rb.partyRing) { rb.anim.root.remove(rb.partyRing); rb.partyRing = null; } }
       }
       state.parties = state.parties.filter(pt => pt.id !== p.id);
     }
@@ -1052,24 +1265,17 @@ function leaveParty(bot) {
 }
 
 function tryFormParty(leader, targetMonster) {
-  if (state.parties.length >= 6 || leader.partyId) return null;
+  if (state.parties.length >= 9 || leader.partyId) return null;
   const candidates = BOTS.filter(b =>
     b.id !== leader.id && !b.partyId && b.role !== 'trade' &&
     (b.state === 'IDLE' || b.state === 'SOCIAL') &&
-    Math.hypot(b.x - leader.x, b.z - leader.z) < 42
+    Math.hypot(b.x - leader.x, b.z - leader.z) < 60
   );
   if (candidates.length < 1) return null;
-  // Prefer a healer or tank if available
   candidates.sort((a, b) => (b.role === 'support' || b.role === 'tank' ? 1 : 0) - (a.role === 'support' || a.role === 'tank' ? 1 : 0));
   const picked = [leader, ...candidates.slice(0, 2)];
   const colIdx = (partyIdSeq - 1) % PARTY_COLORS.length;
-  const party = {
-    id: partyIdSeq++,
-    color: PARTY_COLORS[colIdx],
-    css: PARTY_CSS[colIdx],
-    members: picked.map(b => b.id),
-    targetZone: targetMonster.zoneKey,
-  };
+  const party = { id: partyIdSeq++, color: PARTY_COLORS[colIdx], css: PARTY_CSS[colIdx], members: picked.map(b => b.id) };
   state.parties.push(party);
 
   pushChat('LFG', leader.name, `LF${picked.length - 1}M for ${targetMonster.name} (${LOCATIONS[targetMonster.zoneKey].name})!`);
@@ -1079,20 +1285,17 @@ function tryFormParty(leader, targetMonster) {
     b.anim.root.add(b.partyRing);
     b.targetMonsterId = targetMonster.id;
     if (idx > 0) botSay(b, 'Inv! Omw!', 'Party');
-    // Try Gryphon flight to the hunt zone, else walk!
     if (!tryStartGryphonFlight(b, targetMonster.zoneKey, 'HUNT', `Party hunting ${targetMonster.name}`)) {
-      b.state = 'HUNT';
-      b.goalText = `Party hunting ${targetMonster.name}`;
+      b.state = 'HUNT'; b.goalText = `Party hunting ${targetMonster.name}`;
     }
   });
   return party;
 }
 
-// Save & Load
 function saveGame() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      v: 2, savedAt: Date.now(), gold: state.gold, totalGoldEarned: state.totalGoldEarned,
+      v: 3, savedAt: Date.now(), gold: state.gold, totalGoldEarned: state.totalGoldEarned,
       buildings: BUILDINGS.map(b => ({ id: b.id, lv: b.lv })),
       bots: BOTS.map(b => ({ name: b.name, cls: b.cls, lv: b.lv, xp: b.xp, kills: b.kills, goldEarned: b.goldEarned })),
     }));
@@ -1105,7 +1308,7 @@ function loadGame() {
     if (!raw) return false;
     const data = JSON.parse(raw);
     if (!data || !Array.isArray(data.buildings)) return false;
-    state.gold = Number(data.gold) || 300;
+    state.gold = Number(data.gold) || 400;
     state.totalGoldEarned = Number(data.totalGoldEarned) || state.gold;
     for (const sb of data.buildings) {
       const b = getBuilding(sb.id);
@@ -1121,7 +1324,7 @@ function loadGame() {
       if (earned > 0) {
         state.gold += earned;
         showToast(`Welcome back! Earned +${formatNum(earned)}g while away`, 6000);
-        pushChat('World', 'Idle', `Town earned +${formatNum(earned)}g while you were away!`);
+        pushChat('World', 'Idle', `Azeroth earned +${formatNum(earned)}g while you were away!`);
       }
     }
     return true;
@@ -1129,7 +1332,7 @@ function loadGame() {
 }
 
 function botSay(bot, text, channel) {
-  bot.bubble = text; bot.bubbleTimer = 4.0;
+  bot.bubble = text; bot.bubbleTimer = 3.8;
   if (channel) pushChat(channel, bot.name, text);
 }
 
@@ -1141,24 +1344,24 @@ function giveBotXp(bot, xp) {
     bot.xpNext = Math.floor(bot.xpNext * 1.42);
     bot.maxHp += 20; bot.hp = bot.maxHp; bot.baseAtk += 4;
     spawnPopup(bot.x, 2.8, bot.z, `DING! LVL ${bot.lv}!`, '#38bdf8');
-    botSay(bot, `Ding! Level ${bot.lv}!`, 'Town');
+    botSay(bot, `Ding! Level ${bot.lv}!`, 'General');
   }
 }
 
 function pickNextGoal(bot) {
   if (bot.hp < bot.maxHp * 0.45) {
-    // If far in the wild, set up a campfire instead of walking all the way back!
-    if (Math.hypot(bot.x, bot.z) > 26 && Math.random() < 0.65) {
+    if (Math.hypot(bot.x, bot.z) > 30 && Math.random() < 0.65) {
       const party = state.parties.find(p => p.id === bot.partyId);
       const mems = party ? party.members.map(id => BOTS.find(b => b.id === id)).filter(Boolean) : [bot];
       if (setupWildernessCampfire(bot, mems)) return;
     }
     leaveParty(bot);
-    const tav = getBuilding('tavern');
-    bot.targetBuildingId = 'tavern';
-    bot.tx = tav.x + (Math.random() - 0.5) * 2.8; bot.tz = tav.z + 3.0;
-    if (!tryStartGryphonFlight(bot, 'capital', 'GO_REST', 'Heading to Golden Mug Inn')) {
-      bot.state = 'GO_REST'; bot.goalText = 'Heading to Golden Mug Inn';
+    const innId = Math.random() < 0.6 ? 'tavern' : 'goldshire';
+    const inn = getBuilding(innId);
+    bot.targetBuildingId = innId;
+    bot.tx = inn.x + (Math.random() - 0.5) * 3; bot.tz = inn.z + 3.2;
+    if (!tryStartGryphonFlight(bot, innId === 'tavern' ? 'stormwind' : 'goldshire', 'GO_REST', `Heading to ${inn.name}`)) {
+      bot.state = 'GO_REST'; bot.goalText = `Heading to ${inn.name}`;
     }
     return;
   }
@@ -1167,23 +1370,23 @@ function pickNextGoal(bot) {
     const boss = MONSTERS.find(m => m.kind === 'boss' && m.respawn <= 0);
     if (boss) {
       bot.targetMonsterId = boss.id;
-      if (!tryStartGryphonFlight(bot, 'ruins', 'HUNT', 'Raiding Dread Knight!')) {
-        bot.state = 'HUNT'; bot.goalText = 'Raiding Dread Knight!';
+      if (!tryStartGryphonFlight(bot, 'plaguelands', 'HUNT', 'Raiding Baron Rivendare!')) {
+        bot.state = 'HUNT'; bot.goalText = 'Raiding Baron Rivendare!';
       }
       return;
     }
   }
 
-  // Merchants run caravans (and sometimes take Gryphons!)
-  if (bot.role === 'trade' || Math.random() < 0.18) {
+  // Trade caravans between Stormwind, Ironforge, Darnassus & Villages
+  if (bot.role === 'trade' || Math.random() < 0.20) {
     leaveParty(bot);
-    const villages = ['oakhaven', 'ironcrag', 'mistbrook'];
-    const vId = villages[Math.floor(Math.random() * villages.length)];
+    const hubs = ['ironforge', 'darnassus', 'goldshire', 'duskwood'];
+    const vId = hubs[Math.floor(Math.random() * hubs.length)];
     const v = getBuilding(vId);
     bot.targetBuildingId = vId;
-    bot.tx = v.x + (Math.random() - 0.5) * 3.5; bot.tz = v.z + 3.5;
-    if (!tryStartGryphonFlight(bot, vId, 'CARAVAN_OUT', `Caravan to ${v.name}`)) {
-      bot.state = 'CARAVAN_OUT'; bot.goalText = `Caravan to ${v.name}`;
+    bot.tx = v.x + (Math.random() - 0.5) * 4; bot.tz = v.z + 4.0;
+    if (!tryStartGryphonFlight(bot, vId, 'CARAVAN_OUT', `Trade route to ${v.zone}`)) {
+      bot.state = 'CARAVAN_OUT'; bot.goalText = `Trade route to ${v.zone}`;
     }
     return;
   }
@@ -1191,26 +1394,27 @@ function pickNextGoal(bot) {
   const r = Math.random();
   if (r < 0.16) {
     leaveParty(bot);
-    const bId = Math.random() < 0.6 ? 'blacksmith' : 'spire';
+    const shopIds = ['blacksmith', 'spire', 'ironforge', 'darnassus'];
+    const bId = shopIds[Math.floor(Math.random() * shopIds.length)];
     const b = getBuilding(bId);
+    const zoneKey = bId === 'ironforge' ? 'ironforge' : bId === 'darnassus' ? 'darnassus' : 'stormwind';
     bot.targetBuildingId = bId;
-    bot.tx = b.x + (Math.random() - 0.5) * 2.5; bot.tz = b.z + 3.0;
-    if (!tryStartGryphonFlight(bot, 'capital', 'VISIT_SHOP', `Visiting ${b.name}`)) {
+    bot.tx = b.x + (Math.random() - 0.5) * 3.5; bot.tz = b.z + 3.5;
+    if (!tryStartGryphonFlight(bot, zoneKey, 'VISIT_SHOP', `Visiting ${b.name}`)) {
       bot.state = 'VISIT_SHOP'; bot.goalText = `Visiting ${b.name}`;
     }
   } else if (r < 0.78) {
     const alive = MONSTERS.filter(m => m.respawn <= 0);
     let pool = alive.filter(m =>
       bot.lv >= 12 ? (m.kind === 'boss' || m.kind === 'duskwood') :
-      bot.lv >= 6  ? (m.kind === 'ironcrag' || m.kind === 'duskwood') :
-      bot.lv >= 3  ? (m.kind === 'oakhaven' || m.kind === 'ironcrag') :
-      m.kind === 'oakhaven'
+      bot.lv >= 6  ? (m.kind === 'ironforge' || m.kind === 'duskwood') :
+      bot.lv >= 3  ? (m.kind === 'elwynn' || m.kind === 'ironforge') :
+      m.kind === 'elwynn'
     );
     if (!pool.length) pool = alive;
     if (pool.length) {
       const target = pool[Math.floor(Math.random() * pool.length)];
-      // Try forming a party for Ironcrag/Duskwood/Boss or 45% of hunts!
-      if (!bot.partyId && (target.kind !== 'oakhaven' || Math.random() < 0.45)) {
+      if (!bot.partyId && (target.kind !== 'elwynn' || Math.random() < 0.45)) {
         if (tryFormParty(bot, target)) return;
       }
       bot.targetMonsterId = target.id;
@@ -1222,11 +1426,12 @@ function pickNextGoal(bot) {
   } else {
     leaveParty(bot);
     bot.state = 'SOCIAL';
+    const hub = CITY_SPAWNS[Math.floor(Math.random() * 3)];
     const a = Math.random() * Math.PI * 2;
-    bot.tx = Math.cos(a) * (3.5 + Math.random() * 5.5);
-    bot.tz = Math.sin(a) * (3.5 + Math.random() * 5.5);
+    bot.tx = hub[0] + Math.cos(a) * (4 + Math.random() * 8);
+    bot.tz = hub[1] + Math.sin(a) * (4 + Math.random() * 8);
     bot.timer = 2.5 + Math.random() * 3.5;
-    bot.goalText = 'Chatting in Aethelgard Plaza';
+    bot.goalText = 'Hanging out in the City';
   }
 }
 
@@ -1243,15 +1448,15 @@ function moveTowards(entity, tx, tz, speed, dt) {
 
 function recruitBot(forceClass) {
   if (BOTS.length >= getMaxBots()) {
-    showToast('Realm full! Upgrade Guild, Inn, or Villages for more slots.');
+    showToast(`Server at ${BOTS.length}/${getMaxBots()}! Upgrade Cities to reach 50 players.`);
     return false;
   }
   const cost = getRecruitCost();
   if (state.gold < cost) { showToast(`Need ${formatNum(cost)}g to invite a player!`); return false; }
   state.gold -= cost;
   const nb = createBot(forceClass, true);
-  botSay(nb, 'Just logged in! Anyone LFG?', 'Town');
-  pushChat('World', 'Joined', `${nb.icon} ${nb.name} (${nb.cls}) logged into Aethelgard!`);
+  botSay(nb, 'Just logged into WoW: Forever! LFG!', 'General');
+  pushChat('World', 'Joined', `${nb.icon} ${nb.name} (${nb.cls}) logged in!`);
   spawnPopup(nb.x, 2.8, nb.z, 'NEW PLAYER!', '#4ade80');
   saveGame(); updateHUD();
   if (state.activeDrawerTab === 'bots') renderDrawer();
@@ -1259,26 +1464,28 @@ function recruitBot(forceClass) {
 }
 
 // =========================================================================
-// 7. SIMULATION LOOP
+// 8. SIMULATION LOOP
 // =========================================================================
 let passiveTick = 0, autoSaveTick = 0, simClock = 0;
 function updateSimulation(dt) {
   const sdt = dt * state.simSpeed;
   simClock += sdt;
+  if (waterTexRef) {
+    waterTexRef.offset.x = (simClock * 0.04) % 1;
+    waterTexRef.offset.y = (simClock * 0.025) % 1;
+  }
   if (state.festivalTimer > 0) { state.festivalTimer = Math.max(0, state.festivalTimer - dt); updateFestivalUI(); }
 
   for (const c of CLOUDS) {
     c.mesh.position.x += c.speed * sdt;
-    if (c.mesh.position.x > 95) c.mesh.position.x = -95;
+    if (c.mesh.position.x > 120) c.mesh.position.x = -120;
   }
-  // Gentle idle wing rustle on perched gryphons
   PERCHED_GRYPHONS.forEach((pg, i) => {
     const f = Math.sin(simClock * 2.2 + i) * 0.08;
     pg.userData.wingL.rotation.z = -0.35 + f;
     pg.userData.wingR.rotation.z =  0.35 - f;
   });
 
-  // Update Campfires (flicker + expire)
   for (let i = state.campfires.length - 1; i >= 0; i--) {
     const cf = state.campfires[i];
     cf.life -= sdt;
@@ -1286,10 +1493,7 @@ function updateSimulation(dt) {
     cf.mesh.userData.flameOuter.scale.set(1, flick, 1);
     cf.mesh.userData.flameInner.scale.set(1, 0.9 + Math.cos(simClock * 20) * 0.2, 1);
     cf.mesh.userData.light.intensity = 2.8 + Math.sin(simClock * 14 + cf.id) * 0.8;
-    if (cf.life <= 0) {
-      scene.remove(cf.mesh);
-      state.campfires.splice(i, 1);
-    }
+    if (cf.life <= 0) { scene.remove(cf.mesh); state.campfires.splice(i, 1); }
   }
 
   autoSaveTick += dt;
@@ -1300,15 +1504,13 @@ function updateSimulation(dt) {
     passiveTick -= 2.5;
     let total = 0;
     for (const b of BUILDINGS) total += b.income * b.lv;
-    addGold(Math.round(total * 0.4));
-    if (BOTS.length < getMaxBots() && Math.random() < 0.38) {
+    addGold(Math.round(total * 0.42));
+    if (BOTS.length < getMaxBots() && Math.random() < 0.45) {
       const nb = createBot(null, true);
       pushChat('World', 'Joined', `${nb.icon} ${nb.name} (${nb.cls}) logged in!`);
-      botSay(nb, 'Hey everyone! First time here!', 'Town');
     }
   }
 
-  // Monsters
   for (const m of MONSTERS) {
     m.anim.mixer.update(sdt);
     if (m.respawn > 0) {
@@ -1318,7 +1520,7 @@ function updateSimulation(dt) {
         m.hp = m.maxHp;
         m.x = m.homeX + (Math.random() - 0.5) * 4; m.z = m.homeZ + (Math.random() - 0.5) * 4;
         m.anim.root.visible = true;
-        if (m.kind === 'boss') pushChat('World', 'Alert', 'Dread Knight has respawned at Shadow Ruins!');
+        if (m.kind === 'boss') pushChat('World', 'Alert', 'Baron Rivendare has respawned in Plaguelands!');
       }
     } else {
       m.anim.root.visible = true;
@@ -1327,7 +1529,6 @@ function updateSimulation(dt) {
     }
   }
 
-  // Projectiles
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i];
     p.t += sdt;
@@ -1336,7 +1537,6 @@ function updateSimulation(dt) {
     if (p.t >= p.dur) { scene.remove(p.mesh); state.projectiles.splice(i, 1); }
   }
 
-  // Bots
   const forgeBonus = (getBuilding('blacksmith').lv - 1) * 4;
   for (const bot of BOTS) {
     bot.anim.mixer.update(sdt);
@@ -1347,17 +1547,14 @@ function updateSimulation(dt) {
 
     if (bot.state === 'GO_FLIGHT') {
       animState = 'run';
-      if (moveTowards(bot, bot.flight.startNode.x, bot.flight.startNode.z, bot.speed * 1.15, sdt)) {
-        mountGryphon(bot);
-      }
+      if (moveTowards(bot, bot.flight.startNode.x, bot.flight.startNode.z, bot.speed * 1.15, sdt)) mountGryphon(bot);
     } else if (bot.state === 'FLYING') {
       animState = 'sit';
       bot.flight.t += sdt;
       const u = Math.min(1, bot.flight.t / bot.flight.dur);
       const s = bot.flight.startNode, d = bot.flight.destNode;
-      bot.x = s.x + (d.x - s.x) * u;
-      bot.z = s.z + (d.z - s.z) * u;
-      bot.y = 0.6 + Math.sin(u * Math.PI) * 19.0;
+      bot.x = s.x + (d.x - s.x) * u; bot.z = s.z + (d.z - s.z) * u;
+      bot.y = 0.6 + Math.sin(u * Math.PI) * 23.0;
       bot.rot = Math.atan2(d.x - s.x, d.z - s.z);
       if (bot.gryphon) {
         bot.gryphon.position.set(bot.x, bot.y - 0.85, bot.z);
@@ -1369,10 +1566,8 @@ function updateSimulation(dt) {
       if (u >= 1) dismountGryphon(bot);
     } else if (bot.state === 'CAMPING') {
       const cf = state.campfires.find(c => c.id === bot.campfireId);
-      if (!cf) {
-        bot.campfireId = null;
-        pickNextGoal(bot);
-      } else {
+      if (!cf) { bot.campfireId = null; pickNextGoal(bot); }
+      else {
         const seated = moveTowards(bot, bot.campSeatX, bot.campSeatZ, bot.speed * 0.85, sdt);
         if (!seated) animState = 'walk';
         else {
@@ -1388,17 +1583,17 @@ function updateSimulation(dt) {
       bot.timer -= sdt;
       if (bot.timer <= 0) pickNextGoal(bot);
     } else if (bot.state === 'SOCIAL') {
-      const arrived = moveTowards(bot, bot.tx, bot.tz, bot.speed * 0.75, sdt);
+      const arrived = moveTowards(bot, bot.tx, bot.tz, bot.speed * 0.78, sdt);
       if (!arrived) animState = 'walk';
       else {
         bot.timer -= sdt;
-        if (Math.random() < 0.0025 * state.simSpeed) {
+        if (Math.random() < 0.0018 * state.simSpeed) {
           const lines = [
-            'Anyone want to duel outside South Gate?', 'WTB [Cruel Barb] 80g!',
-            'Love flying Gryphons over Oakhaven', 'LFG Duskwood Crypts!',
-            'Resting at Golden Mug for XP buff', 'Who wants to camp in Ironcrag?'
+            'WTB [Cruel Barb] 80g PST!', 'LF1M Priest for Darkshire!',
+            'Stormwind canals look so good', 'Anyone heading to Ironforge?',
+            'Dueling outside Goldshire Inn!', 'Portals to Darnassus 5g!'
           ];
-          botSay(bot, lines[Math.floor(Math.random() * lines.length)], Math.random() < 0.3 ? 'Town' : null);
+          botSay(bot, lines[Math.floor(Math.random() * lines.length)], Math.random() < 0.25 ? 'Trade' : null);
         }
         if (bot.timer <= 0) pickNextGoal(bot);
       }
@@ -1407,7 +1602,7 @@ function updateSimulation(dt) {
       if (moveTowards(bot, bot.tx, bot.tz, bot.speed, sdt)) {
         bot.state = 'RESTING';
         bot.timer = Math.max(1.2, 3.2 - getBuilding('tavern').lv * 0.35);
-        bot.goalText = 'Resting at Golden Mug Inn';
+        bot.goalText = 'Resting at Inn';
       }
     } else if (bot.state === 'RESTING') {
       animState = 'sit';
@@ -1415,7 +1610,7 @@ function updateSimulation(dt) {
       bot.timer -= sdt;
       if (bot.timer <= 0) {
         bot.hp = bot.maxHp;
-        const fee = 7 + getBuilding('tavern').lv * 5;
+        const fee = 8 + getBuilding('tavern').lv * 5;
         addGold(fee, bot.x, 2.5, bot.z, `+${fee}g 🍺`);
         pickNextGoal(bot);
       }
@@ -1423,34 +1618,34 @@ function updateSimulation(dt) {
       animState = 'walk';
       if (moveTowards(bot, bot.tx, bot.tz, bot.speed, sdt)) {
         const b = getBuilding(bot.targetBuildingId);
-        const fee = 9 + b.lv * 6;
+        const fee = 10 + b.lv * 6;
         addGold(fee, bot.x, 2.5, bot.z, `+${fee}g`);
-        if (bot.targetBuildingId === 'spire') giveBotXp(bot, 16);
+        if (bot.targetBuildingId === 'spire' || bot.targetBuildingId === 'darnassus') giveBotXp(bot, 18);
         bot.state = 'IDLE'; bot.timer = 1.4;
       }
     } else if (bot.state === 'CARAVAN_OUT') {
       animState = 'walk';
       if (moveTowards(bot, bot.tx, bot.tz, bot.speed * 0.95, sdt)) {
         const mkt = getBuilding('market');
-        bot.tx = mkt.x + (Math.random() - 0.5) * 3; bot.tz = mkt.z + 2.8;
-        if (!tryStartGryphonFlight(bot, 'capital', 'CARAVAN_BACK', 'Delivering cargo to Aethelgard')) {
-          bot.state = 'CARAVAN_BACK'; bot.goalText = 'Delivering cargo to Aethelgard';
+        bot.tx = mkt.x + (Math.random() - 0.5) * 4; bot.tz = mkt.z + 3.0;
+        if (!tryStartGryphonFlight(bot, 'stormwind', 'CARAVAN_BACK', 'Returning to Stormwind AH')) {
+          bot.state = 'CARAVAN_BACK'; bot.goalText = 'Returning to Stormwind AH';
         }
       }
     } else if (bot.state === 'CARAVAN_BACK') {
       animState = 'walk';
       if (moveTowards(bot, bot.tx, bot.tz, bot.speed * 0.95, sdt)) {
         const v = getBuilding(bot.targetBuildingId);
-        const pay = 18 + v.lv * 12;
+        const pay = 20 + v.lv * 12;
         bot.goldEarned += pay;
         addGold(pay, bot.x, 2.5, bot.z, `+${pay}g 📦`);
-        giveBotXp(bot, 18);
+        giveBotXp(bot, 20);
         bot.state = 'IDLE'; bot.timer = 1.5;
       }
     } else if (bot.state === 'HUNT') {
       const m = MONSTERS.find(mon => mon.id === bot.targetMonsterId);
       if (!m || m.respawn > 0) { bot.state = 'IDLE'; bot.timer = 0.8; continue; }
-      const range = (bot.cls === 'Mage' || bot.cls === 'Ranger' || bot.cls === 'Healer') ? 4.4 : 2.1;
+      const range = (bot.cls === 'Mage' || bot.cls === 'Hunter' || bot.cls === 'Priest') ? 4.4 : 2.1;
       const dist = Math.hypot(m.x - bot.x, m.z - bot.z);
       if (dist > range) {
         animState = 'run';
@@ -1458,13 +1653,13 @@ function updateSimulation(dt) {
       } else {
         bot.rot = Math.atan2(m.x - bot.x, m.z - bot.z);
         m.rot = Math.atan2(bot.x - m.x, bot.z - m.z);
-        animState = (bot.cls === 'Mage' || bot.cls === 'Healer' || bot.cls === 'Ranger') ? 'cast' : 'attack';
+        animState = (bot.cls === 'Mage' || bot.cls === 'Priest' || bot.cls === 'Hunter') ? 'cast' : 'attack';
         m.anim.play('attack');
 
-        if (bot.cls === 'Healer' && bot.atkCooldown <= 0) {
-          const wounded = BOTS.find(o => o.hp < o.maxHp * 0.75 && Math.hypot(o.x - bot.x, o.z - bot.z) < 8);
+        if (bot.cls === 'Priest' && bot.atkCooldown <= 0) {
+          const wounded = BOTS.find(o => o.hp < o.maxHp * 0.75 && Math.hypot(o.x - bot.x, o.z - bot.z) < 8.5);
           if (wounded) {
-            const heal = 26 + bot.lv * 6;
+            const heal = 28 + bot.lv * 6;
             wounded.hp = Math.min(wounded.maxHp, wounded.hp + heal);
             spawnProjectile(bot.x, 1.4, bot.z, wounded.x, 1.2, wounded.z, 'heal');
             spawnPopup(wounded.x, 2.5, wounded.z, `+${heal} HP`, '#4ade80');
@@ -1477,8 +1672,8 @@ function updateSimulation(dt) {
           m.hp -= dmg;
           bot.atkCooldown = 0.92;
           if (bot.cls === 'Mage') spawnProjectile(bot.x, 1.4, bot.z, m.x, 1.0, m.z, 'magic');
-          else if (bot.cls === 'Ranger') spawnProjectile(bot.x, 1.2, bot.z, m.x, 1.0, m.z, 'arrow');
-          else if (bot.cls === 'Healer') spawnProjectile(bot.x, 1.4, bot.z, m.x, 1.0, m.z, 'heal');
+          else if (bot.cls === 'Hunter') spawnProjectile(bot.x, 1.2, bot.z, m.x, 1.0, m.z, 'arrow');
+          else if (bot.cls === 'Priest') spawnProjectile(bot.x, 1.4, bot.z, m.x, 1.0, m.z, 'heal');
           spawnPopup(m.x + (Math.random()-0.5)*0.5, 2.3, m.z, `-${dmg}`, '#f87171');
 
           if (m.hp > 0) {
@@ -1489,24 +1684,19 @@ function updateSimulation(dt) {
             addGold(m.gold, m.x, 2.5, m.z, `+${m.gold}g ⚔️`);
             giveBotXp(bot, m.xp);
 
-            // Rare WoW-style Loot Drop!
-            if (m.kind === 'boss' || Math.random() < 0.16) {
+            if (m.kind === 'boss' || Math.random() < 0.14) {
               const item = m.kind === 'boss' ? LOOT_TABLE[5] : LOOT_TABLE[Math.floor(Math.random() * 5)];
               pushChat('Loot', bot.name, '', `looted <span style="color:${item.col};font-weight:700;">[${item.name}]</span>!`);
               spawnPopup(bot.x, 3.0, bot.z, `[${item.name}]`, item.col);
             }
-
             if (m.kind === 'boss') {
               state.raidActive = false;
-              pushChat('World', 'Victory', `${bot.name} & raid party defeated the Dread Knight!`);
+              pushChat('World', 'Victory', `${bot.name} & raid defeated Baron Rivendare!`);
               botSay(bot, 'BOSS DOWN!! GG!!', 'Party');
             }
-
-            // Party Campfire after combat if wounded or cozy roll!
             const party = state.parties.find(p => p.id === bot.partyId);
             const mems = party ? party.members.map(id => BOTS.find(b => b.id === id)).filter(Boolean) : [bot];
-            const anyoneHurt = mems.some(b => b.hp < b.maxHp * 0.78);
-            if ((anyoneHurt || Math.random() < 0.35) && state.campfires.length < 4 && setupWildernessCampfire(bot, mems)) {
+            if ((mems.some(b => b.hp < b.maxHp * 0.78) || Math.random() < 0.32) && state.campfires.length < 5 && setupWildernessCampfire(bot, mems)) {
               continue;
             }
             pickNextGoal(bot);
@@ -1530,7 +1720,7 @@ function updateSimulation(dt) {
 }
 
 // =========================================================================
-// 8. 2D OVERLAY & TAPPING
+// 9. 2D OVERLAY & TAPPING
 // =========================================================================
 const projVec = new THREE.Vector3();
 function project3D(x, y, z) {
@@ -1546,7 +1736,7 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function renderOverlay() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.8);
   const w = window.innerWidth, h = window.innerHeight;
   if (overlayCanvas.width !== Math.floor(w * dpr) || overlayCanvas.height !== Math.floor(h * dpr)) {
     overlayCanvas.width = Math.floor(w * dpr); overlayCanvas.height = Math.floor(h * dpr);
@@ -1557,38 +1747,38 @@ function renderOverlay() {
 
   if (state.showLabels) {
     for (const b of BUILDINGS) {
-      const p = project3D(b.x, 5.6 + b.lv * 0.2, b.z);
-      if (!p || p.dist > 110) continue;
-      ctx2d.font = 'bold 10px -apple-system, sans-serif';
+      const p = project3D(b.x, 5.8 + b.lv * 0.2, b.z);
+      if (!p || p.dist > 130) continue;
+      ctx2d.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
       const txt = `${b.icon} ${b.name} Lv.${b.lv}`;
       const tw = ctx2d.measureText(txt).width + 10;
-      ctx2d.fillStyle = 'rgba(13, 20, 34, 0.74)';
+      ctx2d.fillStyle = 'rgba(11, 18, 32, 0.78)';
       roundRect(ctx2d, p.x - tw/2, p.y - 11, tw, 16, 6); ctx2d.fill();
-      ctx2d.fillStyle = '#e2e8f0'; ctx2d.fillText(txt, p.x, p.y + 0.5);
+      ctx2d.fillStyle = '#fde68a'; ctx2d.fillText(txt, p.x, p.y + 0.5);
     }
   }
 
   for (const m of MONSTERS) {
     if (m.respawn > 0) continue;
-    const p = project3D(m.x, m.kind === 'boss' ? 4.4 : 2.3, m.z);
-    if (!p || p.dist > 82) continue;
-    const bw = m.kind === 'boss' ? 60 : 32;
+    const p = project3D(m.x, m.kind === 'boss' ? 4.5 : 2.3, m.z);
+    if (!p || p.dist > 95) continue;
+    const bw = m.kind === 'boss' ? 62 : 32;
     ctx2d.fillStyle = 'rgba(0,0,0,0.65)'; ctx2d.fillRect(p.x - bw/2, p.y, bw, 5);
     ctx2d.fillStyle = m.kind === 'boss' ? '#e879f9' : '#ef4444';
     ctx2d.fillRect(p.x - bw/2 + 1, p.y + 1, (bw - 2) * Math.max(0, m.hp / m.maxHp), 3);
     if (m.kind === 'boss') {
-      ctx2d.font = 'bold 10px -apple-system, sans-serif';
+      ctx2d.font = 'bold 10px ui-sans-serif, sans-serif';
       ctx2d.fillStyle = '#f5d0fe'; ctx2d.fillText(`💀 ${m.name} Lv.${m.lv}`, p.x, p.y - 4);
     }
   }
 
   for (const bot of BOTS) {
     const p = project3D(bot.x, bot.y + 2.4, bot.z);
-    if (!p || p.dist > 84) continue;
+    if (!p || p.dist > 92) continue;
     const isSel = state.selected?.type === 'bot' && state.selected.id === bot.id;
     const party = state.parties.find(pt => pt.id === bot.partyId);
     if (state.showLabels || isSel || bot.state === 'FLYING') {
-      ctx2d.font = isSel ? 'bold 11px -apple-system, sans-serif' : '600 10px -apple-system, sans-serif';
+      ctx2d.font = isSel ? 'bold 11px ui-sans-serif, sans-serif' : '600 10px ui-sans-serif, sans-serif';
       ctx2d.fillStyle = isSel ? '#fde047' : (party ? party.css : '#ffffff');
       ctx2d.shadowColor = 'rgba(0,0,0,0.9)'; ctx2d.shadowBlur = 3;
       const prefix = bot.state === 'FLYING' ? '🦅 ' : (bot.state === 'CAMPING' ? '🔥 ' : '');
@@ -1600,8 +1790,8 @@ function renderOverlay() {
         ctx2d.fillStyle = '#4ade80'; ctx2d.fillRect(p.x - bw/2 + 1, p.y + 4, (bw - 2) * (bot.hp / bot.maxHp), 2);
       }
     }
-    if (bot.bubble && p.dist < 62) {
-      ctx2d.font = '600 10px -apple-system, sans-serif';
+    if (bot.bubble && p.dist < 64) {
+      ctx2d.font = '600 10px ui-sans-serif, sans-serif';
       const tw = Math.min(185, ctx2d.measureText(bot.bubble).width + 14);
       const by = p.y - 26;
       ctx2d.fillStyle = 'rgba(255, 255, 255, 0.95)';
@@ -1614,7 +1804,7 @@ function renderOverlay() {
     const p = project3D(pop.x, pop.y, pop.z);
     if (!p) continue;
     ctx2d.globalAlpha = Math.min(1, pop.life / pop.maxLife * 1.4);
-    ctx2d.font = 'bold 12px -apple-system, sans-serif';
+    ctx2d.font = 'bold 12px ui-sans-serif, sans-serif';
     ctx2d.fillStyle = pop.color;
     ctx2d.shadowColor = 'rgba(0,0,0,0.9)'; ctx2d.shadowBlur = 4;
     ctx2d.fillText(pop.text, p.x, p.y);
@@ -1635,7 +1825,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
       if (d < bestDist) { bestDist = d; best = { type: 'bot', id: bot.id }; }
     }
     for (const b of BUILDINGS) {
-      const p = project3D(b.x, 2.5, b.z);
+      const p = project3D(b.x, 2.6, b.z);
       if (!p) continue;
       const d = Math.hypot(p.x - e.clientX, p.y - e.clientY);
       if (d < bestDist + 16) { bestDist = d; best = { type: 'building', id: b.id }; }
@@ -1657,7 +1847,7 @@ function focusLocation(key) {
 }
 
 // =========================================================================
-// 9. UI & DRAWERS
+// 10. UI & DRAWERS
 // =========================================================================
 function formatNum(n) {
   if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
@@ -1675,12 +1865,9 @@ function updateHUD() {
 }
 
 function updateFestivalUI() {
-  const btn = document.getElementById('festivalBtn');
-  const txt = document.getElementById('festivalText');
-  if (state.festivalTimer > 0) {
-    btn.classList.add('active'); txt.classList.remove('hide-sm');
-    txt.textContent = `${Math.ceil(state.festivalTimer)}s`;
-  } else { btn.classList.remove('active'); txt.textContent = 'Festival'; }
+  const btn = document.getElementById('festivalBtn'), txt = document.getElementById('festivalText');
+  if (state.festivalTimer > 0) { btn.classList.add('active'); txt.classList.remove('hide-sm'); txt.textContent = `${Math.ceil(state.festivalTimer)}s`; }
+  else { btn.classList.remove('active'); txt.textContent = 'Festival'; }
 }
 
 function renderMiniChat() {
@@ -1708,7 +1895,7 @@ function updateInspector() {
     sub.textContent = `Lv ${bot.lv} ${bot.cls} • ${party ? `Party (${party.members.length})` : 'Solo'} • ${bot.kills} kills`;
     const hpPct = Math.round((bot.hp / bot.maxHp) * 100), xpPct = Math.round((bot.xp / bot.xpNext) * 100);
     body.innerHTML = `
-      <div style="background:rgba(255,255,255,0.06);padding:5px 8px;border-radius:8px;color:#fde68a;">📍 ${bot.goalText}</div>
+      <div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.25);padding:5px 8px;border-radius:8px;color:#fde68a;">📍 ${bot.goalText}</div>
       <div>
         <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:2px;"><span>HP</span><span>${Math.round(bot.hp)}/${bot.maxHp}</span></div>
         <div class="prog-track"><div class="prog-bar" style="width:${hpPct}%;background:#34d399;"></div></div>
@@ -1742,10 +1929,10 @@ function upgradeBuilding(id) {
   if (state.gold < cost) return;
   state.gold -= cost; b.lv++;
   syncBuildingVisuals();
-  spawnPopup(b.x, 5.5, b.z, `${b.name} Lv.${b.lv}!`, '#fde047');
+  spawnPopup(b.x, 5.8, b.z, `${b.name} Lv.${b.lv}!`, '#fde047');
   pushChat('World', 'Realm', `${b.name} upgraded to Level ${b.lv}!`);
-  if (b.id === 'flight' && b.lv === 2) pushChat('World', 'Flight', '🦅 Gryphon route to Duskwood unlocked!');
-  if (b.id === 'flight' && b.lv === 3) pushChat('World', 'Flight', '🦅 Gryphon route to Shadow Ruins unlocked!');
+  if (b.id === 'flight' && b.lv === 2) pushChat('World', 'Flight', '🦅 Gryphon route to Darkshire unlocked!');
+  if (b.id === 'flight' && b.lv === 3) pushChat('World', 'Flight', '🦅 Gryphon route to Plaguelands unlocked!');
   saveGame(); updateHUD();
   if (state.activeDrawerTab === 'build') renderDrawer();
 }
@@ -1760,7 +1947,7 @@ function closeDrawer() { state.activeDrawerTab = null; bottomDrawer.classList.ad
 function renderDrawer() {
   const icon = document.getElementById('drawerIcon'), title = document.getElementById('drawerTitle');
   if (state.activeDrawerTab === 'build') {
-    icon.textContent = '🏗️'; title.textContent = 'Realm & Gryphon Network';
+    icon.textContent = '🏗️'; title.textContent = 'Azeroth Cities & Flight Network';
     drawerContent.innerHTML = BUILDINGS.map(b => {
       const cost = getUpgradeCost(b), afford = state.gold >= cost;
       return `
@@ -1768,7 +1955,7 @@ function renderDrawer() {
           <div style="min-width:0;flex:1;cursor:pointer;" data-jump="${b.id}">
             <div style="display:flex;align-items:center;gap:6px;">
               <span>${b.icon}</span><strong>${b.name}</strong>
-              <span style="font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(251,191,36,0.2);color:#fcd34d;font-weight:700;">Lv ${b.lv}</span>
+              <span style="font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fcd34d;font-weight:700;">Lv ${b.lv}</span>
             </div>
             <div style="font-size:11px;color:#94a3b8;margin-top:2px;">${b.desc}</div>
           </div>
@@ -1785,19 +1972,19 @@ function renderDrawer() {
     drawerContent.querySelectorAll('[data-jump]').forEach(el => {
       el.onclick = () => {
         const b = getBuilding(el.dataset.jump);
-        state.followBotId = null; camLerpTarget = { x: b.x, z: b.z, dist: 22 };
+        state.followBotId = null; camLerpTarget = { x: b.x, z: b.z, dist: 28 };
         state.selected = { type: 'building', id: b.id }; updateInspector(); closeDrawer();
       };
     });
     document.getElementById('resetSaveBtn').onclick = () => { localStorage.removeItem(SAVE_KEY); location.reload(); };
   } else if (state.activeDrawerTab === 'bots') {
-    icon.textContent = '🧙'; title.textContent = `Online Players (${BOTS.length}/${getMaxBots()})`;
+    icon.textContent = '🧙'; title.textContent = `WoW: Forever Online (${BOTS.length}/${getMaxBots()} • Max 50)`;
     const cost = getRecruitCost(), canRec = BOTS.length < getMaxBots() && state.gold >= cost;
     const sorted = [...BOTS].sort((a, b) => b.lv - a.lv || b.kills - a.kills);
     drawerContent.innerHTML = `
       <div style="padding:10px;border-radius:14px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.3);display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong style="color:#a7f3d0;">📣 Invite New Players (${BOTS.length}/${getMaxBots()})</strong>
+          <strong style="color:#a7f3d0;">📣 Invite Players (${BOTS.length}/${getMaxBots()})</strong>
           <strong style="color:#fcd34d;">🪙 ${formatNum(cost)}</strong>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -1825,7 +2012,7 @@ function renderDrawer() {
       };
     });
   } else if (state.activeDrawerTab === 'chat') {
-    icon.textContent = '💬'; title.textContent = 'Live MMO Global & LFG Chat';
+    icon.textContent = '💬'; title.textContent = 'Live Trade, LFG & World Chat';
     drawerContent.innerHTML = state.chat.map(c => `
       <div style="padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.05);">
         <span style="font-size:10px;color:#64748b;margin-right:4px;">${c.time}</span>
@@ -1844,39 +2031,33 @@ document.getElementById('quickRecruitBtn').onclick = () => recruitBot();
 document.getElementById('gryphonCamBtn').onclick = () => {
   const flyer = BOTS.find(b => b.state === 'FLYING' || b.state === 'GO_FLIGHT');
   if (flyer) {
-    state.selected = { type: 'bot', id: flyer.id };
-    state.followBotId = flyer.id;
-    camLerpTarget = null;
-    updateInspector();
-    showToast(`🦅 Riding Gryphon with ${flyer.name}!`);
-  } else {
-    showToast('No Gryphon airborne right now — wait a moment!');
-  }
+    state.selected = { type: 'bot', id: flyer.id }; state.followBotId = flyer.id; camLerpTarget = null;
+    updateInspector(); showToast(`🦅 Riding Gryphon with ${flyer.name}!`);
+  } else showToast('No Gryphon airborne right now — wait a moment!');
 };
 document.getElementById('speedBtn').onclick = (e) => {
   const speeds = [1, 2, 4];
   state.simSpeed = speeds[(speeds.indexOf(state.simSpeed) + 1) % speeds.length];
-  e.target.textContent = `${state.simSpeed}x`;
-  e.target.classList.toggle('active', state.simSpeed > 1);
+  e.target.textContent = `${state.simSpeed}x`; e.target.classList.toggle('active', state.simSpeed > 1);
 };
 document.getElementById('labelsBtn').onclick = (e) => { state.showLabels = !state.showLabels; e.currentTarget.classList.toggle('active', state.showLabels); };
 document.getElementById('festivalBtn').onclick = () => {
   if (state.festivalTimer > 0) return;
   if (state.gold < 120) { showToast('Need 120g to host a Festival!'); return; }
   state.gold -= 120; state.festivalTimer = 25; updateFestivalUI();
-  pushChat('World', 'Festival', '🎉 Harvest Festival begun! 2x Gold & XP for 25s!');
-  BOTS.slice(0, 4).forEach(b => botSay(b, 'FESTIVAL TIME! 2x XP!!'));
+  pushChat('World', 'Darkmoon', '🎉 Darkmoon Faire Festival begun! 2x Gold & XP for 25s!');
+  BOTS.slice(0, 5).forEach(b => botSay(b, 'DARKMOON BUFF!! 2x XP!!'));
 };
 document.getElementById('raidBtn').onclick = () => {
   const boss = MONSTERS.find(m => m.kind === 'boss');
   if (boss.respawn > 0) boss.respawn = 0.05;
-  state.raidActive = true; focusLocation('ruins');
-  pushChat('World', 'Raid Call', '🐉 World Boss Raid at Shadow Ruins! Parties rallying!');
+  state.raidActive = true; focusLocation('plaguelands');
+  pushChat('World', 'Raid Call', '🐉 World Boss Raid in Plaguelands! Parties rallying!');
   BOTS.forEach(b => {
     if (b.role !== 'trade') {
       b.targetMonsterId = boss.id;
-      if (!tryStartGryphonFlight(b, 'ruins', 'HUNT', 'Raiding Dread Knight!')) {
-        b.state = 'HUNT'; b.goalText = 'Raiding Dread Knight!';
+      if (!tryStartGryphonFlight(b, 'plaguelands', 'HUNT', 'Raiding Baron Rivendare!')) {
+        b.state = 'HUNT'; b.goalText = 'Raiding Baron Rivendare!';
       }
     }
   });
@@ -1889,33 +2070,35 @@ window.addEventListener('resize', () => {
 });
 
 // =========================================================================
-// 10. BOOTSTRAP & MAIN LOOP
+// 11. BOOTSTRAP & MAIN LOOP
 // =========================================================================
 async function init() {
   await loadAllAssets();
   buildWorldGeometry();
 
-  // Populate Level-Bracket Monster Zones across the expanded map
-  for (let i = 0; i < 4; i++) spawnMonster('oakhaven', -28, -50, 'oakhaven');
-  for (let i = 0; i < 4; i++) spawnMonster('ironcrag',  33, -53, 'ironcrag');
-  for (let i = 0; i < 4; i++) spawnMonster('duskwood', -24,  54, 'mistbrook');
-  spawnMonster('boss', 52, 48, 'ruins');
+  // Populate Monster Zones
+  for (let i = 0; i < 5; i++) spawnMonster('elwynn',    -20, -48, 'goldshire');
+  for (let i = 0; i < 5; i++) spawnMonster('ironforge',  36, -63, 'ironforge');
+  for (let i = 0; i < 5; i++) spawnMonster('duskwood',  -36,  54, 'duskwood');
+  spawnMonster('boss', 68, 64, 'plaguelands');
 
   if (!loadGame()) {
-    for (let i = 0; i < 14; i++) createBot();
+    for (let i = 0; i < 20; i++) createBot();
   }
   syncBuildingVisuals();
   updateHUD();
-  pushChat('World', 'Realm', `Welcome to Aethelgard! ${BOTS.length} players across 5 zones.`);
+  pushChat('World', 'WoW: Forever', `Realm online! ${BOTS.length} players across Stormwind, Ironforge & Darnassus.`);
 
-  // Kick off an immediate scenic Gryphon flight so players see it right away!
-  if (BOTS.length > 2) {
-    tryStartGryphonFlight(BOTS[0], 'oakhaven', 'HUNT', 'Flying to Oakhaven Woods');
-    BOTS[0].targetMonsterId = MONSTERS[0].id;
+  // Immediate Gryphon flights across the continent!
+  if (BOTS.length > 4) {
+    tryStartGryphonFlight(BOTS[0], 'ironforge', 'HUNT', 'Flying to Ironforge');
+    BOTS[0].targetMonsterId = MONSTERS[5].id;
+    tryStartGryphonFlight(BOTS[1], 'darnassus', 'VISIT_SHOP', 'Flying to Darnassus');
+    BOTS[1].targetBuildingId = 'darnassus';
   }
 
   document.getElementById('loader').classList.add('hide');
-  showToast('Expanded 5-Zone Realm • Parties, Campfires & Gryphons live!', 5500);
+  showToast('WoW: Forever 3D • 3 Cities, 175+ Forest Clusters & up to 50 Players!', 5500);
 
   let lastT = performance.now(), hudTimer = 0;
   function animate(now) {
