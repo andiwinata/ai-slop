@@ -1,11 +1,10 @@
 // =========================================================================
-// WOW: FOREVER — EASTERN KINGDOMS 5-ZONE WORLD, SPLINE ROADS & A* NAVGRID
-// Zones: Stormwind City, Elwynn Forest, Westfall, Dun Morogh (Ironforge),
-//        Loch Modan (Stonewrought Dam) & Wetlands (Menethil Harbor)
+// WOW: FOREVER — 720x720 EASTERN KINGDOMS 5-ZONE WORLD,
+// MONUMENTAL 6-DISTRICT STORMWIND CITY, BIOME POCKETS & OBB COLLIDERS
 // =========================================================================
 
-export const WORLD_SIZE = 520;
-export const HALF_WORLD = WORLD_SIZE * 0.5; // 260
+export const WORLD_SIZE = 720;
+export const HALF_WORLD = WORLD_SIZE * 0.5; // 360
 export const WATER_Y = -0.35;
 
 export function smoothstep(e0, e1, x) {
@@ -39,7 +38,7 @@ export function fbm(x, z) {
 function buildSplineSegments(pts, width, stepsPerSeg = 8) {
   const segs = [];
   for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = Math.min(pts.length - 1, i + 2) ? pts[Math.min(pts.length - 1, i + 2)] : pts[pts.length - 1];
     let px = p1[0], pz = p1[1];
     for (let s = 1; s <= stepsPerSeg; s++) {
       const t = s / stepsPerSeg, t2 = t * t, t3 = t2 * t;
@@ -53,67 +52,78 @@ function buildSplineSegments(pts, width, stepsPerSeg = 8) {
 }
 
 // =========================================================================
-// STORMWIND AVENUES (City Center: x = -82, z = +36; walls x:-118..-46, z:0..72)
+// MONUMENTAL 6-DISTRICT STORMWIND CITY (148m x 134m! x:-182..-34, z:-20..114)
+// Districts: Trade, Cathedral Square, Mage Quarter, Dwarven, Old Town, The Park
 // =========================================================================
-export const SW_CX = -82;
-export const SW_CZ = 36;
+export const SW_CX = -108;
+export const SW_CZ = 47;
 
 export const SW_AVENUES = [
-  [-66,   4, -66,  72, 6.2], // Grand Lion Gate -> Trade -> Keep Ave
-  [-98,   4, -98,  64, 5.4], // Cathedral Square -> Mage Quarter Ave
-  [-82,   4, -82,  64, 5.4], // Central Canal Bridge Ave
-  [-114, 62, -50,  62, 5.8], // Trade District South Boulevard
-  [-114, 36, -50,  36, 5.6], // Upper City Boulevard
-  [-114, 18, -50,  18, 5.0], // Cathedral Square & Keep Plaza Street
+  // N-S Boulevards
+  [-90,  16, -90, 114, 7.6], // Grand Lion Gate -> Trade Plaza -> Cathedral Ave
+  [-108, 16, -108, 108, 7.2], // Cathedral Square Grand Avenue
+  [-156, 22, -156, 108, 6.4], // The Park <-> Mage Quarter Avenue
+  [-50,  16, -50, 108, 6.4],  // Dwarven District <-> Old Town Avenue
+  // E-W Promenades
+  [-176, 96, -40,  96, 7.4],  // Trade / Mage / Old Town South Boulevard
+  [-178, 46, -40,  46, 7.0],  // Harbor Gate -> Park -> Cathedral -> Dwarven Boulevard
+  [-174, 20, -34,  20, 6.2],  // Cathedral Square -> Keep -> East Gate Avenue
 ];
 
 // =========================================================================
-// ORGANIC CURVED EASTERN KINGDOMS SPLINE ROADS (5 ZONES SEAMLESSLY LINKED!)
+// ORGANIC CURVED EASTERN KINGDOMS SPLINE ROADS (720x720 WORLD!)
 // =========================================================================
 export const ROAD_SEGMENTS = [
-  // 1. Stormwind Main Gate (-66, 72) -> Valley of Heroes (-66, 81) -> Goldshire (-8, 132)
-  ...buildSplineSegments([[-66,72],[-66,89],[-46,105],[-22,116],[-8,132]], 4.8, 8),
-  // 2. Stormwind Harbor Dock Road (-118, 36 -> -144, 36)
-  ...buildSplineSegments([[-116,36],[-132,36],[-144,36]], 4.2, 5),
-  // 3. Northshire Valley Road branching North to Northshire Abbey (28, 58)
-  ...buildSplineSegments([[-22,116],[4,104],[20,82],[28,58]], 3.8, 8),
-  // 4. Goldshire (-8, 132) -> East past Crystal Lake -> Tower of Azora -> Eastvale Logging Camp (154, 128)
-  ...buildSplineSegments([[-8,132],[16,144],[52,146],[92,142],[128,136],[154,128]], 4.0, 8),
-  // 5. Goldshire (-8, 132) -> South to Fargodeep Mine (-8, 182)
-  ...buildSplineSegments([[-8,132],[-10,158],[-8,182]], 3.5, 6),
-  // 6. Goldshire (-8, 132) -> Westbrook Garrison (-52, 142) -> Westfall River Bridge (-68, 142) -> Westfall
-  ...buildSplineSegments([[-8,132],[-32,140],[-52,142],[-68,142],[-88,140]], 4.4, 8),
-  // 7. Westfall Roads: Furlbrow's (-96, 114) -> Saldean's (-104, 146) -> Sentinel Hill (-112, 176) -> Moonbrook (-138, 208) -> Lighthouse (-172, 224)
-  ...buildSplineSegments([[-88,140],[-96,114],[-118,104],[-142,112],[-158,144],[-160,174],[-138,208]], 3.7, 8),
-  ...buildSplineSegments([[-88,140],[-104,154],[-112,176],[-122,196],[-138,208],[-172,224]], 4.2, 8),
-  // 8. Mountain Pass Road (Stormwind North / Deeprun Pass -> Kharanos (-26, -56) -> Ironforge Gate (-28, -110))
-  ...buildSplineSegments([[-46,18],[-36,-2],[-30,-28],[-26,-56],[-28,-86],[-28,-112]], 4.6, 8),
-  // 9. Dun Morogh West Spur: Kharanos (-26, -56) -> Anvilmar (-86, -28)
-  ...buildSplineSegments([[-26,-56],[-54,-46],[-86,-28]], 3.6, 6),
-  // 10. Dun Morogh -> Loch Modan Pass: Kharanos (-26, -56) -> South Gate Pass -> Thelsamar (104, -52) -> Stonewrought Dam (136, -120)
-  ...buildSplineSegments([[-26,-56],[16,-56],[62,-56],[104,-52],[118,-86],[136,-116]], 4.2, 8),
-  // 11. Loch Modan -> Dun Algaz Pass (66, -142) -> Wetlands Road -> Greenwarden (34, -190) -> Whelgar (-46, -186) -> Menethil Harbor (-132, -184)
-  ...buildSplineSegments([[104,-52],[86,-96],[66,-142],[56,-170],[34,-186],[-10,-184],[-46,-186],[-90,-184],[-132,-184]], 4.2, 10),
+  // 1. Stormwind Main Gate (-90, 114) -> Valley of Heroes (-90, 126) -> Goldshire (-10, 192)
+  ...buildSplineSegments([[-90,114],[-90,136],[-64,158],[-32,174],[-10,192]], 5.4, 8),
+  // 2. Stormwind Harbor Dock Road (-182, 46 -> -220, 46)
+  ...buildSplineSegments([[-180,46],[-200,46],[-220,46]], 4.8, 5),
+  // 3. Northshire Valley Road branching North to Northshire Abbey (66, 98)
+  ...buildSplineSegments([[-32,174],[10,152],[44,124],[66,98]], 4.2, 8),
+  // 4. Goldshire (-10, 192) -> East past Crystal Lake -> Tower of Azora -> Eastvale Logging Camp (236, 186)
+  ...buildSplineSegments([[-10,192],[24,208],[74,212],[134,206],[192,198],[236,186]], 4.4, 9),
+  // 5. Goldshire (-10, 192) -> South to Fargodeep Mine (-10, 264)
+  ...buildSplineSegments([[-10,192],[-12,228],[-10,264]], 3.8, 6),
+  // 6. Goldshire (-10, 192) -> Westbrook Garrison (-78, 206) -> Westfall River Bridge (-102, 206) -> Westfall
+  ...buildSplineSegments([[-10,192],[-44,202],[-78,206],[-102,206],[-128,204]], 4.8, 8),
+  // 7. Westfall Roads: Furlbrow (-142, 168) -> Saldean (-152, 208) -> Sentinel Hill (-164, 248) -> Moonbrook (-204, 288) -> Lighthouse (-252, 304)
+  ...buildSplineSegments([[-128,204],[-142,168],[-174,154],[-206,164],[-228,208],[-230,248],[-204,288]], 4.0, 8),
+  ...buildSplineSegments([[-128,204],[-152,216],[-164,248],[-182,272],[-204,288],[-252,304]], 4.5, 8),
+  // 8. Mountain Pass Road (Stormwind East Gate (-34, 20) -> Mountain Pass -> Kharanos (-28, -112) -> Ironforge Gate (-28, -190))
+  ...buildSplineSegments([[-34,20],[-22,-10],[-24,-54],[-28,-112],[-28,-154],[-28,-190]], 5.0, 9),
+  // 9. Dun Morogh West Spur: Kharanos (-28, -112) -> Anvilmar (-112, -74)
+  ...buildSplineSegments([[-28,-112],[-72,-96],[-112,-74]], 3.8, 6),
+  // 10. Dun Morogh -> Loch Modan Pass: Kharanos (-28, -112) -> Thelsamar (146, -104) -> Stonewrought Dam (192, -194)
+  ...buildSplineSegments([[-28,-112],[28,-112],[92,-110],[146,-104],[168,-148],[192,-190]], 4.6, 9),
+  // 11. Loch Modan -> Dun Algaz Pass (94, -210) -> Wetlands Road -> Greenwarden (56, -270) -> Whelgar (-64, -268) -> Menethil Harbor (-182, -264)
+  ...buildSplineSegments([[146,-104],[122,-158],[94,-210],[82,-248],[56,-266],[-14,-264],[-64,-268],[-126,-264],[-182,-264]], 4.6, 10),
   // 12. Ironforge North Trail -> Wetlands Bridge
-  ...buildSplineSegments([[-28,-112],[-14,-142],[-10,-184]], 3.8, 6),
+  ...buildSplineSegments([[-28,-190],[-16,-228],[-14,-264]], 4.0, 6),
 ];
 
 // =========================================================================
-// WALKABLE STONE BRIDGES (Strictly at exact canal/river crossings!)
+// WALKABLE STONE BRIDGES (7 Stormwind Canal Bridges + Valley of Heroes + Rivers!)
 // =========================================================================
 export const BRIDGES = [
-  // 3 Stormwind Inner Canal Bridges (z = +50)
-  { type: 'canal',  x: -98, z:   50, w: 5.4, d: 8.4, y: 2.25, rotY: 0 },
-  { type: 'canal',  x: -82, z:   50, w: 5.4, d: 8.4, y: 2.25, rotY: 0 },
-  { type: 'canal',  x: -66, z:   50, w: 5.4, d: 8.4, y: 2.25, rotY: 0 },
-  // Valley of Heroes Statue Causeway right outside Stormwind Main Gate!
-  { type: 'valley', x: -66, z:   81, w: 8.6, d: 18.6, y: 2.15, rotY: 0 },
-  // Westfall Border River Bridge (-68, 142)
-  { type: 'river',  x: -68, z:  142, w: 13.4, d: 7.0, y: 1.55, rotY: 0 },
-  // Wetlands Marsh Bridges (Menethil Causeway + Central Marsh + East Marsh)
-  { type: 'river',  x: -90, z: -184, w: 13.4, d: 7.0, y: 1.35, rotY: 0 },
-  { type: 'river',  x: -10, z: -184, w: 13.4, d: 7.0, y: 1.35, rotY: 0 },
-  { type: 'river',  x:  56, z: -170, w: 13.4, d: 7.0, y: 1.45, rotY: Math.PI * 0.25 },
+  // 4 Stormwind Main E-W Canal Bridges (z = 74)
+  { type: 'canal',  x: -156, z:   74, w: 6.2, d: 9.2, y: 2.45, rotY: 0 },
+  { type: 'canal',  x: -108, z:   74, w: 6.6, d: 9.2, y: 2.45, rotY: 0 },
+  { type: 'canal',  x:  -90, z:   74, w: 7.0, d: 9.2, y: 2.45, rotY: 0 },
+  { type: 'canal',  x:  -50, z:   74, w: 6.2, d: 9.2, y: 2.45, rotY: 0 },
+  // 2 Stormwind West Canal Bridges (x = -132, connecting Park/Mage <-> Cathedral/Trade)
+  { type: 'canal',  x: -132, z:   46, w: 9.2, d: 6.2, y: 2.45, rotY: Math.PI * 0.5 },
+  { type: 'canal',  x: -132, z:   96, w: 9.2, d: 6.2, y: 2.45, rotY: Math.PI * 0.5 },
+  // 2 Stormwind East Canal Bridges (x = -66, connecting Cathedral/Trade <-> Dwarven/Old Town)
+  { type: 'canal',  x:  -66, z:   46, w: 9.2, d: 6.2, y: 2.45, rotY: Math.PI * 0.5 },
+  { type: 'canal',  x:  -66, z:   96, w: 9.2, d: 6.2, y: 2.45, rotY: Math.PI * 0.5 },
+  // Valley of Heroes Grand Statue Causeway outside Stormwind Main Gate!
+  { type: 'valley', x:  -90, z:  126, w: 9.4, d: 20.0, y: 2.30, rotY: 0 },
+  // Westfall Border River Bridge (-102, 206)
+  { type: 'river',  x: -102, z:  206, w: 14.2, d: 7.4, y: 1.55, rotY: 0 },
+  // Wetlands Marsh Bridges
+  { type: 'river',  x: -126, z: -264, w: 14.2, d: 7.4, y: 1.35, rotY: 0 },
+  { type: 'river',  x:  -14, z: -264, w: 14.2, d: 7.4, y: 1.35, rotY: 0 },
+  { type: 'river',  x:   82, z: -248, w: 14.2, d: 7.4, y: 1.45, rotY: Math.PI * 0.25 },
 ];
 
 export function distToSeg(px, pz, x1, z1, x2, z2) {
@@ -130,7 +140,7 @@ export function getRoadFactor(x, z) {
     const d = distToSeg(x, z, s[0], s[1], s[2], s[3]) - s[4] * 0.52;
     if (d < minD) minD = d;
   }
-  return 1 - smoothstep(0.0, 2.5, minD);
+  return 1 - smoothstep(0.0, 2.8, minD);
 }
 
 export function getStormwindAvenueFactor(x, z) {
@@ -140,26 +150,62 @@ export function getStormwindAvenueFactor(x, z) {
     const d = distToSeg(x, z, s[0], s[1], s[2], s[3]) - s[4] * 0.50;
     if (d < minD) minD = d;
   }
-  return 1 - smoothstep(0.0, 1.4, minD);
+  // Circular Grand Plazas (Trade Plaza -90,96 & Cathedral Square -108,36)
+  const pTrade = Math.hypot(x + 90, z - 96) - 11.5;
+  const pCath  = Math.hypot(x + 108, z - 36) - 13.5;
+  minD = Math.min(minD, pTrade, pCath);
+  return 1 - smoothstep(0.0, 1.5, minD);
+}
+
+// Lush green Stormwind Park district mask inside the western city walls!
+export function getStormwindParkMask(x, z) {
+  const inX = smoothstep(-180, -174, x) * smoothstep(-134, -140, x);
+  const inZ = smoothstep(14, 22, z) * smoothstep(71, 64, z);
+  return inX * inZ;
 }
 
 // =========================================================================
-// BIOME MASKS (5 Distinct Eastern Kingdoms Regions)
+// BIOME MASKS + EXPLICIT FOREST / MEADOW / BERRY POCKET MASKS!
 // =========================================================================
 export function getBiomeWeights(x, z) {
-  const rx = -68 + Math.sin((z - 142) * 0.028) * 6.5;
-  const westfall = smoothstep(rx + 8, rx - 10, x) * smoothstep(74, 102, z);
-  const inSW = 1 - smoothstep(35, 38, Math.max(Math.abs(x - SW_CX), Math.abs(z - SW_CZ)));
-  const snow = smoothstep(-2, -26, z) * smoothstep(-152, -124, z) * smoothstep(76, 46, x) * smoothstep(-132, -104, x);
-  const ironforgePlaza = (1 - smoothstep(20, 28, Math.hypot(x + 28, z + 106)));
-  const marsh = smoothstep(-126, -152, z);
-  const loch = smoothstep(50, 78, x) * smoothstep(24, -4, z) * smoothstep(-144, -120, z);
+  const rx = -102 + Math.sin((z - 206) * 0.022) * 8.0;
+  const westfall = smoothstep(rx + 10, rx - 14, x) * smoothstep(126, 158, z);
+  const inSW = (1 - smoothstep(72, 76, Math.abs(x - SW_CX))) * (1 - smoothstep(65, 69, Math.abs(z - SW_CZ)));
+  // Snow starts cleanly NORTH of the mountain barrier (z < -58) — never bleeding behind Stormwind!
+  const snow = smoothstep(-48, -76, z) * smoothstep(-236, -198, z) * smoothstep(104, 68, x) * smoothstep(-182, -144, x);
+  const ironforgePlaza = (1 - smoothstep(26, 36, Math.hypot(x + 28, z + 188)));
+  const marsh = smoothstep(-198, -228, z);
+  const loch = smoothstep(76, 110, x) * smoothstep(12, -26, z) * smoothstep(-222, -192, z);
   return { westfall, inSW, snow, ironforgePlaza, marsh, loch };
+}
+
+// Explicit organic Forest vs. Sunlit Wildflower Meadow vs. Berry Thicket pockets!
+export function getFloraZones(x, z) {
+  const n1 = fbm(x * 0.0085 + 3.1, z * 0.0085 + 7.4);
+  const n2 = fbm(x * 0.015 + 19.2, z * 0.015 - 4.8);
+  // Hand-placed iconic sunlit wildflower meadows (South of SW Gate, Crystal Lake West, Eastvale approach)
+  const mGate   = 1 - smoothstep(26, 48, Math.hypot(x + 52, z - 160));
+  const mLake   = 1 - smoothstep(24, 44, Math.hypot(x - 30, z - 170));
+  const mEast   = 1 - smoothstep(28, 52, Math.hypot(x - 166, z - 196));
+  const meadow  = Math.min(1, Math.max(smoothstep(0.56, 0.72, n1), mGate, mLake, mEast));
+  // Dense canopy ancient woods (deep Elwynn woods, Stone Cairn forest, Northshire perimeter)
+  const fDeep   = 1 - smoothstep(32, 60, Math.hypot(x - 78, z - 246));
+  const fCairn  = 1 - smoothstep(36, 66, Math.hypot(x - 176, z - 74));
+  const denseForest = Math.min(1, Math.max(smoothstep(0.46, 0.30, n1), fDeep, fCairn) * (1 - meadow * 0.85));
+  const berryPatch = smoothstep(0.54, 0.72, n2) * (1 - denseForest * 0.5);
+  return { denseForest, meadow, berryPatch };
 }
 
 export function getZoneNameAt(x, z) {
   const b = getBiomeWeights(x, z);
-  if (b.inSW > 0.4) return 'Stormwind City';
+  if (b.inSW > 0.4) {
+    if (getStormwindParkMask(x, z) > 0.4) return 'Stormwind · The Park';
+    if (z > 74 && x < -132) return 'Stormwind · Mage Quarter';
+    if (z > 74 && x > -66) return 'Stormwind · Old Town';
+    if (z > 74) return 'Stormwind · Trade District';
+    if (x > -66) return 'Stormwind · Dwarven District';
+    return 'Stormwind · Cathedral Square';
+  }
   if (b.ironforgePlaza > 0.4) return 'Ironforge';
   if (b.marsh > 0.45) return 'Wetlands';
   if (b.snow > 0.45) return 'Dun Morogh';
@@ -169,149 +215,153 @@ export function getZoneNameAt(x, z) {
 }
 
 // =========================================================================
-// WATER MASK (Canals, Rivers, Crystal Lake, Stone Cairn, Iceflow, The Loch,
-//             Wetlands Channels & Western Great Sea)
+// WATER MASK (Stormwind Grand Canals, Moat, Rivers, Lakes & Western Great Sea)
 // =========================================================================
 export function getWaterMask(x, z) {
   let m = 0;
-  // 1. Stormwind Interior Canal (z = +50, x = -117..-47)
-  if (x > -118 && x < -46) {
-    m = Math.max(m, 1 - smoothstep(2.6, 4.2, Math.abs(z - 50)));
+  // 1. Stormwind Grand Interior Canal Network (E-W at z=74, West at x=-132, East at x=-66)
+  if (x > -180 && x < -36) {
+    m = Math.max(m, 1 - smoothstep(2.8, 4.4, Math.abs(z - 74)));
   }
-  // 2. Stormwind Moat under Valley of Heroes Bridge (z = +81)
-  if (x > -116 && x < -42) {
-    m = Math.max(m, 1 - smoothstep(2.6, 4.8, Math.abs(z - 81)));
+  if (z > 12 && z < 112) {
+    m = Math.max(m, 1 - smoothstep(2.5, 4.0, Math.abs(x + 132)));
+    m = Math.max(m, 1 - smoothstep(2.5, 4.0, Math.abs(x + 66)));
   }
-  // 3. Westfall Border River (runs cleanly N-S at x = -68, passing under bridge (-68, 142))
-  if (z > 98 && z < 252) {
-    const rx = -68 + Math.sin((z - 142) * 0.028) * 6.5;
-    m = Math.max(m, 1 - smoothstep(3.2, 5.8, Math.abs(x - rx)));
+  // 2. Stormwind South Moat under Valley of Heroes Bridge (z = +126)
+  if (x > -186 && x < -30) {
+    m = Math.max(m, 1 - smoothstep(3.0, 5.4, Math.abs(z - 126)));
   }
-  // 4. Crystal Lake (East of Goldshire at (36, 128))
-  m = Math.max(m, 1 - smoothstep(9.0, 13.0, Math.hypot((x - 36) * 0.85, z - 128)));
-  // 5. Stone Cairn Lake (NE Elwynn at (118, 86) — WITH CENTRAL GREEN ISLAND!)
-  const scDist = Math.hypot(x - 118, z - 86);
-  m = Math.max(m, (1 - smoothstep(15.5, 19.5, scDist)) * smoothstep(6.5, 9.2, scDist));
-  // 6. Iceflow Lake (Dun Morogh frozen lake at (-76, -66))
-  m = Math.max(m, 1 - smoothstep(11.5, 16.0, Math.hypot((x + 76) * 0.85, z + 66)));
-  // 7. The Loch (Loch Modan alpine lake at (154, -66), dammed at z = -124!)
-  if (z > -124 && z < -8) {
-    const lochD = Math.hypot((x - 154) * 0.72, (z + 66) * 0.65);
-    m = Math.max(m, 1 - smoothstep(19.0, 25.0, lochD));
+  // 3. Westfall Border River (runs N-S at x ≈ -102, under bridge (-102, 206))
+  if (z > 144 && z < 348) {
+    const rx = -102 + Math.sin((z - 206) * 0.022) * 8.0;
+    m = Math.max(m, 1 - smoothstep(3.4, 6.2, Math.abs(x - rx)));
   }
-  // 8. Wetlands Marsh Rivers & Channels (criss-crossing z < -134 cleanly under marsh bridges!)
-  if (z < -132 && z > -245) {
-    const wr1 = -90 + Math.sin((z + 184) * 0.045) * 6.0;
-    m = Math.max(m, 1 - smoothstep(3.4, 6.2, Math.abs(x - wr1)));
-    const wr2 = -10 + Math.cos((z + 184) * 0.04) * 8.0;
-    m = Math.max(m, 1 - smoothstep(3.6, 6.8, Math.abs(x - wr2)));
-    const wr3 = 56 + (z + 170) * 0.45;
-    if (z < -138 && z > -212) m = Math.max(m, 1 - smoothstep(3.2, 6.0, Math.abs(x - wr3)));
-    // Bluegill Marsh pools
-    m = Math.max(m, 1 - smoothstep(8.5, 13.0, Math.hypot(x + 114, z + 150)));
-    m = Math.max(m, 1 - smoothstep(10.0, 14.5, Math.hypot(x - 102, z + 198)));
+  // 4. Crystal Lake (East of Goldshire at (62, 192))
+  m = Math.max(m, 1 - smoothstep(13.0, 18.0, Math.hypot((x - 62) * 0.85, z - 192)));
+  // 5. Stone Cairn Lake (NE Elwynn at (184, 124) — WITH CENTRAL GREEN ISLAND!)
+  const scDist = Math.hypot(x - 184, z - 124);
+  m = Math.max(m, (1 - smoothstep(21.0, 26.0, scDist)) * smoothstep(8.5, 11.5, scDist));
+  // 6. Iceflow Lake (Dun Morogh frozen alpine lake at (-104, -124))
+  m = Math.max(m, 1 - smoothstep(15.0, 21.0, Math.hypot((x + 104) * 0.85, z + 124)));
+  // 7. The Loch (Loch Modan alpine lake at (214, -124), dammed at z = -198!)
+  if (z > -198 && z < -42) {
+    const lochD = Math.hypot((x - 214) * 0.72, (z + 124) * 0.65);
+    m = Math.max(m, 1 - smoothstep(26.0, 34.0, lochD));
   }
-  // 9. Western Great Sea & Menethil/Stormwind/Westfall Coastline!
-  const coastBase = -176 + Math.sin(z * 0.022) * 10.0 + smoothstep(60, 0, z) * 24.0 + smoothstep(-145, -185, z) * 14.0;
-  // Keep Menethil Harbor peninsular dry around (-132, -184) and Stormwind Harbor dry up to x = -146
-  let sea = smoothstep(coastBase + 6, coastBase - 12, x);
-  if (Math.hypot(x + 132, z + 184) < 22) sea *= smoothstep(16, 24, Math.hypot(x + 132, z + 184));
-  if (Math.abs(z - 36) < 20 && x > -148) sea = 0;
+  // 8. Wetlands Marsh Rivers & Channels (z < -204)
+  if (z < -202 && z > -348) {
+    const wr1 = -126 + Math.sin((z + 264) * 0.035) * 7.5;
+    m = Math.max(m, 1 - smoothstep(3.8, 6.8, Math.abs(x - wr1)));
+    const wr2 = -14 + Math.cos((z + 264) * 0.032) * 10.0;
+    m = Math.max(m, 1 - smoothstep(4.0, 7.2, Math.abs(x - wr2)));
+    const wr3 = 82 + (z + 248) * 0.45;
+    if (z < -208 && z > -302) m = Math.max(m, 1 - smoothstep(3.5, 6.5, Math.abs(x - wr3)));
+    m = Math.max(m, 1 - smoothstep(11.0, 16.5, Math.hypot(x + 158, z + 224)));
+    m = Math.max(m, 1 - smoothstep(12.5, 18.0, Math.hypot(x - 144, z + 284)));
+  }
+  // 9. Western Great Sea & Harbor Coastlines!
+  const coastBase = -256 + Math.sin(z * 0.018) * 14.0 + smoothstep(110, 0, z) * 32.0 + smoothstep(-215, -265, z) * 16.0;
+  let sea = smoothstep(coastBase + 8, coastBase - 16, x);
+  if (Math.hypot(x + 182, z + 264) < 28) sea *= smoothstep(22, 30, Math.hypot(x + 182, z + 264));
+  if (Math.abs(z - 46) < 28 && x > -226) sea = 0;
   m = Math.max(m, sea);
   // Far North Wetlands Sea Horizon
-  m = Math.max(m, smoothstep(-230, -248, z));
+  m = Math.max(m, smoothstep(-322, -346, z));
   return m;
 }
 
 export function isOnBridge(x, z) {
   for (let i = 0; i < BRIDGES.length; i++) {
     const b = BRIDGES[i];
-    if (Math.abs(x - b.x) <= b.w * 0.52 && Math.abs(z - b.z) <= b.d * 0.52) return b;
+    if (Math.abs(x - b.x) <= b.w * 0.54 && Math.abs(z - b.z) <= b.d * 0.54) return b;
   }
   return null;
 }
 
 // =========================================================================
-// SCULPTED 520x520 EASTERN KINGDOMS HEIGHTFIELD
+// SCULPTED 720x720 EASTERN KINGDOMS HEIGHTFIELD (DRAMATIC CLIFFS & VALLEYS!)
 // =========================================================================
 export function getTerrainHeight(x, z) {
   const water = getWaterMask(x, z);
   const bw = getBiomeWeights(x, z);
-  let h = 1.9 + (fbm(x * 0.013 + 10, z * 0.013 + 10) - 0.45) * 4.8;
+  let h = 2.0 + (fbm(x * 0.010 + 10, z * 0.010 + 10) - 0.45) * 6.2;
 
-  // Stormwind City Elevated Stone Terrace (-82, +36, y = 2.2)
-  const swFlat = 1 - smoothstep(36, 46, Math.max(Math.abs(x - SW_CX), Math.abs(z - SW_CZ)));
-  h = h * (1 - swFlat) + 2.2 * swFlat;
+  // Monumental Stormwind Elevated Stone Terrace (y = 2.4)
+  const swFlat = (1 - smoothstep(73, 86, Math.abs(x - SW_CX))) * (1 - smoothstep(66, 78, Math.abs(z - SW_CZ)));
+  h = h * (1 - swFlat) + 2.4 * swFlat;
+  // Subtle lush terraced knoll inside Stormwind Park
+  h += getStormwindParkMask(x, z) * 0.45;
 
-  // Dun Morogh Snowy Alpine Elevation + Towering Ironforge Mountain Range!
-  h += bw.snow * 3.2;
-  const ifMount = 1 - smoothstep(18, 48, Math.hypot(x + 28, z + 134));
-  h += ifMount * 12.5;
-  // Scenic ridge separating Elwynn/Northshire from Dun Morogh (carved smoothly along the pass x = -32!)
-  const passGap = smoothstep(8, 22, Math.abs(x + 32));
-  const midRidge = (1 - smoothstep(0, 20, Math.abs(z + 8))) * passGap * (1 - swFlat) * smoothstep(-130, -90, x) * smoothstep(180, 110, x);
-  h += midRidge * 9.0;
+  // Dun Morogh Snowy Alpine Elevation + Towering Ironforge Mountain Peak!
+  h += bw.snow * 4.5;
+  const ifMount = 1 - smoothstep(24, 68, Math.hypot(x + 28, z + 224));
+  h += ifMount * 18.0;
 
-  // Loch Modan Highland Plateau (elevated above Wetlands -> drops cleanly at Stonewrought Dam z = -124!)
-  h += bw.loch * 3.6;
+  // Majestic Mountain Barrier separating Stormwind/Elwynn from Snowy Dun Morogh (carved along pass x = -24!)
+  const passGap = smoothstep(9, 24, Math.abs(x + 24));
+  const midRidge = (1 - smoothstep(0, 24, Math.abs(z + 44))) * passGap * (1 - swFlat) * smoothstep(-200, -140, x) * smoothstep(240, 140, x);
+  h += midRidge * 14.5;
 
-  // Wetlands Low Misty Marsh Basin (dry islands cleanly above water at ~1.25)
-  h = h * (1 - bw.marsh) + (1.25 + (fbm(x * 0.03, z * 0.03) - 0.5) * 1.1) * bw.marsh;
+  // Loch Modan Highland Plateau (drops cleanly at Stonewrought Dam z = -198!)
+  h += bw.loch * 4.6;
 
-  // Prominent Sentinel Hill in Westfall (-112, +176 -> y = 4.2)
-  const sentHill = 1 - smoothstep(15, 32, Math.hypot(x + 112, z - 176));
-  h = h * (1 - sentHill) + 4.2 * sentHill;
+  // Wetlands Low Misty Marsh Basin
+  h = h * (1 - bw.marsh) + (1.28 + (fbm(x * 0.025, z * 0.025) - 0.5) * 1.2) * bw.marsh;
 
-  // Ringed Foothills around Northshire Valley (+28, +58)
-  const nsDist = Math.hypot(x - 28, z - 58);
-  const nsFlat = 1 - smoothstep(16, 26, nsDist);
-  const nsRing = smoothstep(22, 32, nsDist) * (1 - smoothstep(36, 48, nsDist)) * smoothstep(88, 66, z) * 7.5;
+  // Prominent Sentinel Hill in Westfall (-164, 248 -> y = 5.4)
+  const sentHill = 1 - smoothstep(18, 42, Math.hypot(x + 164, z - 248));
+  h = h * (1 - sentHill) + 5.4 * sentHill;
+
+  // Ringed Foothills around Northshire Abbey Valley (66, 98)
+  const nsDist = Math.hypot(x - 66, z - 98);
+  const nsFlat = 1 - smoothstep(20, 32, nsDist);
+  const nsRing = smoothstep(28, 42, nsDist) * (1 - smoothstep(46, 62, nsDist)) * smoothstep(138, 108, z) * 10.5;
   h += nsRing;
-  h = h * (1 - nsFlat) + 2.0 * nsFlat;
+  h = h * (1 - nsFlat) + 2.1 * nsFlat;
 
-  // Southern Rim Mountains framing Elwynn & Westfall
-  h += smoothstep(218, 255, z) * 11.5 * smoothstep(-150, -90, x);
+  // Scenic Perimeter Foothills on East & South borders
+  h += smoothstep(295, 355, z) * 15.0 * smoothstep(-210, -120, x);
+  h += smoothstep(285, 355, x) * 14.0;
 
   // Level Settlement Pads so EVERY town, inn, farm & fortress sits 100% flush!
   const pads = [
-    [-8,   132, 16, 1.60], // Goldshire
-    [154,  128, 16, 1.80], // Eastvale Logging Camp
-    [78,   146, 11, 2.55], // Tower of Azora
-    [-8,   182, 12, 1.60], // Fargodeep Mine
-    [-52,  142, 11, 1.55], // Westbrook Garrison
-    [-96,  114, 15, 1.75], // Furlbrow's Farm
-    [-104, 146, 15, 1.70], // Saldean's Farm
-    [-138, 208, 16, 1.65], // Moonbrook / Deadmines
-    [-172, 224, 11, 2.75], // Westfall Lighthouse cliff
-    [-142, 106, 11, 1.90], // Jangolode Mine
-    [-162, 156, 11, 1.90], // Gold Coast Quarry
-    [-28, -108, 22, 5.20], // Ironforge Great Gate & Plaza!
-    [-26,  -56, 18, 4.40], // Kharanos Tavern Hub
-    [-86,  -28, 14, 4.20], // Anvilmar
-    [104,  -52, 17, 4.60], // Thelsamar (Loch Modan)
-    [136, -120, 14, 4.20], // Stonewrought Dam Overlook
-    [-132,-184, 19, 1.45], // Menethil Harbor
-    [-46, -188, 14, 1.35], // Whelgar's Excavation
-    [34,  -190, 13, 1.35], // Greenwarden's Marsh
-    [-140,  36, 12, 1.20], // Stormwind Harbor Dock
+    [-10,  192, 20, 1.65], // Goldshire
+    [236,  186, 20, 1.85], // Eastvale Logging Camp
+    [118,  214, 13, 2.75], // Tower of Azora
+    [-10,  264, 14, 1.65], // Fargodeep Mine
+    [-78,  206, 13, 1.60], // Westbrook Garrison
+    [-142, 168, 18, 1.80], // Furlbrow's Farm
+    [-152, 208, 18, 1.75], // Saldean's Farm
+    [-204, 288, 18, 1.70], // Moonbrook / Deadmines
+    [-252, 304, 13, 3.10], // Westfall Lighthouse cliff
+    [-206, 158, 13, 1.95], // Jangolode Mine
+    [-232, 224, 13, 1.95], // Gold Coast Quarry
+    [-28, -190, 28, 6.20], // Ironforge Great Gate & Plaza!
+    [-28, -112, 22, 5.20], // Kharanos Tavern Hub
+    [-112, -74, 16, 4.80], // Anvilmar
+    [146, -104, 22, 5.60], // Thelsamar (Loch Modan)
+    [192, -194, 18, 5.20], // Stonewrought Dam Overlook
+    [-182,-264, 24, 1.50], // Menethil Harbor
+    [-64, -268, 16, 1.38], // Whelgar's Excavation
+    [56,  -270, 16, 1.38], // Greenwarden's Marsh
+    [-216,  46, 16, 1.25], // Stormwind Harbor Dock
   ];
   for (let i = 0; i < pads.length; i++) {
     const [tx, tz, tr, th] = pads[i];
-    const f = 1 - smoothstep(tr, tr + 11, Math.hypot(x - tx, z - tz));
+    const f = 1 - smoothstep(tr, tr + 14, Math.hypot(x - tx, z - tz));
     h = h * (1 - f) + th * f;
   }
 
-  // Smooth road corridors so no steep cliff blocks walking paths
+  // Smooth Mountain Pass corridor so heroes walk effortlessly from Stormwind -> Ironforge
   const rd = getRoadFactor(x, z);
-  if (rd > 0.05 && Math.abs(x + 32) < 16 && z < 16 && z > -42) {
-    const tPass = smoothstep(14, -40, z);
-    const passH = 2.1 * (1 - tPass) + 4.35 * tPass;
-    h = h * (1 - rd * 0.75) + passH * (rd * 0.75);
+  if (rd > 0.05 && Math.abs(x + 24) < 20 && z < 24 && z > -98) {
+    const tPass = smoothstep(20, -94, z);
+    const passH = 2.3 * (1 - tPass) + 5.15 * tPass;
+    h = h * (1 - rd * 0.80) + passH * (rd * 0.80);
   }
 
-  // Guarantee dry land stays cleanly above water (-0.35) before carving waterways!
   h = Math.max(0.95, h);
-  if (water > 0.01) h = h * (1 - water) + (-2.4) * water;
+  if (water > 0.01) h = h * (1 - water) + (-2.6) * water;
   return h;
 }
 
@@ -321,39 +371,39 @@ export function getWalkHeight(x, z) {
 }
 
 // =========================================================================
-// CAMERA LOCATIONS & FLIGHT MASTER ROOSTS (5 ZONES!)
+// CAMERA LOCATIONS & FLIGHT MASTER ROOSTS (720x720 EASTERN KINGDOMS!)
 // =========================================================================
 export const LOCATIONS = {
-  stormwind:  { name: 'Stormwind City',     x:  -82, z:   36, dist: 58 },
-  gate:       { name: 'Valley of Heroes',   x:  -66, z:   81, dist: 36 },
-  goldshire:  { name: 'Goldshire',          x:   -8, z:  132, dist: 38 },
-  northshire: { name: 'Northshire Abbey',   x:   28, z:   58, dist: 36 },
-  eastvale:   { name: 'Eastvale Camp',      x:  150, z:  128, dist: 42 },
-  sentinel:   { name: 'Sentinel Hill',      x: -112, z:  176, dist: 44 },
-  ironforge:  { name: 'Ironforge Gate',     x:  -28, z: -108, dist: 48 },
-  kharanos:   { name: 'Kharanos',           x:  -26, z:  -56, dist: 40 },
-  lochmodan:  { name: 'Loch Modan',         x:  116, z:  -72, dist: 54 },
-  wetlands:   { name: 'Menethil Harbor',    x: -130, z: -184, dist: 48 },
-  overview:   { name: 'Eastern Kingdoms',   x:  -10, z:  -12, dist: 245 },
+  stormwind:  { name: 'Stormwind Trade',    x:  -90, z:   96, dist: 56 },
+  cathedral:  { name: 'Cathedral Square',   x: -108, z:   36, dist: 52 },
+  gate:       { name: 'Valley of Heroes',   x:  -90, z:  126, dist: 42 },
+  goldshire:  { name: 'Goldshire',          x:  -10, z:  192, dist: 42 },
+  northshire: { name: 'Northshire Abbey',   x:   66, z:   98, dist: 40 },
+  eastvale:   { name: 'Eastvale Woods',     x:  230, z:  186, dist: 46 },
+  sentinel:   { name: 'Westfall',           x: -164, z:  248, dist: 48 },
+  ironforge:  { name: 'Ironforge Gate',     x:  -28, z: -188, dist: 52 },
+  kharanos:   { name: 'Kharanos',           x:  -28, z: -112, dist: 44 },
+  lochmodan:  { name: 'Loch Modan',         x:  162, z: -128, dist: 58 },
+  wetlands:   { name: 'Menethil Harbor',    x: -180, z: -264, dist: 52 },
+  overview:   { name: 'Eastern Kingdoms',   x:  -20, z:    0, dist: 310 },
 };
 
 export const FLIGHT_NODES = {
-  stormwind: { id: 'stormwind', name: 'Stormwind Roost', x:  -54, z:   62, reqLv: 1 },
-  sentinel:  { id: 'sentinel',  name: 'Sentinel Perch',  x: -102, z:  170, reqLv: 1 },
-  eastvale:  { id: 'eastvale',  name: 'Eastvale Perch',  x:  144, z:  130, reqLv: 1 },
-  ironforge: { id: 'ironforge', name: 'Ironforge Roost', x:  -14, z:  -98, reqLv: 1 },
-  thelsamar: { id: 'thelsamar', name: 'Thelsamar Perch', x:   94, z:  -48, reqLv: 1 },
-  menethil:  { id: 'menethil',  name: 'Menethil Perch',  x: -120, z: -178, reqLv: 1 },
+  stormwind: { id: 'stormwind', name: 'Stormwind Roost', x:  -76, z:   88, reqLv: 1 },
+  sentinel:  { id: 'sentinel',  name: 'Sentinel Perch',  x: -150, z:  242, reqLv: 1 },
+  eastvale:  { id: 'eastvale',  name: 'Eastvale Perch',  x:  224, z:  188, reqLv: 1 },
+  ironforge: { id: 'ironforge', name: 'Ironforge Roost', x:  -10, z: -178, reqLv: 1 },
+  thelsamar: { id: 'thelsamar', name: 'Thelsamar Perch', x:  134, z:  -98, reqLv: 1 },
+  menethil:  { id: 'menethil',  name: 'Menethil Perch',  x: -166, z: -256, reqLv: 1 },
 };
 
 // =========================================================================
-// 220x220 A* PATHFINDING + CONTINUOUS SPATIAL-HASH OBB/CIRCLE COLLIDERS
+// 260x260 A* PATHFINDING + CONTINUOUS SPATIAL-HASH OBB/CIRCLE COLLIDERS
 // =========================================================================
-export const GRID_N = 220;
+export const GRID_N = 260;
 const CELL_SIZE = WORLD_SIZE / GRID_N;
 export const navGrid = new Uint8Array(GRID_N * GRID_N);
 
-// Continuous 2D Collision Shapes indexed in a 16m Spatial Hash Grid (O(1) per character!)
 const COL_CELL = 16;
 export const COLLIDERS = [];
 const colliderBuckets = new Map();
@@ -420,7 +470,6 @@ export function blockOBB(cx, cz, hx, hz, rotY = 0) {
   COLLIDERS.push({ type: 'obb', cx, cz, hx, hz, cos, sin });
   colVisitedStamp.push(0);
 
-  // Conservative world-space AABB for spatial hash & navGrid rasterization
   const ex = Math.abs(cos) * hx + Math.abs(sin) * hz;
   const ez = Math.abs(sin) * hx + Math.abs(cos) * hz;
   _addColliderToHash(idx, cx - ex - 1.5, cx + ex + 1.5, cz - ez - 1.5, cz + ez + 1.5);
@@ -447,7 +496,7 @@ export function blockBox(wx, wz, hw, hd) {
 }
 
 export function isPointBlocked(x, z, pad = 0.55) {
-  if (Math.abs(x) > HALF_WORLD - 7 || Math.abs(z) > HALF_WORLD - 7) return true;
+  if (Math.abs(x) > HALF_WORLD - 10 || Math.abs(z) > HALF_WORLD - 10) return true;
   const bx0 = Math.floor((x - pad - 1) / COL_CELL), bx1 = Math.floor((x + pad + 1) / COL_CELL);
   const bz0 = Math.floor((z - pad - 1) / COL_CELL), bz1 = Math.floor((z + pad + 1) / COL_CELL);
   colQueryStamp++;
@@ -477,11 +526,10 @@ export function isPointBlocked(x, z, pad = 0.55) {
   return false;
 }
 
-// Fast continuous 2-pass push-out solver: guarantees ZERO characters ever clip into houses, walls or trees!
 const _colOut = { x: 0, z: 0, hit: false };
 export function resolveCollision(x, z, charR = 0.56) {
-  let cx = Math.max(-HALF_WORLD + 8, Math.min(HALF_WORLD - 8, x));
-  let cz = Math.max(-HALF_WORLD + 8, Math.min(HALF_WORLD - 8, z));
+  let cx = Math.max(-HALF_WORLD + 10, Math.min(HALF_WORLD - 10, x));
+  let cz = Math.max(-HALF_WORLD + 10, Math.min(HALF_WORLD - 10, z));
   let hit = false;
 
   for (let pass = 0; pass < 2; pass++) {
@@ -536,8 +584,8 @@ export function resolveCollision(x, z, charR = 0.56) {
     if (!passHit) break;
   }
 
-  _colOut.x = Math.max(-HALF_WORLD + 8, Math.min(HALF_WORLD - 8, cx));
-  _colOut.z = Math.max(-HALF_WORLD + 8, Math.min(HALF_WORLD - 8, cz));
+  _colOut.x = Math.max(-HALF_WORLD + 10, Math.min(HALF_WORLD - 10, cx));
+  _colOut.z = Math.max(-HALF_WORLD + 10, Math.min(HALF_WORLD - 10, cz));
   _colOut.hit = hit;
   return _colOut;
 }
@@ -566,9 +614,9 @@ export function initNavGrid() {
       const wm = getWaterMask(wx, wz);
       if (wm > 0.28) { navGrid[gz * GRID_N + gx] = 0; continue; }
       const h = getTerrainHeight(wx, wz);
-      const sx = Math.abs(getTerrainHeight(wx + 2.2, wz) - h);
-      const sz = Math.abs(getTerrainHeight(wx, wz + 2.2) - h);
-      if (sx > 2.3 || sz > 2.3) { navGrid[gz * GRID_N + gx] = 0; continue; }
+      const sx = Math.abs(getTerrainHeight(wx + 2.4, wz) - h);
+      const sz = Math.abs(getTerrainHeight(wx, wz + 2.4) - h);
+      if (sx > 2.6 || sz > 2.6) { navGrid[gz * GRID_N + gx] = 0; continue; }
       const isRd = getRoadFactor(wx, wz) > 0.20 || getStormwindAvenueFactor(wx, wz) > 0.20;
       navGrid[gz * GRID_N + gx] = isRd ? 2 : 1;
     }
@@ -582,7 +630,7 @@ export function findNearestWalkableCell(gx, gz) {
     return !isPointBlocked(wx, wz, 0.52);
   };
   if (ok(gx, gz)) return [gx, gz];
-  for (let r = 1; r <= 18; r++) {
+  for (let r = 1; r <= 20; r++) {
     for (let dz = -r; dz <= r; dz++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
@@ -590,7 +638,7 @@ export function findNearestWalkableCell(gx, gz) {
       }
     }
   }
-  return worldToGrid(-66, 62);
+  return worldToGrid(-90, 96);
 }
 
 const gScoreBuf = new Float32Array(GRID_N * GRID_N);
@@ -640,7 +688,7 @@ export function findPath(sx, sz, tx, tz) {
   push(startIdx, Math.hypot(tgx - sgx, tgz - sgz));
   let bestIdx = startIdx, bestH = Math.hypot(tgx - sgx, tgz - sgz), steps = 0;
 
-  while (openIdx.length && steps++ < 3200) {
+  while (openIdx.length && steps++ < 3600) {
     const cur = pop();
     if (cur === goalIdx) { bestIdx = cur; break; }
     const cx = cur % GRID_N, cz = (cur / GRID_N) | 0, cg = gScoreBuf[cur];
@@ -652,7 +700,7 @@ export function findPath(sx, sz, tx, tz) {
       if (!cell) continue;
       if (d >= 4 && (!navGet(cx + DIRS[d][0], cz) || !navGet(cx, cz + DIRS[d][1]))) continue;
       const nIdx = nz * GRID_N + nx;
-      const ng = cg + DIRS[d][2] * (cell === 2 ? 0.68 : 1.0);
+      const ng = cg + DIRS[d][2] * (cell === 2 ? 0.65 : 1.0);
       if (closedStamp[nIdx] !== stamp || ng < gScoreBuf[nIdx]) {
         closedStamp[nIdx] = stamp; gScoreBuf[nIdx] = ng; cameFromBuf[nIdx] = cur;
         push(nIdx, ng + Math.hypot(tgx - nx, tgz - nz) * 1.12);
@@ -670,7 +718,6 @@ export function findPath(sx, sz, tx, tz) {
     const simp = [pts[0]];
     for (let i = 1; i < pts.length - 1; i++) {
       const a = simp[simp.length - 1], b = pts[i], c = pts[i + 1];
-      // Only collapse collinear waypoints so corners around buildings stay crisp & unclipped!
       if (Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) > 0.04) simp.push(b);
     }
     simp.push(pts[pts.length - 1]);

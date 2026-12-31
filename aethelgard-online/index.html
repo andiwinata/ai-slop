@@ -126,16 +126,25 @@
     .fpv-btn.exit { background: rgba(239,68,68,0.24); border-color: rgba(248,113,113,0.5); color: #fecaca; }
 
     #miniChatBox {
-      position: fixed; left: 10px; bottom: calc(74px + var(--safe-bottom)); z-index: 18;
-      width: min(330px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 4px;
-      pointer-events: none;
+      position: fixed; left: 10px; bottom: calc(68px + var(--safe-bottom)); z-index: 18;
+      width: min(265px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 3px;
+      pointer-events: none; transition: opacity 0.2s ease;
     }
     .chat-pill {
-      background: rgba(9, 15, 28, 0.74); backdrop-filter: blur(8px);
-      border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
-      padding: 4px 8px; font-size: 11px; line-height: 1.3;
+      background: rgba(9, 15, 28, 0.62); backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.09); border-radius: 8px;
+      padding: 3px 7px; font-size: 10.5px; line-height: 1.25;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    body.clean-hud .top-hud,
+    body.clean-hud #miniChatBox,
+    body.clean-hud .bottom-nav-wrap,
+    body.clean-hud #inspectorCard { opacity: 0 !important; pointer-events: none !important; }
+    #uiRestoreBtn {
+      position: fixed; top: calc(10px + var(--safe-top)); right: 10px; z-index: 70;
+      padding: 6px 11px; font-size: 12px; font-weight: 800; display: none;
+    }
+    body.clean-hud #uiRestoreBtn { display: inline-flex; align-items: center; gap: 5px; }
 
     #inspectorCard {
       position: fixed; right: 10px; bottom: calc(74px + var(--safe-bottom)); z-index: 25;
@@ -215,13 +224,15 @@
 <div id="loader">
   <div class="loader-crest">🦁</div>
   <div class="loader-title">WoW: Forever · Eastern Kingdoms 3D</div>
-  <div class="loader-sub">Sculpting Stormwind, Elwynn, Westfall, Dun Morogh (Ironforge), Loch Modan & Wetlands with 300 Players, 100 Living NPCs, 100+ Enemies, OBB Collisions & First-Person POV…</div>
+  <div class="loader-sub">Sculpting 6-District Stormwind, Dense Forests, Wildflower Meadows, 360° Mountain & Ocean Horizon, Streetlights, 300 Players & 100 NPCs…</div>
   <div class="loader-bar-wrap"><div id="loadBar"></div></div>
   <div id="loadStatus">Booting 3D realm…</div>
 </div>
 
 <div id="sceneWrap"></div>
 <canvas id="overlayCanvas"></canvas>
+
+<button id="uiRestoreBtn" class="wf-pill">👁️ Show UI</button>
 
 <div class="top-hud">
   <div class="top-row">
@@ -260,9 +271,11 @@
     </div>
 
     <div class="ctrl-row">
+      <button id="timeBtn" class="wf-pill ctrl-btn" title="Time of Day: Day / Sunset / Night / Auto Cycle">☀️ Day</button>
       <button id="speedBtn" class="wf-pill ctrl-btn">1x</button>
       <button id="gfxBtn" class="wf-pill ctrl-btn" title="Graphics Preset (High = Planar Reflections + Shadows)">High</button>
       <button id="labelsBtn" class="wf-pill active ctrl-btn" title="Toggle Nameplates">🏷️</button>
+      <button id="uiToggleBtn" class="wf-pill ctrl-btn" title="Clean Photo Mode (Hide UI)">👁️</button>
       <button id="gryphonCamBtn" class="wf-pill ctrl-btn" title="Ride an Armored Stormwind Gryphon!">🦅</button>
       <button id="festivalBtn" class="wf-pill ctrl-btn" title="Darkmoon Festival (120g, 2x Gold & XP)">
         <span>🎉</span><span id="festivalText" class="hide-sm">Fest</span>
@@ -273,11 +286,12 @@
   <!-- 5-Zone Eastern Kingdoms Quick Travel -->
   <div class="loc-strip">
     <button data-loc="stormwind" class="loc-btn wf-pill active">🏰 Stormwind</button>
+    <button data-loc="cathedral" class="loc-btn wf-pill">⛪ Cathedral</button>
     <button data-loc="gate" class="loc-btn wf-pill">🦁 Valley of Heroes</button>
     <button data-loc="goldshire" class="loc-btn wf-pill">🍺 Goldshire</button>
-    <button data-loc="northshire" class="loc-btn wf-pill">⛪ Northshire</button>
+    <button data-loc="northshire" class="loc-btn wf-pill">🌾 Northshire</button>
     <button data-loc="eastvale" class="loc-btn wf-pill">🌲 Eastvale</button>
-    <button data-loc="sentinel" class="loc-btn wf-pill">🌾 Westfall</button>
+    <button data-loc="sentinel" class="loc-btn wf-pill">🌻 Westfall</button>
     <button data-loc="ironforge" class="loc-btn wf-pill">❄️ Ironforge</button>
     <button data-loc="kharanos" class="loc-btn wf-pill">🔥 Kharanos</button>
     <button data-loc="lochmodan" class="loc-btn wf-pill">🏔️ Loch Modan</button>
@@ -286,13 +300,13 @@
   </div>
 </div>
 
-<!-- First-Person POV Control Banner (Shown when clicking any Player or NPC!) -->
+<!-- First-Person / Over-the-Shoulder POV Control Banner -->
 <div id="fpvBanner" class="wf-panel hidden">
   <span id="fpvTitle" class="fpv-tag">👁️ 1st Person</span>
   <span id="fpvSub" class="fpv-sub hide-sm">Drag to look around</span>
   <button id="fpvToggleMode" class="fpv-btn" title="Switch 1st/3rd Person (V)">🎥 3rd Person</button>
   <button id="fpvRecenter" class="fpv-btn hide-sm" title="Look Straight Ahead (R)">↺ Ahead</button>
-  <button id="fpvNext" class="fpv-btn" title="Jump to Another Hero (N)">🎲 Next</button>
+  <button id="fpvNext" class="fpv-btn" title="Jump to Another Player (N)">🎲 Next</button>
   <button id="fpvExit" class="fpv-btn exit" title="Exit to Free Cam (Esc)">✕ Exit</button>
 </div>
 
@@ -346,13 +360,14 @@ import {
   getTerrainHeight, getWalkHeight, getWaterMask, isOnBridge, getZoneNameAt,
   initNavGrid, worldToGrid, gridToWorld, navGet, blockCircle,
   isPointBlocked, resolveCollision, clampWalkablePos, findNearestWalkableCell, findPath
-} from './js/world.js?v=12';
+} from './js/world.js?v=13';
 import {
-  SUN_DIR, createSkyDome, buildTerrainAndWater, buildInstancedGrass, buildAtmosphereParticles
-} from './js/shaders.js?v=12';
+  SUN_DIR, createSkyDome, buildHorizonBackdrop, buildTerrainAndWater,
+  createDayNightController, buildInstancedGrass, buildAtmosphereParticles
+} from './js/shaders.js?v=13';
 import {
   STATIC_MANIFEST, createGryphonInstance, registerBuildingOBB, buildEasternKingdomsWorld
-} from './js/worldBuilder.js?v=12';
+} from './js/worldBuilder.js?v=13';
 
 // =========================================================================
 // 1. THREE.JS RENDERER, SCENE, LIGHTING & CAMERA
@@ -367,34 +382,36 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.20;
+renderer.toneMappingExposure = 1.18;
 sceneWrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x9bc7ec, 0.0022);
+scene.fog = new THREE.FogExp2(0xa6d0ec, 0.00145);
 
-const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.6, 950);
-camera.position.set(-46, 36, 96);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.6, 1400);
+camera.position.set(-54, 34, 134);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
-controls.maxPolarAngle = Math.PI * 0.46;
-controls.minPolarAngle = 0.16;
-controls.minDistance = 12;
-controls.maxDistance = 265;
-controls.target.set(-82, 2.2, 36);
+controls.maxPolarAngle = Math.PI * 0.47;
+controls.minPolarAngle = 0.14;
+controls.minDistance = 2.2;
+controls.maxDistance = 340;
+controls.target.set(-90, 4.0, 90);
 
 const skyMat = createSkyDome(scene);
-scene.add(new THREE.HemisphereLight(0xe4f3ff, 0x6b7c54, 1.24));
+const horizonSys = buildHorizonBackdrop(scene);
+const hemiLight = new THREE.HemisphereLight(0xe4f3ff, 0x6b7c54, 1.24);
+scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.90);
-sunLight.position.copy(SUN_DIR).multiplyScalar(155);
+const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.92);
+sunLight.position.copy(SUN_DIR).multiplyScalar(170);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.near = 25;
-sunLight.shadow.camera.far = 340;
-const SHADOW_BOX = 85; // Tight dynamic shadow box following camera target!
+sunLight.shadow.camera.far = 380;
+const SHADOW_BOX = 95;
 sunLight.shadow.camera.left = -SHADOW_BOX;
 sunLight.shadow.camera.right = SHADOW_BOX;
 sunLight.shadow.camera.top = SHADOW_BOX;
@@ -404,11 +421,12 @@ scene.add(sunLight);
 scene.add(sunLight.target);
 
 // =========================================================================
-// 2. ASSET LOADING (ALL QUATERNIUS + CUSTOM BLENDER HERO MODELS & WOW TREES)
+// 2. ASSET LOADING (CUSTOM BLENDER STORMWIND + FLORA + TREES + CHARACTERS)
 // =========================================================================
 const loader = new GLTFLoader();
 const MODELS = {};
 const CHAR_ASSETS = {};
+const GLOW_MATS = [];
 
 const CHAR_MANIFEST = {
   Knight:      './assets/characters/Knight.glb',
@@ -419,7 +437,7 @@ const CHAR_MANIFEST = {
   SkelWarrior: './assets/characters/Skeleton_Warrior.glb',
 };
 
-function prepShadows(root, cast = true, brightenStatic = false, isWowTree = false) {
+function prepShadows(root, cast = true, brightenStatic = false, isAlphaBotanical = false) {
   root.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = cast;
@@ -427,11 +445,14 @@ function prepShadows(root, cast = true, brightenStatic = false, isWowTree = fals
       if (o.material) {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
-          if (isWowTree) {
-            m.roughness = 0.86;
+          if (m.name && (m.name.includes('Glow') || m.name.includes('Lamp'))) {
+            if (!GLOW_MATS.includes(m)) GLOW_MATS.push(m);
+          }
+          if (isAlphaBotanical) {
+            m.roughness = 0.84;
             m.metalness = 0.0;
-            if (m.name && (m.name.includes('Leaf') || m.name.includes('Bough'))) {
-              m.alphaTest = 0.42;
+            if (m.name && (m.name.includes('Leaf') || m.name.includes('Bough') || m.name.includes('Fern'))) {
+              m.alphaTest = 0.40;
               m.transparent = false;
               m.side = THREE.DoubleSide;
               m.depthWrite = true;
@@ -464,10 +485,10 @@ async function loadAllAssets() {
   await Promise.all([
     ...staticEntries.map(([key, url]) =>
       loader.loadAsync(url).then((gltf) => {
-        const noCast = ['qCrate','qBarrel','qBags','qPkg','qFence','qBench','qHay','qBanner','bLamp','tFlower','tBush','tBushB','tBushSnow','qWheat','qCorn','qFarmDirt','bQuestBang','bQuestQuery'].includes(key);
+        const noCast = ['qCrate','qBarrel','qBags','qPkg','qFence','qBench','qHay','qBanner','swLamp','fBerry','fFlower','fFern','fLog','fSign','tBushSnow','qWheat','qCorn','qFarmDirt','bQuestBang','bQuestQuery'].includes(key);
         const isQuatBright = url.includes('/quaternius/village/') || url.includes('/quaternius/animals/');
-        const isWowTree = url.includes('/blender/trees/');
-        prepShadows(gltf.scene, !noCast, isQuatBright, isWowTree);
+        const isAlphaBotanical = url.includes('/blender/trees/') || url.includes('/blender/flora/');
+        prepShadows(gltf.scene, !noCast, isQuatBright, isAlphaBotanical);
         let rootObj = gltf.scene;
         // Auto-ground animal GLBs via Box3 so hooves/paws stand 100% flush!
         if (key.startsWith('a')) {
@@ -510,17 +531,17 @@ function createCampfireInstance() {
 // 3. UPGRADABLE TOWN HUBS & INNS ACROSS ALL 5 EASTERN KINGDOMS ZONES
 // =========================================================================
 const BUILDINGS = [
-  { id: 'market',     model: 'qMarket',   name: 'Stormwind Auction',   icon: '⚖️', desc: 'Boosts caravan, quest & loot gold',     x: -97,  z:   56, rot: Math.PI, lv: 1, baseCost: 110, income: 8,  zone: 'Stormwind', sc: 3.6, isInn: false },
-  { id: 'tavern',     model: 'qInn',      name: 'Blue Recluse Inn',    icon: '🍺', desc: 'Rested XP +50% & +4 Hero slots',       x: -62,  z:   56, rot: Math.PI, lv: 1, baseCost: 90,  income: 7,  zone: 'Stormwind', sc: 2.0, isInn: true,  flightKey: 'stormwind' },
-  { id: 'blacksmith', model: 'qForge',    name: 'Stormwind Forge',     icon: '⚒️', desc: '+6 Hero ATK & +2% Crit per level',     x: -56,  z:   67, rot: 0,       lv: 1, baseCost: 115, income: 7,  zone: 'Stormwind', sc: 1.9, isInn: false },
-  { id: 'flight',     model: 'qWatchRTS', name: 'Stormwind Gryphons',  icon: '🦅', desc: 'Armored Gryphon Flight Master',        x: -54,  z:   62, rot: -0.7,    lv: 1, baseCost: 130, income: 8,  zone: 'Stormwind', sc: 4.5, isInn: false },
-  { id: 'goldshire',  model: 'qInn',      name: 'Lion\'s Pride Inn',   icon: '🦁', desc: 'Goldshire Inn (+4 Heroes & Sleep)',    x: -10,  z:  124, rot: 0.25,    lv: 1, baseCost: 115, income: 9,  zone: 'Elwynn',    sc: 2.3, isInn: true,  flightKey: 'stormwind' },
-  { id: 'sentinel',   model: 'qInn',      name: 'Sentinel Hill Inn',   icon: '🌾', desc: 'Westfall Inn (+5 Heroes & Sleep)',     x: -104, z:  176, rot: -0.4,    lv: 1, baseCost: 155, income: 11, zone: 'Westfall',  sc: 2.2, isInn: true,  flightKey: 'sentinel' },
-  { id: 'eastvale',   model: 'qHouseA',   name: 'Eastvale Lodge',      icon: '🌲', desc: 'East Elwynn hub (+4 Heroes)',          x:  146, z:  128, rot: -0.5,    lv: 1, baseCost: 145, income: 10, zone: 'Elwynn',    sc: 2.4, isInn: false },
-  { id: 'ironforge',  model: 'qInn',      name: 'Ironforge Stonefire', icon: '❄️', desc: 'Ironforge Tavern (+6 Heroes & Sleep)', x:  -28, z:  -96, rot: 0,       lv: 1, baseCost: 185, income: 13, zone: 'Ironforge', sc: 2.3, isInn: true,  flightKey: 'ironforge' },
-  { id: 'kharanos',   model: 'qInn',      name: 'Thunderbrew Inn',     icon: '🔥', desc: 'Kharanos Snowy Inn (+4 Heroes)',       x:  -26, z:  -58, rot: 0.2,     lv: 1, baseCost: 160, income: 11, zone: 'Dun Morogh',sc: 2.2, isInn: true,  flightKey: 'ironforge' },
-  { id: 'thelsamar',  model: 'qInn',      name: 'Stoutlager Inn',      icon: '🏔️', desc: 'Loch Modan Inn (+4 Heroes & Sleep)',   x:  104, z:  -52, rot: -0.3,    lv: 1, baseCost: 175, income: 12, zone: 'Loch Modan',sc: 2.2, isInn: true,  flightKey: 'thelsamar' },
-  { id: 'menethil',   model: 'qInn',      name: 'Deepwater Tavern',    icon: '⚓', desc: 'Wetlands Port Inn (+5 Heroes & Sleep)',x: -132, z: -184, rot: 0.4,     lv: 1, baseCost: 210, income: 15, zone: 'Wetlands',  sc: 2.2, isInn: true,  flightKey: 'menethil' },
+  { id: 'market',     model: 'qMarket',   name: 'Stormwind Auction',   icon: '⚖️', desc: 'Boosts caravan, quest & loot gold',     x: -108, z:   96, rot: Math.PI * 0.5, lv: 1, baseCost: 110, income: 8,  zone: 'Stormwind', sc: 3.4, isInn: false },
+  { id: 'tavern',     model: 'qInn',      name: 'Blue Recluse Inn',    icon: '🍺', desc: 'Rested XP +50% & +4 Hero slots',       x: -146, z:   96, rot: Math.PI * 0.5, lv: 1, baseCost: 90,  income: 7,  zone: 'Stormwind', sc: 1.95,isInn: true,  flightKey: 'stormwind' },
+  { id: 'blacksmith', model: 'qForge',    name: 'Stormwind Forge',     icon: '⚒️', desc: '+6 Hero ATK & +2% Crit per level',     x:  -50, z:   48, rot: 0,             lv: 1, baseCost: 115, income: 7,  zone: 'Stormwind', sc: 1.95,isInn: false },
+  { id: 'flight',     model: 'qWatchRTS', name: 'Stormwind Gryphons',  icon: '🦅', desc: 'Armored Gryphon Flight Master',        x:  -84, z:   54, rot: -0.7,          lv: 1, baseCost: 130, income: 8,  zone: 'Stormwind', sc: 4.3, isInn: false },
+  { id: 'goldshire',  model: 'qInn',      name: 'Lion\'s Pride Inn',   icon: '🦁', desc: 'Goldshire Inn (+4 Heroes & Sleep)',    x:  -10, z:  184, rot: 0.2,           lv: 1, baseCost: 115, income: 9,  zone: 'Elwynn',    sc: 2.3, isInn: true,  flightKey: 'stormwind' },
+  { id: 'sentinel',   model: 'qInn',      name: 'Sentinel Hill Inn',   icon: '🌾', desc: 'Westfall Inn (+5 Heroes & Sleep)',     x: -152, z:  248, rot: -0.4,          lv: 1, baseCost: 155, income: 11, zone: 'Westfall',  sc: 2.2, isInn: true,  flightKey: 'sentinel' },
+  { id: 'eastvale',   model: 'qHouseA',   name: 'Eastvale Lodge',      icon: '🌲', desc: 'East Elwynn hub (+4 Heroes)',          x:  228, z:  186, rot: -0.5,          lv: 1, baseCost: 145, income: 10, zone: 'Elwynn',    sc: 2.4, isInn: false },
+  { id: 'ironforge',  model: 'qInn',      name: 'Ironforge Stonefire', icon: '❄️', desc: 'Ironforge Tavern (+6 Heroes & Sleep)', x:  -28, z: -172, rot: 0,             lv: 1, baseCost: 185, income: 13, zone: 'Ironforge', sc: 2.3, isInn: true,  flightKey: 'ironforge' },
+  { id: 'kharanos',   model: 'qInn',      name: 'Thunderbrew Inn',     icon: '🔥', desc: 'Kharanos Snowy Inn (+4 Heroes)',       x:  -28, z: -116, rot: 0.2,           lv: 1, baseCost: 160, income: 11, zone: 'Dun Morogh',sc: 2.2, isInn: true,  flightKey: 'ironforge' },
+  { id: 'thelsamar',  model: 'qInn',      name: 'Stoutlager Inn',      icon: '🏔️', desc: 'Loch Modan Inn (+4 Heroes & Sleep)',   x:  146, z: -104, rot: -0.3,          lv: 1, baseCost: 175, income: 12, zone: 'Loch Modan',sc: 2.2, isInn: true,  flightKey: 'thelsamar' },
+  { id: 'menethil',   model: 'qInn',      name: 'Deepwater Tavern',    icon: '⚓', desc: 'Wetlands Port Inn (+5 Heroes & Sleep)',x: -182, z: -264, rot: 0.4,           lv: 1, baseCost: 210, income: 15, zone: 'Wetlands',  sc: 2.2, isInn: true,  flightKey: 'menethil' },
 ];
 const INNS = BUILDINGS.filter(b => b.isInn);
 
@@ -550,9 +571,10 @@ function buildHubMeshes(dressHouse) {
 // =========================================================================
 // 4. GAME STATE, POOLED RIGGED ACTORS & GPU INSTANCED 3D CROWD (400+ CHARS!)
 // =========================================================================
-const SAVE_KEY = 'wow_forever_eastern_kingdoms_v8';
+const SAVE_KEY = 'wow_forever_eastern_kingdoms_v9';
 const state = {
   gold: 650, totalGoldEarned: 650, simSpeed: 1, showLabels: true, highGfx: true,
+  timeMode: 'day', timeOfDay: 0.46, cleanHud: false,
   festivalTimer: 0, raidActive: false, selected: null, followBotId: null,
   camMode: 'free', focusTarget: null, // 'free' | 'fpv' | 'third'
   fpvBaseYaw: 0, fpvYawOffset: 0, fpvPitch: -0.05, fpvBobPhase: 0,
@@ -707,7 +729,7 @@ function initPartyRingPool() {
 }
 
 // =========================================================================
-// 5. 104 ENEMIES ACROSS ALL 5 EASTERN KINGDOMS ZONES!
+// 5. 104 ENEMIES ACROSS ALL 5 EASTERN KINGDOMS ZONES (720x720 WORLD!)
 // =========================================================================
 const MONSTERS = [];
 const MONSTER_MAP = new Map();
@@ -732,7 +754,7 @@ const MONSTER_CFG = {
 function spawnMonster(kind, homeX, homeZ, flightKey) {
   const cfg = MONSTER_CFG[kind];
   const a = Math.random() * Math.PI * 2;
-  const r = cfg.boss ? 1.5 : 3.5 + Math.random() * 11.0;
+  const r = cfg.boss ? 1.5 : 3.5 + Math.random() * 14.0;
   const [x, z] = clampWalkablePos(homeX + Math.cos(a) * r, homeZ + Math.sin(a) * r, 0.75);
 
   let root, anim = null;
@@ -763,33 +785,33 @@ function spawnMonster(kind, homeX, homeZ, flightKey) {
 
 function spawnAllMonsters() {
   // 1. ELWYNN FOREST (32 Enemies)
-  for (let i = 0; i < 8; i++) spawnMonster('wolf',    18,  104, 'stormwind');
-  for (let i = 0; i < 6; i++) spawnMonster('wolf',   -28,  102, 'stormwind');
-  for (let i = 0; i < 6; i++) spawnMonster('kobold',  -8,  174, 'stormwind');
-  for (let i = 0; i < 6; i++) spawnMonster('defias',  68,  112, 'eastvale');
-  for (let i = 0; i < 6; i++) spawnMonster('gnoll',  112,  156, 'eastvale');
+  for (let i = 0; i < 8; i++) spawnMonster('wolf',     34,  156, 'stormwind');
+  for (let i = 0; i < 6; i++) spawnMonster('wolf',    -48,  166, 'stormwind');
+  for (let i = 0; i < 6; i++) spawnMonster('kobold',  -12,  256, 'stormwind');
+  for (let i = 0; i < 6; i++) spawnMonster('defias',  112,  164, 'eastvale');
+  for (let i = 0; i < 6; i++) spawnMonster('gnoll',   182,  226, 'eastvale');
 
   // 2. WESTFALL (22 Enemies + Edwin VanCleef Boss)
-  for (let i = 0; i < 8; i++) spawnMonster('golem',  -110, 126, 'sentinel');
-  for (let i = 0; i < 7; i++) spawnMonster('golem',  -132, 152, 'sentinel');
-  for (let i = 0; i < 6; i++) spawnMonster('pillager',-136,196, 'sentinel');
-  spawnMonster('vancleef', -144, 210, 'sentinel');
+  for (let i = 0; i < 8; i++) spawnMonster('golem',  -156,  184, 'sentinel');
+  for (let i = 0; i < 7; i++) spawnMonster('golem',  -192,  224, 'sentinel');
+  for (let i = 0; i < 6; i++) spawnMonster('pillager',-202, 276, 'sentinel');
+  spawnMonster('vancleef', -216, 292, 'sentinel');
 
   // 3. DUN MOROGH / IRONFORGE (18 Enemies + Vagash Boss)
-  for (let i = 0; i < 7; i++) spawnMonster('icewolf', -60,  -66, 'ironforge');
-  for (let i = 0; i < 5; i++) spawnMonster('troll',    12,  -78, 'ironforge');
-  for (let i = 0; i < 5; i++) spawnMonster('troll',   -66,  -94, 'ironforge');
-  spawnMonster('vagash', -58, -88, 'ironforge');
+  for (let i = 0; i < 7; i++) spawnMonster('icewolf', -88, -112, 'ironforge');
+  for (let i = 0; i < 5; i++) spawnMonster('troll',    22, -138, 'ironforge');
+  for (let i = 0; i < 5; i++) spawnMonster('troll',   -98, -158, 'ironforge');
+  spawnMonster('vagash', -84, -148, 'ironforge');
 
   // 4. LOCH MODAN (14 Enemies)
-  for (let i = 0; i < 7; i++) spawnMonster('trogg',   114,  -22, 'thelsamar');
-  for (let i = 0; i < 7; i++) spawnMonster('trogg',   172,  -94, 'thelsamar');
+  for (let i = 0; i < 7; i++) spawnMonster('trogg',   168,  -56, 'thelsamar');
+  for (let i = 0; i < 7; i++) spawnMonster('trogg',   246, -152, 'thelsamar');
 
   // 5. WETLANDS (18 Enemies + Garneg Charskull Boss)
-  for (let i = 0; i < 7; i++) spawnMonster('murloc',  -96, -154, 'menethil');
-  for (let i = 0; i < 5; i++) spawnMonster('murloc',  -26, -162, 'menethil');
-  for (let i = 0; i < 5; i++) spawnMonster('orc',      52, -196, 'menethil');
-  spawnMonster('garneg', 66, -206, 'menethil');
+  for (let i = 0; i < 7; i++) spawnMonster('murloc', -142, -236, 'menethil');
+  for (let i = 0; i < 5; i++) spawnMonster('murloc',  -36, -242, 'menethil');
+  for (let i = 0; i < 5; i++) spawnMonster('orc',      86, -278, 'menethil');
+  spawnMonster('garneg', 102, -290, 'menethil');
 }
 
 // =========================================================================
@@ -800,22 +822,22 @@ const NPC_MAP = new Map();
 let npcIdSeq = 1;
 
 const QUEST_CATALOG = [
-  { id: 'q_wolves',   giverName: 'Marshal Dughan',         zone: 'Elwynn',     x:  -6,  z: 129, title: 'Bounty: Timber Wolves',    targetKind: 'wolf',     need: 3, xp: 140, gold: 55 },
-  { id: 'q_kobolds',  giverName: 'Deputy Willem',          zone: 'Northshire', x:  28,  z:  59, title: 'Kobold Camp Cleanup',      targetKind: 'kobold',   need: 3, xp: 165, gold: 65 },
-  { id: 'q_mcbride',  giverName: 'Marshal McBride',        zone: 'Northshire', x:  24,  z:  56, title: 'Brotherhood of Thieves',   targetKind: 'defias',   need: 3, xp: 175, gold: 70 },
-  { id: 'q_defias',   giverName: 'Bolvar Fordragon',       zone: 'Stormwind',  x: -56,  z:  22, title: 'The Brotherhood Threat',   targetKind: 'defias',   need: 3, xp: 195, gold: 80 },
-  { id: 'q_katrana',  giverName: 'Lady Katrana Prestor',   zone: 'Stormwind',  x: -64,  z:  20, title: 'Stormwind Royal Decree',   targetKind: 'gnoll',    need: 3, xp: 215, gold: 90 },
-  { id: 'q_gnolls',   giverName: 'Guard Thomas',           zone: 'Eastvale',   x: 148,  z: 132, title: 'Riverpaw Gnoll Bounty',    targetKind: 'gnoll',    need: 3, xp: 225, gold: 95 },
-  { id: 'q_stew',     giverName: 'Farmer Saldean',         zone: 'Westfall',   x: -98,  z: 144, title: 'Westfall Harvest Golems',  targetKind: 'golem',    need: 3, xp: 260, gold: 115 },
-  { id: 'q_militia',  giverName: 'Gryan Stoutmantle',      zone: 'Westfall',   x:-108,  z: 174, title: 'The People\'s Militia',    targetKind: 'pillager', need: 3, xp: 310, gold: 135 },
-  { id: 'q_magni',    giverName: 'King Magni Bronzebeard', zone: 'Ironforge',  x: -28,  z:-106, title: 'Frostmane Troll Menace',   targetKind: 'troll',    need: 3, xp: 280, gold: 120 },
-  { id: 'q_kharanos', giverName: 'Ragnar Thunderbrew',     zone: 'Dun Morogh', x: -24,  z: -52, title: 'Wolves of Iceflow Lake',   targetKind: 'icewolf',  need: 3, xp: 210, gold: 88 },
-  { id: 'q_anvilmar', giverName: 'Joren Ironstock',        zone: 'Dun Morogh', x: -84,  z: -28, title: 'Coldridge Patrol',         targetKind: 'icewolf',  need: 2, xp: 180, gold: 75 },
-  { id: 'q_loch',     giverName: 'Mountaineer Kadrell',    zone: 'Loch Modan', x: 102,  z: -48, title: 'In Defense of the King',   targetKind: 'trogg',    need: 3, xp: 300, gold: 130 },
-  { id: 'q_dam',      giverName: 'Chief Eng. Hinderweir',  zone: 'Loch Modan', x: 134,  z:-116, title: 'Stonewrought Dam Watch',   targetKind: 'trogg',    need: 3, xp: 320, gold: 140 },
-  { id: 'q_menethil', giverName: 'Captain Stoutfist',      zone: 'Wetlands',   x:-128,  z:-180, title: 'Bluegill Murloc Tide',     targetKind: 'murloc',   need: 3, xp: 360, gold: 165 },
-  { id: 'q_whelgar',  giverName: 'Ormer Ironbraid',        zone: 'Wetlands',   x: -44,  z:-184, title: 'Dragonmaw Incursion',      targetKind: 'orc',      need: 3, xp: 420, gold: 195 },
-  { id: 'q_harbor',   giverName: 'Admiral Jes-Tereth',     zone: 'Stormwind',  x:-134,  z:  36, title: 'Trade Route Security',     targetKind: 'wolf',     need: 2, xp: 150, gold: 65 },
+  { id: 'q_wolves',   giverName: 'Marshal Dughan',         zone: 'Elwynn',     x:  -6,  z: 192, title: 'Bounty: Timber Wolves',    targetKind: 'wolf',     need: 3, xp: 140, gold: 55 },
+  { id: 'q_kobolds',  giverName: 'Deputy Willem',          zone: 'Northshire', x:  66,  z: 102, title: 'Kobold Camp Cleanup',      targetKind: 'kobold',   need: 3, xp: 165, gold: 65 },
+  { id: 'q_mcbride',  giverName: 'Marshal McBride',        zone: 'Northshire', x:  62,  z:  96, title: 'Brotherhood of Thieves',   targetKind: 'defias',   need: 3, xp: 175, gold: 70 },
+  { id: 'q_defias',   giverName: 'Bolvar Fordragon',       zone: 'Stormwind',  x: -52,  z:  18, title: 'The Brotherhood Threat',   targetKind: 'defias',   need: 3, xp: 195, gold: 80 },
+  { id: 'q_katrana',  giverName: 'Lady Katrana Prestor',   zone: 'Stormwind',  x: -60,  z:  18, title: 'Stormwind Royal Decree',   targetKind: 'gnoll',    need: 3, xp: 215, gold: 90 },
+  { id: 'q_gnolls',   giverName: 'Guard Thomas',           zone: 'Eastvale',   x: 234,  z: 188, title: 'Riverpaw Gnoll Bounty',    targetKind: 'gnoll',    need: 3, xp: 225, gold: 95 },
+  { id: 'q_stew',     giverName: 'Farmer Saldean',         zone: 'Westfall',   x:-152,  z: 208, title: 'Westfall Harvest Golems',  targetKind: 'golem',    need: 3, xp: 260, gold: 115 },
+  { id: 'q_militia',  giverName: 'Gryan Stoutmantle',      zone: 'Westfall',   x:-164,  z: 244, title: 'The People\'s Militia',    targetKind: 'pillager', need: 3, xp: 310, gold: 135 },
+  { id: 'q_magni',    giverName: 'King Magni Bronzebeard', zone: 'Ironforge',  x: -28,  z:-188, title: 'Frostmane Troll Menace',   targetKind: 'troll',    need: 3, xp: 280, gold: 120 },
+  { id: 'q_kharanos', giverName: 'Ragnar Thunderbrew',     zone: 'Dun Morogh', x: -24,  z:-110, title: 'Wolves of Iceflow Lake',   targetKind: 'icewolf',  need: 3, xp: 210, gold: 88 },
+  { id: 'q_anvilmar', giverName: 'Joren Ironstock',        zone: 'Dun Morogh', x:-112,  z: -74, title: 'Coldridge Patrol',         targetKind: 'icewolf',  need: 2, xp: 180, gold: 75 },
+  { id: 'q_loch',     giverName: 'Mountaineer Kadrell',    zone: 'Loch Modan', x: 146,  z: -98, title: 'In Defense of the King',   targetKind: 'trogg',    need: 3, xp: 300, gold: 130 },
+  { id: 'q_dam',      giverName: 'Chief Eng. Hinderweir',  zone: 'Loch Modan', x: 190,  z:-192, title: 'Stonewrought Dam Watch',   targetKind: 'trogg',    need: 3, xp: 320, gold: 140 },
+  { id: 'q_menethil', giverName: 'Captain Stoutfist',      zone: 'Wetlands',   x:-176,  z:-262, title: 'Bluegill Murloc Tide',     targetKind: 'murloc',   need: 3, xp: 360, gold: 165 },
+  { id: 'q_whelgar',  giverName: 'Ormer Ironbraid',        zone: 'Wetlands',   x: -64,  z:-266, title: 'Dragonmaw Incursion',      targetKind: 'orc',      need: 3, xp: 420, gold: 195 },
+  { id: 'q_harbor',   giverName: 'Admiral Jes-Tereth',     zone: 'Stormwind',  x:-202,  z:  46, title: 'Trade Route Security',     targetKind: 'wolf',     need: 2, xp: 150, gold: 65 },
 ];
 
 function createNPC(name, role, asset, x, z, opts = {}) {
@@ -855,101 +877,101 @@ function spawnAllNPCs() {
   }
   // 2. 8 INNKEEPERS WELCOMING HEROES AT EVERY INN!
   const innkeepers = [
-    ['Innkeeper Farley', -10, 129], ['Innkeeper Allison', -62, 62], ['Innkeeper Heather', -104, 181],
-    ['Innkeeper Firebrew', -28, -90], ['Innkeeper Belm', -26, -52], ['Innkeeper Hearthstove', 104, -46],
-    ['Innkeeper Helbrek', -132, -178], ['Lodgekeeper Terry', 146, 134],
+    ['Innkeeper Farley', -10, 190], ['Innkeeper Allison', -142, 96], ['Innkeeper Heather', -154, 254],
+    ['Innkeeper Firebrew', -28, -166], ['Innkeeper Belm', -28, -110], ['Innkeeper Hearthstove', 146, -98],
+    ['Innkeeper Helbrek', -180, -258], ['Lodgekeeper Terry', 228, 192],
   ];
   for (const [n, x, z] of innkeepers) createNPC(n, 'innkeeper', 'Merchant', x, z);
 
-  // 3. 28 PATROLLING CITY, ROAD & FORTRESS GUARDS (Fight nearby monsters + respect OBB collisions!)
+  // 3. 28 PATROLLING CITY, ROAD & FORTRESS GUARDS (Across all 6 Stormwind Districts + 5 Zones!)
   const guardRoutes = [
-    ['Stormwind Guard', [[-70,75],[-62,75],[-66,88]]],
-    ['Stormwind Guard', [[-66,62],[-82,62],[-82,50]]],
-    ['Stormwind Guard', [[-98,62],[-98,36],[-66,36]]],
-    ['Stormwind Guard', [[-66,36],[-66,18],[-82,18]]],
-    ['Stormwind Guard', [[-82,36],[-98,36],[-98,18]]],
-    ['Royal Guard',     [[-62,18],[-74,18],[-66,24]]],
-    ['Cathedral Guard', [[-82,18],[-92,18],[-82,24]]],
-    ['Trade Watchman',  [[-78,62],[-94,62],[-86,62]]],
-    ['Valley Sentinel', [[-66,74],[-66,90]]],
-    ['Harbor Watchman', [[-122,36],[-140,36]]],
-    ['Harbor Marine',   [[-128,36],[-142,32]]],
-    ['Goldshire Guard', [[-14,132],[4,132],[-4,118]]],
-    ['Goldshire Guard', [[-10,144],[6,144]]],
-    ['Elwynn Patrol',   [[-28,116],[-14,124],[-36,108]]],
-    ['Westbrook Guard', [[-52,138],[-66,142],[-48,144]]],
-    ['Northshire Guard',[[24,62],[34,62],[28,74]]],
-    ['Abbey Defender',  [[22,58],[32,66]]],
-    ['Eastvale Guard',  [[146,124],[156,132],[142,136]]],
-    ['Sentinel Militia',[[-108,172],[-118,178],[-102,182]]],
-    ['Sentinel Militia',[[-94,144],[-104,152]]],
-    ['Westfall Scout',  [[-86,140],[-96,122]]],
-    ['Ironforge Guard', [[-34,-108],[-22,-108],[-28,-96]]],
-    ['Ironforge Guard', [[-40,-96],[-16,-96]]],
-    ['Ironforge Sentry',[[-28,-102],[-28,-84]]],
-    ['Mountaineer',     [[-30,-56],[-18,-56],[-26,-68]]],
-    ['Anvilmar Guard',  [[-84,-28],[-76,-34]]],
-    ['Loch Mountaineer',[[98,-52],[112,-52],[104,-62]]],
-    ['Menethil Marine', [[-136,-184],[-122,-184],[-130,-174]]],
+    ['Stormwind Guard', [[-94,108],[-86,108],[-90,124]]],
+    ['Stormwind Guard', [[-90,104],[-90,82],[-108,82]]],
+    ['Stormwind Guard', [[-108,96],[-108,64],[-90,64]]],
+    ['Stormwind Guard', [[-108,46],[-108,22],[-90,22]]],
+    ['Stormwind Guard', [[-132,96],[-156,96],[-156,74]]],
+    ['Park Sentinel',   [[-156,60],[-156,34],[-146,46]]],
+    ['Royal Guard',     [[-56,20],[-74,20],[-52,26]]],
+    ['Cathedral Guard', [[-116,36],[-100,36],[-108,20]]],
+    ['Dwarven Guard',   [[-50,60],[-50,36],[-64,46]]],
+    ['Old Town Watch',  [[-50,104],[-50,86],[-66,96]]],
+    ['Harbor Watchman', [[-184,46],[-208,46]]],
+    ['Goldshire Guard', [[-14,192],[4,192],[-6,180]]],
+    ['Goldshire Guard', [[-10,206],[6,206]]],
+    ['Elwynn Patrol',   [[-54,162],[-32,174],[-68,154]]],
+    ['Westbrook Guard', [[-78,202],[-92,206],[-72,210]]],
+    ['Northshire Guard',[[62,100],[72,100],[66,112]]],
+    ['Abbey Defender',  [[58,96],[70,104]]],
+    ['Eastvale Guard',  [[228,182],[238,190],[224,194]]],
+    ['Sentinel Militia',[[-162,244],[-172,250],[-156,256]]],
+    ['Sentinel Militia',[[-148,206],[-158,214]]],
+    ['Westfall Scout',  [[-138,170],[-148,182]]],
+    ['Ironforge Guard', [[-36,-188],[-20,-188],[-28,-172]]],
+    ['Ironforge Guard', [[-42,-172],[-14,-172]]],
+    ['Ironforge Sentry',[[-28,-182],[-28,-156]]],
+    ['Mountaineer',     [[-32,-112],[-18,-112],[-28,-126]]],
+    ['Anvilmar Guard',  [[-114,-74],[-104,-82]]],
+    ['Loch Mountaineer',[[140,-104],[154,-104],[146,-116]]],
+    ['Menethil Marine', [[-188,-264],[-172,-264],[-180,-254]]],
   ];
   for (const [n, pts] of guardRoutes) createNPC(n, 'guard', 'Knight', pts[0][0], pts[0][1], { patrol: pts });
 
-  // 4. 48 BUSTLING TOWNSFOLK, MERCHANTS, BAKERS, MAGES, FARMERS, FISHERMEN & DOCKWORKERS (= 100 NPCs TOTAL!)
+  // 4. 48 BUSTLING TOWNSFOLK, MERCHANTS, BAKERS, MAGES, FARMERS & DOCKWORKERS (= 100 NPCs TOTAL!)
   const townsfolk = [
-    // Stormwind City (20 Townsfolk)
-    ['Auctioneer Jaxon',  'vendor',  'Merchant', -95, 62],
-    ['Auctioneer Fitch',  'vendor',  'Merchant', -91, 62],
-    ['Auctioneer Chilton','vendor',  'Merchant', -99, 62],
-    ['Banker Olivia',     'vendor',  'Mage',     -76, 62],
-    ['Banker Newton',     'vendor',  'Merchant', -72, 62],
-    ['Master Matthias',   'villager','Ranger',   -60, 36],
-    ['High Sorcerer Andromath','villager','Mage',-98, 34],
-    ['Archbishop Benedictus','villager','Mage',  -82, 19],
-    ['Brother Kristoff',  'villager','Mage',     -86, 22],
-    ['Sister Lillian',    'villager','Mage',     -78, 22],
-    ['Bread Vendor Thomas','vendor', 'Merchant', -84, 62],
-    ['Flower Girl Aerith','villager','Ranger',   -80, 36],
-    ['Blacksmith Therum', 'vendor',  'Merchant', -60, 64],
-    ['Tailor Duncan',     'vendor',  'Mage',     -98, 42],
-    ['Alchemist Lily',    'vendor',  'Mage',     -98, 26],
-    ['Town Crier Marcus', 'villager','Merchant', -66, 56],
-    ['Citizen Clara',     'villager','Ranger',   -70, 62],
-    ['Citizen Garrett',   'villager','Merchant', -82, 42],
-    ['Dockworker Harlan', 'villager','Merchant',-136, 36],
-    ['Quartermaster Lewis','vendor', 'Merchant',-126, 36],
+    // Stormwind City (20 Townsfolk across Trade, Cathedral, Mage, Park, Dwarven, Old Town, Harbor!)
+    ['Auctioneer Jaxon',  'vendor',  'Merchant', -104, 96],
+    ['Auctioneer Fitch',  'vendor',  'Merchant', -104, 92],
+    ['Auctioneer Chilton','vendor',  'Merchant', -104,100],
+    ['Banker Olivia',     'vendor',  'Mage',      -82, 96],
+    ['Banker Newton',     'vendor',  'Merchant',  -84, 92],
+    ['Master Matthias',   'villager','Ranger',    -50, 96],
+    ['High Sorcerer Andromath','villager','Mage',-156, 90],
+    ['Archbishop Benedictus','villager','Mage',  -108, 18],
+    ['Brother Kristoff',  'villager','Mage',     -114, 24],
+    ['Sister Lillian',    'villager','Mage',     -102, 24],
+    ['Bread Vendor Thomas','vendor', 'Merchant',  -90,104],
+    ['Flower Girl Aerith','villager','Ranger',   -152, 46],
+    ['Blacksmith Therum', 'vendor',  'Merchant',  -50, 40],
+    ['Tailor Duncan',     'vendor',  'Mage',     -150, 98],
+    ['Alchemist Lily',    'vendor',  'Mage',     -162, 98],
+    ['Town Crier Marcus', 'villager','Merchant',  -90, 88],
+    ['Citizen Clara',     'villager','Ranger',   -114, 46],
+    ['Citizen Garrett',   'villager','Merchant',  -90, 46],
+    ['Dockworker Harlan', 'villager','Merchant', -210, 46],
+    ['Quartermaster Lewis','vendor', 'Merchant', -196, 46],
     // Elwynn Forest (10 Townsfolk)
-    ['Smith Argus',       'vendor',  'Merchant',   2, 132],
-    ['Barkeep William',   'vendor',  'Merchant', -12, 130],
-    ['Corina Steele',     'vendor',  'Merchant',  -4, 134],
-    ['Brother Danil',     'villager','Mage',      26,  58],
-    ['Brother Sammuel',   'villager','Knight',    30,  62],
-    ['Fisherman Lee',     'villager','Ranger',    24, 128],
-    ['Lumberjack Terry',  'villager','Merchant', 152, 130],
-    ['Woodcutter Roric',  'villager','Merchant', 148, 126],
-    ['Herbalist Maeve',   'villager','Ranger',    -6, 138],
-    ['Farmer Stonefield', 'farmer',  'Merchant',   8, 136],
+    ['Smith Argus',       'vendor',  'Merchant',    2, 188],
+    ['Barkeep William',   'vendor',  'Merchant',  -14, 190],
+    ['Corina Steele',     'vendor',  'Merchant',   -4, 196],
+    ['Brother Danil',     'villager','Mage',       64,  96],
+    ['Brother Sammuel',   'villager','Knight',     70, 100],
+    ['Fisherman Lee',     'villager','Ranger',     42, 192],
+    ['Lumberjack Terry',  'villager','Merchant',  236, 188],
+    ['Woodcutter Roric',  'villager','Merchant',  232, 184],
+    ['Herbalist Maeve',   'villager','Ranger',     -8, 200],
+    ['Farmer Stonefield', 'farmer',  'Merchant',   10, 198],
     // Westfall (6 Townsfolk)
-    ['Farmer Furlbrow',   'farmer',  'Merchant', -92, 116],
-    ['Verna Furlbrow',    'farmer',  'Ranger',   -96, 120],
-    ['Salma Saldean',     'farmer',  'Ranger',  -102, 148],
-    ['Quartermaster Grik','vendor',  'Merchant',-108, 178],
-    ['Scout Galiaan',     'villager','Ranger',  -114, 172],
-    ['Lighthouse Keeper', 'villager','Mage',    -166, 220],
+    ['Farmer Furlbrow',   'farmer',  'Merchant', -140, 168],
+    ['Verna Furlbrow',    'farmer',  'Ranger',   -144, 174],
+    ['Salma Saldean',     'farmer',  'Ranger',   -150, 212],
+    ['Quartermaster Grik','vendor',  'Merchant', -162, 250],
+    ['Scout Galiaan',     'villager','Ranger',   -168, 246],
+    ['Lighthouse Keeper', 'villager','Mage',     -248, 302],
     // Dun Morogh & Ironforge (6 Townsfolk)
-    ['Master Smith Grok', 'vendor',  'Merchant', -36, -94],
-    ['Tinker Fizzbolt',   'villager','Mage',     -20, -96],
-    ['High Tinker Mekkatorque','villager','Mage',-28,-102],
-    ['Brewer Rejold',     'vendor',  'Merchant', -22, -56],
-    ['Hunter Brund',      'villager','Ranger',   -84, -26],
-    ['Dwarven Peddler',   'vendor',  'Merchant', -28, -62],
+    ['Master Smith Grok', 'vendor',  'Merchant',  -38,-172],
+    ['Tinker Fizzbolt',   'villager','Mage',      -18,-174],
+    ['High Tinker Mekkatorque','villager','Mage', -28,-182],
+    ['Brewer Rejold',     'vendor',  'Merchant',  -22,-112],
+    ['Hunter Brund',      'villager','Ranger',   -110, -72],
+    ['Dwarven Peddler',   'vendor',  'Merchant',  -28,-118],
     // Loch Modan (3 Townsfolk)
-    ['Baker Huldar',      'vendor',  'Merchant', 108, -50],
-    ['Angler Dorin',      'villager','Ranger',   126, -62],
-    ['Stonemason Torin',  'villager','Merchant', 102, -56],
+    ['Baker Huldar',      'vendor',  'Merchant',  150,-102],
+    ['Angler Dorin',      'villager','Ranger',    176,-118],
+    ['Stonemason Torin',  'villager','Merchant',  144,-110],
     // Wetlands (3 Townsfolk)
-    ['Dockmaster Flint',  'vendor',  'Merchant',-140,-184],
-    ['Sailor Briggs',     'villager','Ranger',  -136,-186],
-    ['Archaeologist Mae', 'villager','Mage',     -42,-186],
+    ['Dockmaster Flint',  'vendor',  'Merchant', -194,-264],
+    ['Sailor Briggs',     'villager','Ranger',   -188,-266],
+    ['Archaeologist Mae', 'villager','Mage',      -62,-268],
   ];
   for (const [n, role, asset, x, z] of townsfolk) createNPC(n, role, asset, x, z);
 }
@@ -1142,10 +1164,10 @@ function followPath(entity, speed, sdt) {
 function tryStartGryphonFlight(bot, destKey, afterState, afterGoal, afterX, afterZ) {
   const dest = FLIGHT_NODES[destKey];
   if (!dest) return false;
-  if (Math.hypot(afterX - bot.x, afterZ - bot.z) < 76) return false;
+  if (Math.hypot(afterX - bot.x, afterZ - bot.z) < 88) return false;
   const start = getNearestFlightNode(bot.x, bot.z);
   if (!start || start.id === dest.id) return false;
-  bot.flight = { startNode: start, destNode: dest, t: 0, dur: Math.max(4.5, Math.hypot(dest.x - start.x, dest.z - start.z) / 26), afterState, afterGoal, afterX, afterZ };
+  bot.flight = { startNode: start, destNode: dest, t: 0, dur: Math.max(4.5, Math.hypot(dest.x - start.x, dest.z - start.z) / 28), afterState, afterGoal, afterX, afterZ };
   bot.state = 'GO_FLIGHT'; bot.goalText = `Walking to ${start.name}`;
   setBotDestination(bot, start.x, start.z);
   return true;
@@ -1187,20 +1209,21 @@ function setupWildernessCampfire(leader, members) {
   return true;
 }
 
-// 30 Lively Spawn Hubs across all 5 Eastern Kingdoms Zones (Heavy Stormwind/Goldshire/Ironforge crowds!)
+// 36 Lively Spawn Hubs across all 6 Stormwind Districts + 5 Eastern Kingdoms Zones!
 const SPAWN_SPOTS = [
-  // Stormwind City (10 busy avenues & squares -> ~33% of realm!)
-  [-66,62],[-74,62],[-82,62],[-92,62],[-66,46],[-66,36],[-82,36],[-98,36],[-82,19],[-66,19],[-66,80],[-130,36],
+  // Monumental Stormwind City (14 busy boulevards, bridges & squares -> ~40% of realm!)
+  [-90,96],[-96,96],[-84,96],[-90,106],[-90,86],[-108,96],[-156,96],[-156,46],
+  [-108,46],[-108,36],[-108,22],[-90,46],[-50,46],[-50,96],[-90,126],[-204,46],
   // Elwynn Forest (Goldshire, Northshire, Eastvale, Westbrook)
-  [-8,132],[-14,128],[2,134],[28,60],[148,130],[-50,142],
+  [-10,192],[-16,188],[2,194],[66,100],[232,188],[-78,206],
   // Westfall (Sentinel Hill, Farms, Moonbrook)
-  [-108,176],[-96,118],[-102,148],[-134,204],
+  [-164,248],[-142,172],[-152,212],[-204,284],
   // Dun Morogh & Ironforge (Great Gate, Kharanos, Anvilmar)
-  [-28,-102],[-34,-94],[-22,-94],[-26,-56],[-84,-28],
+  [-28,-182],[-34,-172],[-22,-172],[-28,-112],[-112,-74],
   // Loch Modan (Thelsamar, Dam)
-  [104,-52],[134,-116],
+  [146,-104],[190,-192],
   // Wetlands (Menethil Harbor, Whelgar's, Greenwarden)
-  [-132,-184],[-124,-182],[-44,-186],[34,-188],
+  [-182,-264],[-174,-262],[-64,-266],[56,-268],
 ];
 
 function createBot(forceClass = null, spawnPos = null, saved = null) {
@@ -1448,7 +1471,7 @@ function recruitBot(forceClass) {
   const cost = getRecruitCost();
   if (state.gold < cost) { showToast(`Need ${formatNum(cost)}g to invite a player!`); return false; }
   state.gold -= cost;
-  const nb = createBot(forceClass, [-66, 86]);
+  const nb = createBot(forceClass, [-90, 134]);
   botSay(nb, 'Crossing Valley of Heroes! Ready for quests!', 'General');
   pushChat('World', 'Joined', `${nb.icon} ${nb.name} (${nb.cls}) entered Stormwind!`);
   spawnPopup(nb.x, nb.y + 2.8, nb.z, 'NEW PLAYER!', '#4ade80', true);
@@ -1465,7 +1488,7 @@ const frustum = new THREE.Frustum();
 const projScreenMat = new THREE.Matrix4();
 const tmpSphere = new THREE.Sphere();
 const _camFwd = new THREE.Vector3();
-let propChunksRef = [], clutterChunksRef = [];
+let propChunksRef = [], clutterChunksRef = [], floraChunksRef = [];
 
 function releaseRig(ent) {
   if (ent.rig) {
@@ -1552,13 +1575,14 @@ function updateVisibilityAndShadows() {
   camera.getWorldDirection(_camFwd);
 
   const camPos = camera.position;
-  const maxCrowdDistSq   = (state.highGfx ? 220 : 145) ** 2;
-  const maxMonsterDistSq = (state.highGfx ? 135 :  92) ** 2;
-  const maxClutterDistSq = (state.highGfx ?  95 :  62) ** 2;
-  const maxGrassDistSq   = ((grassSys ? grassSys.grassUniforms.uMaxDist.value : 92) + 38) ** 2;
-  const maxPropDistSq    = (state.highGfx ? 310 : 215) ** 2;
+  const maxCrowdDistSq   = (state.highGfx ? 240 : 155) ** 2;
+  const maxMonsterDistSq = (state.highGfx ? 145 :  96) ** 2;
+  const maxClutterDistSq = (state.highGfx ? 115 :  72) ** 2;
+  const maxGrassDistSq   = ((grassSys ? grassSys.grassUniforms.uMaxDist.value : 98) + 42) ** 2;
+  const maxPropDistSq    = (state.highGfx ? 380 : 255) ** 2;
+  const floraScale       = state.highGfx ? 1.0 : 0.72;
 
-  // 1. Frustum & Distance Cull Spatial World Prop Chunks + Clutter Chunks + Grass Tiles!
+  // 1. Frustum & Distance Cull Spatial World Prop Chunks + Clutter Chunks + Flora Chunks + Grass Tiles!
   for (let i = 0; i < propChunksRef.length; i++) {
     const ch = propChunksRef[i];
     const d2 = (ch.userData.cx - camPos.x) ** 2 + (ch.userData.cz - camPos.z) ** 2;
@@ -1574,6 +1598,15 @@ function updateVisibilityAndShadows() {
     tmpSphere.center.set(ch.userData.cx, 3, ch.userData.cz);
     tmpSphere.radius = ch.userData.radius;
     ch.visible = frustum.intersectsSphere(tmpSphere);
+  }
+  for (let i = 0; i < floraChunksRef.length; i++) {
+    const fc = floraChunksRef[i];
+    const d2 = (fc.userData.cx - camPos.x) ** 2 + (fc.userData.cz - camPos.z) ** 2;
+    const lim = ((fc.userData.maxDist || 115) * floraScale) ** 2;
+    if (d2 > lim) { fc.visible = false; continue; }
+    tmpSphere.center.set(fc.userData.cx, 2, fc.userData.cz);
+    tmpSphere.radius = fc.userData.radius;
+    fc.visible = frustum.intersectsSphere(tmpSphere);
   }
   if (grassSys) {
     for (let i = 0; i < grassSys.grassChunks.length; i++) {
@@ -1758,7 +1791,7 @@ function updateVisibilityAndShadows() {
 // =========================================================================
 // 9. MAIN SIMULATION LOOP (300 PLAYERS + 100 NPCs + O(1) SPATIAL SEPARATION!)
 // =========================================================================
-let waterSys = null, grassSys = null, particleSys = null;
+let waterSys = null, grassSys = null, particleSys = null, dayNight = null, updateStreetLightsRef = null;
 let perchedGryphonsRef = [], cloudsRef = [];
 let passiveTick = 0, autoSaveTick = 0, simClock = 0, frameCount = 0;
 
@@ -1780,13 +1813,29 @@ function updateSimulation(dt) {
     if (r.owner) r.mixer.update(sdt);
   }
 
+  // Dynamic Day / Golden Sunset / Starry Night + Streetlights + Warm Lit Windows!
+  if (state.timeMode === 'auto') {
+    state.timeOfDay = (state.timeOfDay + dt * 0.0085) % 1.0;
+  }
+  if (dayNight) {
+    const dn = dayNight.apply(state.timeOfDay, camera.position.x, camera.position.z);
+    for (let i = 0; i < GLOW_MATS.length; i++) {
+      const gm = GLOW_MATS[i];
+      if (gm.emissiveIntensity !== undefined) {
+        gm.emissiveIntensity = gm.name.includes('Lamp') ? (0.75 + dn.lampGlow * 1.45) : (0.35 + dn.lampGlow * 1.15);
+      }
+    }
+    if (updateStreetLightsRef) updateStreetLightsRef(camera.position, dn.lampGlow, simClock);
+  }
+
   skyMat.uniforms.uTime.value = simClock;
+  if (horizonSys && horizonSys.seaUniforms) horizonSys.seaUniforms.uTime.value = simClock;
   if (waterSys) waterSys.waterUniforms.uTime.value = simClock;
   if (grassSys) grassSys.grassUniforms.uTime.value = simClock;
   if (particleSys) particleSys.updateParticles(sdt);
   if (state.festivalTimer > 0) { state.festivalTimer = Math.max(0, state.festivalTimer - dt); updateFestivalUI(); }
 
-  for (const c of cloudsRef) { c.mesh.position.x += c.speed * sdt; if (c.mesh.position.x > 270) c.mesh.position.x = -270; }
+  for (const c of cloudsRef) { c.mesh.position.x += c.speed * sdt; if (c.mesh.position.x > 390) c.mesh.position.x = -390; }
   perchedGryphonsRef.forEach((pg, i) => {
     const f = Math.sin(simClock * 2.2 + i) * 0.09;
     if (pg.userData.wingL) pg.userData.wingL.rotation.z = -0.22 + f;
@@ -1805,7 +1854,7 @@ function updateSimulation(dt) {
     passiveTick -= 2.5;
     addGold(Math.round(BUILDINGS.reduce((s, b) => s + b.income * b.lv, 0) * 0.55));
     if (BOTS.length < getMaxBots() && Math.random() < 0.35) {
-      const nb = createBot(null, [-66, 86]);
+      const nb = createBot(null, [-90, 134]);
       pushChat('World', 'Joined', `${nb.icon} ${nb.name} (${nb.cls}) logged in!`);
     }
   }
@@ -2205,32 +2254,35 @@ function drawOverlay() {
   }
   ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx2d.clearRect(0, 0, w, h);
+  if (state.cleanHud) return;
 
   const camPos = camera.position;
-  const camDist = state.camMode === 'fpv' ? 18 : camPos.distanceTo(controls.target);
+  const camDist = state.camMode === 'fpv' ? 12 : camPos.distanceTo(controls.target);
 
   if (state.showLabels) {
-    // 1. Town Hub & Inn Labels (within 135u)
+    // 1. Town Hub & Inn Labels (only in medium/aerial view so street-level WoW view stays crisp!)
     ctx2d.textAlign = 'center';
-    for (const b of BUILDINGS) {
-      const d2 = (b.x - camPos.x) ** 2 + (b.z - camPos.z) ** 2;
-      if (d2 > 135 * 135) continue;
-      const p = project3D(b.x, getTerrainHeight(b.x, b.z) + 5.8, b.z);
-      if (!p) continue;
-      const lbl = `${b.icon} ${b.name} Lv.${b.lv}`;
-      ctx2d.font = '700 11px -apple-system,sans-serif';
-      const tw = ctx2d.measureText(lbl).width + 12;
-      ctx2d.fillStyle = 'rgba(11,18,32,0.80)';
-      ctx2d.beginPath(); ctx2d.roundRect(p.x - tw / 2, p.y - 10, tw, 20, 10); ctx2d.fill();
-      ctx2d.fillStyle = '#fde68a'; ctx2d.fillText(lbl, p.x, p.y + 4);
+    if (camDist > 19 && state.camMode !== 'fpv') {
+      for (const b of BUILDINGS) {
+        const d2 = (b.x - camPos.x) ** 2 + (b.z - camPos.z) ** 2;
+        if (d2 > 140 * 140) continue;
+        const p = project3D(b.x, getTerrainHeight(b.x, b.z) + 5.8, b.z);
+        if (!p) continue;
+        const lbl = `${b.icon} ${b.name} Lv.${b.lv}`;
+        ctx2d.font = '700 10.5px -apple-system,sans-serif';
+        const tw = ctx2d.measureText(lbl).width + 12;
+        ctx2d.fillStyle = 'rgba(11,18,32,0.74)';
+        ctx2d.beginPath(); ctx2d.roundRect(p.x - tw / 2, p.y - 9.5, tw, 19, 9.5); ctx2d.fill();
+        ctx2d.fillStyle = '#fde68a'; ctx2d.fillText(lbl, p.x, p.y + 3.5);
+      }
     }
 
-    // 2. Quest Giver & Innkeeper NPC Labels (within 68u & visible!)
-    if (camDist < 95) {
+    // 2. Quest Giver & Innkeeper NPC Labels (within 56u & visible!)
+    if (camDist < 92) {
       for (const n of NPCS) {
         if (!n.visible || (n.role !== 'quest' && n.role !== 'innkeeper')) continue;
         const d2 = (n.x - camPos.x) ** 2 + (n.z - camPos.z) ** 2;
-        if (d2 > 68 * 68) continue;
+        if (d2 > 56 * 56) continue;
         const p = project3D(n.x, n.y + (n.role === 'quest' ? 3.7 : 2.5), n.z);
         if (!p) continue;
         ctx2d.font = '700 10px -apple-system,sans-serif';
@@ -2257,10 +2309,10 @@ function drawOverlay() {
       }
     }
 
-    // 4. Closest 30 Visible Player Nameplates & Speech Bubbles (keeps 300-player screen clean & fast!)
-    if (camDist < 98) {
+    // 4. Closest 22 Visible Player Nameplates & Speech Bubbles (distance-faded so streets stay unobstructed!)
+    if (camDist < 96) {
       const labelCands = [];
-      const maxLblDistSq = (state.camMode === 'fpv' ? 42 : 64) ** 2;
+      const maxLblDistSq = (state.camMode === 'fpv' || state.camMode === 'third' ? 38 : 58) ** 2;
       for (let i = 0; i < BOTS.length; i++) {
         const bot = BOTS[i];
         if (!bot.visible) continue;
@@ -2269,7 +2321,7 @@ function drawOverlay() {
         labelCands.push({ bot, d2: (state.followBotId === bot.id || bot.bubble) ? d2 * 0.1 : d2 });
       }
       labelCands.sort((a, b) => a.d2 - b.d2);
-      const maxLabels = Math.min(30, labelCands.length);
+      const maxLabels = Math.min(22, labelCands.length);
       for (let i = 0; i < maxLabels; i++) {
         const bot = labelCands[i].bot;
         const p = project3D(bot.x, bot.y + 2.35, bot.z);
@@ -2277,7 +2329,7 @@ function drawOverlay() {
         const party = bot.partyId ? state.parties.find(pt => pt.id === bot.partyId) : null;
         const sleepTag = bot.state === 'SLEEPING' ? ' 💤' : (bot.activeQuest ? ' ❗' : '');
         const lbl = `${bot.name} [${bot.lv}]${sleepTag}`;
-        ctx2d.font = '700 10.5px -apple-system,sans-serif';
+        ctx2d.font = '700 10px -apple-system,sans-serif';
         ctx2d.fillStyle = 'rgba(0,0,0,0.72)'; ctx2d.fillText(lbl, p.x + 1, p.y + 1);
         ctx2d.fillStyle = party ? party.css : (bot.state === 'SLEEPING' ? '#93c5fd' : '#f8fafc');
         ctx2d.fillText(lbl, p.x, p.y);
@@ -2286,10 +2338,10 @@ function drawOverlay() {
           ctx2d.fillStyle = '#4ade80'; ctx2d.fillRect(p.x - 15, p.y + 5, 30 * (bot.hp / bot.maxHp), 2);
         }
         if (bot.bubble) {
-          ctx2d.font = '700 10.5px -apple-system,sans-serif';
+          ctx2d.font = '700 10px -apple-system,sans-serif';
           const tw = ctx2d.measureText(bot.bubble).width + 14;
           ctx2d.fillStyle = 'rgba(255,255,255,0.94)';
-          ctx2d.beginPath(); ctx2d.roundRect(p.x - tw / 2, p.y - 30, tw, 20, 9); ctx2d.fill();
+          ctx2d.beginPath(); ctx2d.roundRect(p.x - tw / 2, p.y - 29, tw, 19, 9); ctx2d.fill();
           ctx2d.fillStyle = '#0f172a'; ctx2d.fillText(bot.bubble, p.x, p.y - 16);
         }
       }
@@ -2310,7 +2362,7 @@ function drawOverlay() {
 }
 
 // =========================================================================
-// 11. FIRST-PERSON POV CAMERA, 3RD-PERSON FOLLOW, FLY-TO & UI CONTROLS
+// 11. WOW OVER-THE-SHOULDER 3RD-PERSON, FIRST-PERSON POV, FLY-TO & UI CONTROLS
 // =========================================================================
 let camAnim = null;
 
@@ -2331,11 +2383,11 @@ function updateFpvBanner() {
   const ent = state.focusTarget.ref;
   const isBot = state.focusTarget.type === 'bot';
   const icon = isBot ? ent.icon : (ent.role === 'quest' ? '❗' : ent.role === 'guard' ? '🛡️' : '🍺');
-  const modeLbl = state.camMode === 'fpv' ? '👁️ 1st Person' : '🎥 3rd Person';
+  const modeLbl = state.camMode === 'fpv' ? '👁️ 1st Person' : '🎥 WoW 3rd Person';
   document.getElementById('fpvTitle').textContent = `${modeLbl}: ${icon} ${ent.name}`;
   document.getElementById('fpvSub').textContent = isBot
     ? `Lv.${ent.lv} ${ent.cls} · ${ent.goalText}`
-    : `${ent.role.toUpperCase()} · ${ent.zone} · Drag to look`;
+    : `${ent.role.toUpperCase()} · ${ent.zone} · Scroll to zoom`;
   document.getElementById('fpvToggleMode').textContent = state.camMode === 'fpv' ? '🎥 3rd Person' : '👁️ 1st Person';
   document.getElementById('fpvRecenter').style.display = state.camMode === 'fpv' ? '' : 'none';
   banner.classList.remove('hidden');
@@ -2357,7 +2409,7 @@ function enterFirstPerson(type, ent) {
   setCameraProjection(62, 0.18);
   openInspector({ type, ref: ent });
   updateFpvBanner();
-  showToast(`👁️ First-Person POV: ${ent.name} (Drag to look · V for 3rd Person · Esc to exit)`, 3400);
+  showToast(`👁️ First-Person POV: ${ent.name} (Drag to look · Scroll out or V for WoW 3rd Person)`, 3400);
 }
 
 function enterThirdPerson(type, ent) {
@@ -2367,11 +2419,13 @@ function enterThirdPerson(type, ent) {
   state.focusTarget = { type, ref: ent };
   state.followBotId = (type === 'bot') ? ent.id : null;
   controls.enabled = true;
-  setCameraProjection(46, 0.6);
-  const backX = ent.x - Math.sin(ent.rot || 0) * 14;
-  const backZ = ent.z - Math.cos(ent.rot || 0) * 14;
-  controls.target.set(ent.x, ent.y + 1.5, ent.z);
-  camera.position.set(backX, ent.y + 7.5, backZ);
+  setCameraProjection(50, 0.25);
+  // Classic WoW Over-the-Shoulder Street-Level Framing (7.8m behind, 3.2m high!)
+  const yaw = ent.rot || 0;
+  const backX = ent.x - Math.sin(yaw) * 7.8;
+  const backZ = ent.z - Math.cos(yaw) * 7.8;
+  controls.target.set(ent.x, ent.y + 1.65, ent.z);
+  camera.position.set(backX, Math.max(getTerrainHeight(backX, backZ) + 1.6, ent.y + 3.2), backZ);
   openInspector({ type, ref: ent });
   updateFpvBanner();
 }
@@ -2453,11 +2507,21 @@ function updateCamera(dt) {
     if (u >= 1) camAnim = null;
   } else if (state.camMode === 'third' && state.focusTarget) {
     const ent = state.focusTarget.ref;
-    const tgt = new THREE.Vector3(ent.x, ent.y + 1.4, ent.z);
-    controls.target.lerp(tgt, 0.12);
+    const prevTgt = controls.target.clone();
+    const tgt = new THREE.Vector3(ent.x, ent.y + 1.65, ent.z);
+    controls.target.lerp(tgt, 0.16);
+    // Keep camera smoothly gliding along with the moving hero at the user's chosen WoW orbit distance!
+    camera.position.add(controls.target.clone().sub(prevTgt));
+    const groundY = getTerrainHeight(camera.position.x, camera.position.z) + 1.1;
+    if (camera.position.y < groundY) camera.position.y = groundY;
     if (state.gryphonCam && ent.isBot && ent.state === 'FLYING') {
-      const desired = new THREE.Vector3(ent.x - Math.sin(ent.rot) * 18, ent.y + 7.5, ent.z - Math.cos(ent.rot) * 18);
+      const desired = new THREE.Vector3(ent.x - Math.sin(ent.rot) * 16, ent.y + 6.5, ent.z - Math.cos(ent.rot) * 16);
       camera.position.lerp(desired, 0.08);
+    }
+    // Seamless WoW scroll-in -> 1st-Person transition when user zooms right into head!
+    if (camera.position.distanceTo(controls.target) < 2.55) {
+      enterFirstPerson(state.focusTarget.type, ent);
+      return;
     }
   }
   controls.update();
@@ -2482,7 +2546,7 @@ function updateFestivalUI() {
 }
 
 function renderMiniChat() {
-  document.getElementById('miniChatBox').innerHTML = state.chat.slice(-3).map(c =>
+  document.getElementById('miniChatBox').innerHTML = state.chat.slice(-2).map(c =>
     `<div class="chat-pill"><strong style="color:${CH_COLORS[c.channel]||'#fff'};">[${c.channel}]</strong> <strong>${c.sender}:</strong> ${c.html || c.text}</div>`
   ).join('');
 }
@@ -2686,16 +2750,52 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
 });
 
-// Keyboard shortcuts for First-Person POV (Esc = exit, V = toggle 1st/3rd, N = next hero, R = look ahead)
+// Seamless wheel zoom out from 1st-Person POV -> WoW Over-the-Shoulder 3rd-Person!
+renderer.domElement.addEventListener('wheel', (e) => {
+  if (state.camMode === 'fpv' && state.focusTarget && e.deltaY > 18) {
+    enterThirdPerson(state.focusTarget.type, state.focusTarget.ref);
+  }
+}, { passive: true });
+
+function setCleanHud(on) {
+  state.cleanHud = !!on;
+  document.body.classList.toggle('clean-hud', state.cleanHud);
+  const btn = document.getElementById('uiToggleBtn');
+  if (btn) btn.classList.toggle('active', state.cleanHud);
+}
+
+function setTimeMode(mode) {
+  state.timeMode = mode;
+  const btn = document.getElementById('timeBtn');
+  if (mode === 'day') {
+    state.timeOfDay = 0.46;
+    if (btn) { btn.textContent = '☀️ Day'; btn.classList.remove('active'); }
+  } else if (mode === 'sunset') {
+    state.timeOfDay = 0.73;
+    if (btn) { btn.textContent = '🌅 Sunset'; btn.classList.add('active'); }
+  } else if (mode === 'night') {
+    state.timeOfDay = 0.02;
+    if (btn) { btn.textContent = '🌙 Night'; btn.classList.add('active'); }
+  } else {
+    state.timeMode = 'auto';
+    if (btn) { btn.textContent = '🔄 Cycle'; btn.classList.add('active'); }
+  }
+}
+
+// Keyboard shortcuts (Esc = exit POV, V = toggle 1st/3rd, N = next hero, R = look ahead, H = Photo Mode)
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && state.camMode !== 'free') exitCameraFollow(true);
-  else if ((e.key === 'v' || e.key === 'V') && state.focusTarget) {
+  if (e.key === 'Escape') {
+    if (state.cleanHud) setCleanHud(false);
+    else if (state.camMode !== 'free') exitCameraFollow(true);
+  } else if ((e.key === 'v' || e.key === 'V') && state.focusTarget) {
     if (state.camMode === 'fpv') enterThirdPerson(state.focusTarget.type, state.focusTarget.ref);
     else enterFirstPerson(state.focusTarget.type, state.focusTarget.ref);
   } else if ((e.key === 'r' || e.key === 'R') && state.camMode === 'fpv') {
     state.fpvYawOffset = 0; state.fpvPitch = -0.05;
   } else if ((e.key === 'n' || e.key === 'N') && state.focusTarget) {
     jumpToNextHero(true);
+  } else if (e.key === 'h' || e.key === 'H') {
+    setCleanHud(!state.cleanHud);
   }
 });
 
@@ -2710,6 +2810,21 @@ document.getElementById('fpvNext').onclick = () => jumpToNextHero(true);
 document.getElementById('fpvExit').onclick = () => exitCameraFollow(true);
 
 // UI Wiring
+document.getElementById('timeBtn').onclick = () => {
+  const order = ['day', 'sunset', 'night', 'auto'];
+  const next = order[(order.indexOf(state.timeMode) + 1) % order.length];
+  setTimeMode(next);
+  const msgs = {
+    day: '☀️ Bright Golden Noon — Clear skies over Eastern Kingdoms',
+    sunset: '🌅 Golden Sunset over the Great Sea — Streetlamps igniting!',
+    night: '🌙 Starry Moonlit Night — Glowing lanterns & warm tavern windows!',
+    auto: '🔄 Dynamic Day / Sunset / Night Cycle Active',
+  };
+  showToast(msgs[next], 2800);
+};
+document.getElementById('uiToggleBtn').onclick = () => setCleanHud(!state.cleanHud);
+document.getElementById('uiRestoreBtn').onclick = () => setCleanHud(false);
+
 document.getElementById('speedBtn').onclick = (e) => {
   state.simSpeed = state.simSpeed === 1 ? 2 : state.simSpeed === 2 ? 4 : 1;
   e.currentTarget.textContent = `${state.simSpeed}x`;
@@ -2805,6 +2920,8 @@ async function boot() {
   waterSys = buildTerrainAndWater(scene, renderer, camera);
   grassSys = buildInstancedGrass(scene);
   particleSys = buildAtmosphereParticles(scene);
+  dayNight = createDayNightController(scene, skyMat, waterSys, horizonSys, sunLight, hemiLight);
+  setTimeMode('day');
 
   await loadAllAssets();
   initRigPool();
@@ -2814,8 +2931,10 @@ async function boot() {
   const built = buildEasternKingdomsWorld(scene, MODELS);
   propChunksRef = built.propChunks;
   clutterChunksRef = built.clutterChunks;
+  floraChunksRef = built.floraChunks;
   perchedGryphonsRef = built.perchedGryphons;
   cloudsRef = built.clouds;
+  updateStreetLightsRef = built.updateStreetLights;
 
   buildHubMeshes(built.dressHouse);
   spawnAllMonsters();
@@ -2841,21 +2960,27 @@ async function boot() {
     getStats: () => ({
       players: BOTS.length, npcs: NPCS.length, monsters: MONSTERS.length,
       visibleTotal: state.visibleCount, visibleRigged: state.visibleRigged, visibleInstanced: state.visibleInstanced,
-      camMode: state.camMode, focusName: state.focusTarget?.ref?.name || null,
+      camMode: state.camMode, timeMode: state.timeMode, cleanHud: state.cleanHud,
+      focusName: state.focusTarget?.ref?.name || null,
       insideBuildings: BOTS.filter(b => b.state !== 'FLYING' && isPointBlocked(b.x, b.z, 0.25)).length +
                        NPCS.filter(n => isPointBlocked(n.x, n.z, 0.25)).length,
     }),
     enterFirstPersonByIdx: (idx = 0) => enterFirstPerson('bot', BOTS[idx]),
+    enterThirdPersonByIdx: (idx = 0) => enterThirdPerson('bot', BOTS[idx]),
     enterFirstPersonNpc: (idx = 0) => enterFirstPerson('npc', NPCS[idx]),
     exitFpv: () => exitCameraFollow(true),
+    setTimeMode: (m) => setTimeMode(m),
+    setCleanHud: (on) => setCleanHud(on),
+    flyToLoc: (k) => { const l = LOCATIONS[k]; if (l) { exitCameraFollow(false); const y = Math.max(1.5, getTerrainHeight(l.x, l.z)); controls.target.set(l.x, y, l.z); camera.position.set(l.x + l.dist * 0.60, y + l.dist * 0.52, l.z + l.dist * 0.78); camAnim = null; controls.update(); } },
+    setCam: (px, py, pz, tx, ty, tz) => { exitCameraFollow(false); camAnim = null; camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); controls.update(); },
   };
 
   updateHUD();
-  pushChat('World', 'WoW: Forever', 'Eastern Kingdoms live! 300 Players · 100 NPCs · 104 Enemies · Click any character for 1st-Person POV!');
+  pushChat('World', 'WoW: Forever', '6-District Stormwind & 720m Eastern Kingdoms live! Click any hero for 1st/3rd Person · Toggle Day/Sunset/Night!');
   document.getElementById('loader').classList.add('hide');
 
   let lastT = performance.now(), lastDrawT = 0, hudT = 0, avgFrameMs = 20;
-  const reflSkip = [...clutterChunksRef, ...(grassSys ? grassSys.grassChunks : [])];
+  const reflSkip = [...clutterChunksRef, ...floraChunksRef, ...(grassSys ? grassSys.grassChunks : [])];
   function animate(now) {
     requestAnimationFrame(animate);
     if (!state.highGfx && now - lastDrawT < 32) return; // Smooth 30fps pacing in Eco mode!
