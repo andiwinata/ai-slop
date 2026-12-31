@@ -530,17 +530,20 @@ export function buildTerrainAndWater(scene, renderer, camera) {
 
     const prevTarget = renderer.getRenderTarget();
     const prevClip = renderer.clippingPlanes;
+    const prevLocalClip = renderer.localClippingEnabled;
     const prevShadows = renderer.shadowMap.enabled;
     const prevVis = skipObjects.map(o => o.visible);
     for (let i = 0; i < skipObjects.length; i++) skipObjects[i].visible = false;
     waterMesh.visible = false;
     renderer.shadowMap.enabled = false;
+    renderer.localClippingEnabled = true;
     renderer.clippingPlanes = [clipPlane];
     renderer.setRenderTarget(reflectRT);
     renderer.clear();
     renderer.render(scene, reflectCam);
     renderer.setRenderTarget(prevTarget);
     renderer.clippingPlanes = prevClip;
+    renderer.localClippingEnabled = prevLocalClip;
     renderer.shadowMap.enabled = prevShadows;
     waterMesh.visible = true;
     for (let i = 0; i < skipObjects.length; i++) skipObjects[i].visible = prevVis[i];

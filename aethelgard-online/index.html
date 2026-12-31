@@ -338,7 +338,6 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.20;
-renderer.localClippingEnabled = true;
 sceneWrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -1204,31 +1203,42 @@ function updateVisibilityAndShadows() {
     }
   }
 
-  // 2. Frustum & Distance Cull Characters (Bots, NPCs, Monsters) -> Skips GPU draw AND AnimationMixer CPU!
-  const testEnt = (root, x, y, z, rad = 2.2) => {
+  // 2. Frustum & Distance Cull Characters + Distance-Prioritized Skinned-Mesh Cap (42 High / 24 Eco)!
+  const candidates = [];
+  const checkCand = (ent, root, x, y, z, rad, prio) => {
     const d2 = (x - camPos.x) ** 2 + (z - camPos.z) ** 2;
-    if (d2 > maxEntityDistSq) { root.visible = false; culled++; return false; }
+    if (d2 > maxEntityDistSq) { root.visible = false; ent.visible = false; culled++; return; }
     tmpSphere.center.set(x, y + 1.2, z);
     tmpSphere.radius = rad;
-    const ok = frustum.intersectsSphere(tmpSphere);
-    root.visible = ok;
-    if (ok) vis++; else culled++;
-    return ok;
+    if (!frustum.intersectsSphere(tmpSphere)) { root.visible = false; ent.visible = false; culled++; return; }
+    candidates.push({ ent, root, score: d2 * prio });
   };
 
   for (let i = 0; i < BOTS.length; i++) {
     const b = BOTS[i];
-    b.visible = testEnt(b.anim.root, b.x, b.y, b.z, b.state === 'FLYING' ? 5.0 : 2.2);
-    if (b.gryphon) b.gryphon.visible = b.visible;
+    const prio = (state.followBotId === b.id || b.state === 'FLYING') ? 0.05 : (b.state === 'HUNT' || b.state === 'SLEEPING' ? 0.7 : 1.0);
+    checkCand(b, b.anim.root, b.x, b.y, b.z, b.state === 'FLYING' ? 5.0 : 2.2, prio);
+    if (b.gryphon) b.gryphon.visible = false;
   }
   for (let i = 0; i < NPCS.length; i++) {
     const n = NPCS[i];
-    n.visible = testEnt(n.anim.root, n.x, n.y, n.z, 2.4);
+    checkCand(n, n.anim.root, n.x, n.y, n.z, 2.4, n.role === 'quest' ? 0.35 : 1.15);
   }
   for (let i = 0; i < MONSTERS.length; i++) {
     const m = MONSTERS[i];
     if (m.respawn > 0) { m.root.visible = false; m.visible = false; continue; }
-    m.visible = testEnt(m.root, m.x, getWalkHeight(m.x, m.z), m.z, m.boss ? 4.0 : 2.4);
+    checkCand(m, m.root, m.x, getWalkHeight(m.x, m.z), m.z, m.boss ? 4.0 : 2.4, m.boss ? 0.1 : 0.85);
+  }
+
+  candidates.sort((a, b) => a.score - b.score);
+  const maxVisChars = state.highGfx ? 42 : 24;
+  for (let i = 0; i < candidates.length; i++) {
+    const c = candidates[i];
+    const show = i < maxVisChars;
+    c.ent.visible = show;
+    c.root.visible = show;
+    if (c.ent.gryphon) c.ent.gryphon.visible = show;
+    if (show) vis++; else culled++;
   }
   state.visibleCount = vis;
   state.culledCount = culled;
@@ -2008,10 +2018,12 @@ async function boot() {
   pushChat('World', 'WoW: Forever', 'Eastern Kingdoms live! 5 Zones · 56 NPCs · 55 Heroes · 76 Enemies · Rapid-Tide Water!');
   document.getElementById('loader').classList.add('hide');
 
-  let lastT = performance.now(), hudT = 0, avgFrameMs = 20;
+  let lastT = performance.now(), lastDrawT = 0, hudT = 0, avgFrameMs = 20;
   const reflSkip = [...clutterChunksRef, ...(grassSys ? grassSys.grassChunks : [])];
   function animate(now) {
     requestAnimationFrame(animate);
+    if (!state.highGfx && now - lastDrawT < 32) return; // Smooth 30fps pacing in Eco mode!
+    lastDrawT = now;
     const rawMs = Math.max(1, now - lastT);
     avgFrameMs = avgFrameMs * 0.88 + Math.min(250, rawMs) * 0.12;
     const dt = Math.min(0.05, rawMs / 1000);
