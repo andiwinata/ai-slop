@@ -8,7 +8,7 @@ import {
   WORLD_SIZE, HALF_WORLD, WATER_Y,
   getTerrainHeight, getWaterMask, getRoadFactor, getStormwindAvenueFactor, getBiomeWeights,
   smoothstep, vnoise
-} from './world.js?v=8';
+} from './world.js?v=9';
 
 export const SUN_DIR = new THREE.Vector3(0.55, 0.58, 0.60).normalize();
 
@@ -395,7 +395,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
       }
 
       void main() {
-        vec2 mapUV = clamp(vWorldPos.xz / ${WORLD_SIZE.toFixed(1)} + 0.5, vec2(0.001), vec2(0.999));
+        vec2 mapUV = clamp(vWorldPos.xz / ${WORLD_SIZE.toFixed(1)} + vec2(0.5), vec2(0.001), vec2(0.999));
         vec4 dInfo = texture2D(uDepthTex, mapUV);
         float depth = dInfo.r;
         float marsh = dInfo.g;
@@ -404,8 +404,8 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         // Multi-directional silky wave normals (Rapid-Tide style!)
         vec2 p = vWorldPos.xz;
         float w1 = wn(p * 0.24 + vec2(uTime * 0.34, uTime * 0.22));
-        float w2 = wn(p * 0.54 + vec2(-uTime * 0.28, uTime * 0.38) + 7.3);
-        float w3 = wn(p * 1.18 + vec2(uTime * 0.45, -uTime * 0.32) + 19.1);
+        float w2 = wn(p * 0.54 + vec2(-uTime * 0.28, uTime * 0.38) + vec2(7.3, 4.1));
+        float w3 = wn(p * 1.18 + vec2(uTime * 0.45, -uTime * 0.32) + vec2(19.1, 11.7));
         float nx = (w1 - 0.5) * 0.24 + (w2 - 0.5) * 0.16 + sin(p.x * 0.45 + uTime * 1.6) * 0.05;
         float nz = (w2 - 0.5) * 0.24 + (w3 - 0.5) * 0.14 + cos(p.z * 0.42 - uTime * 1.4) * 0.05;
         vec3 N = normalize(vec3(nx, 1.0, nz));
