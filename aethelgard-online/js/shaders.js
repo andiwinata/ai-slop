@@ -8,7 +8,7 @@ import {
   WORLD_SIZE, HALF_WORLD, WATER_Y,
   getTerrainHeight, getWaterMask, getRoadFactor, getStormwindAvenueFactor, getBiomeWeights,
   smoothstep, vnoise
-} from './world.js?v=11';
+} from './world.js?v=12';
 
 export const SUN_DIR = new THREE.Vector3(0.55, 0.58, 0.60).normalize();
 

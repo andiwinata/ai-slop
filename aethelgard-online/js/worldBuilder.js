@@ -5,8 +5,43 @@
 import * as THREE from 'three';
 import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ, BRIDGES, FLIGHT_NODES,
-  getTerrainHeight, getWaterMask, getRoadFactor, getBiomeWeights, blockCircle, blockBox
-} from './world.js?v=11';
+  getTerrainHeight, getWaterMask, getRoadFactor, getBiomeWeights, blockCircle, blockBox, blockOBB
+} from './world.js?v=12';
+
+const OBB_BUILDING_KEYS = new Set([
+  'qHouseA','qHouseB','qHouseC','qHouseD',
+  'qRtsH1','qRtsH2','qRtsH3',
+  'qInn','qForge','qMarket','qStall1','qStall2',
+  'qBarracks','qArchery','qTemple','qMill','qSawmill','qStable','qBellTower','qMine',
+  'qTowerSq','qTowerPt','qWatchRoof','qWatchRTS','qGazebo',
+  'bCathedral','bKeep','bIronforge','bDam','bLighthouse','bCaravan',
+]);
+
+export function registerBuildingOBB(tpl, x, z, scale = 1, rotY = 0, tightness = 0.85) {
+  if (!tpl) return;
+  if (!tpl.userData._obbBase) {
+    tpl.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(tpl);
+    if (isFinite(box.min.x) && isFinite(box.max.x)) {
+      tpl.userData._obbBase = {
+        cx: (box.min.x + box.max.x) * 0.5,
+        cz: (box.min.z + box.max.z) * 0.5,
+        hx: Math.max(0.4, (box.max.x - box.min.x) * 0.5),
+        hz: Math.max(0.4, (box.max.z - box.min.z) * 0.5),
+      };
+    } else {
+      tpl.userData._obbBase = { cx: 0, cz: 0, hx: 1.5, hz: 1.5 };
+    }
+  }
+  const b = tpl.userData._obbBase;
+  const cos = Math.cos(rotY), sin = Math.sin(rotY);
+  const lx = b.cx * scale, lz = b.cz * scale;
+  const wx = x + lx * cos + lz * sin;
+  const wz = z - lx * sin + lz * cos;
+  const hx = Math.max(0.85, b.hx * scale * tightness);
+  const hz = Math.max(0.85, b.hz * scale * tightness);
+  blockOBB(wx, wz, hx, hz, rotY);
+}
 
 export const STATIC_MANIFEST = {
   // Custom Sculpted & UV-Textured Blender 4.0.2 Hero Landmarks, Props & Realistic WoW Trees!
@@ -151,7 +186,12 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     m.scale.setScalar(scale);
     m.rotation.y = rotY;
     getChunk(x, z, isClutter).add(m);
-    if (blockR > 0) blockCircle(x, z, blockR);
+    if (OBB_BUILDING_KEYS.has(key)) {
+      const tight = (key === 'bIronforge' || key === 'bDam') ? 0.72 : (key === 'bCathedral' || key === 'bKeep') ? 0.88 : 0.84;
+      registerBuildingOBB(tpl, x, z, scale, rotY, tight);
+    } else if (blockR > 0) {
+      blockCircle(x, z, blockR);
+    }
     return m;
   }
 
