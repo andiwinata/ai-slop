@@ -316,13 +316,13 @@ import {
   WORLD_SIZE, WATER_Y, LOCATIONS, FLIGHT_NODES,
   getTerrainHeight, getWalkHeight, getZoneNameAt,
   initNavGrid, worldToGrid, gridToWorld, navGet, blockCircle, findNearestWalkableCell, findPath
-} from './js/world.js?v=10';
+} from './js/world.js?v=11';
 import {
   SUN_DIR, createSkyDome, buildTerrainAndWater, buildInstancedGrass, buildAtmosphereParticles
-} from './js/shaders.js?v=10';
+} from './js/shaders.js?v=11';
 import {
   STATIC_MANIFEST, createGryphonInstance, buildEasternKingdomsWorld
-} from './js/worldBuilder.js?v=10';
+} from './js/worldBuilder.js?v=11';
 
 // =========================================================================
 // 1. THREE.JS RENDERER, SCENE, LIGHTING & CAMERA
@@ -374,7 +374,7 @@ scene.add(sunLight);
 scene.add(sunLight.target);
 
 // =========================================================================
-// 2. ASSET LOADING (ALL QUATERNIUS + 17 CUSTOM BLENDER HERO MODELS)
+// 2. ASSET LOADING (ALL QUATERNIUS + CUSTOM BLENDER HERO MODELS & WOW TREES)
 // =========================================================================
 const loader = new GLTFLoader();
 const MODELS = {};
@@ -389,19 +389,31 @@ const CHAR_MANIFEST = {
   SkelWarrior: './assets/characters/Skeleton_Warrior.glb',
 };
 
-function prepShadows(root, cast = true, brightenStatic = false) {
+function prepShadows(root, cast = true, brightenStatic = false, isWowTree = false) {
   root.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = cast;
       o.receiveShadow = true;
-      if (brightenStatic && o.material) {
+      if (o.material) {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
-          if (m.metalness !== undefined) m.metalness = Math.min(0.14, m.metalness);
-          if (m.roughness !== undefined) m.roughness = Math.max(0.72, m.roughness);
-          if (m.color && !m.map) {
-            const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
-            if (lum < 0.22) m.color.lerp(new THREE.Color(0x8a7258), 0.34);
+          if (isWowTree) {
+            m.roughness = 0.86;
+            m.metalness = 0.0;
+            if (m.name && (m.name.includes('Leaf') || m.name.includes('Bough'))) {
+              m.alphaTest = 0.42;
+              m.transparent = false;
+              m.side = THREE.DoubleSide;
+              m.depthWrite = true;
+              m.needsUpdate = true;
+            }
+          } else if (brightenStatic) {
+            if (m.metalness !== undefined) m.metalness = Math.min(0.14, m.metalness);
+            if (m.roughness !== undefined) m.roughness = Math.max(0.72, m.roughness);
+            if (m.color && !m.map) {
+              const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
+              if (lum < 0.22) m.color.lerp(new THREE.Color(0x8a7258), 0.34);
+            }
           }
         }
       }
@@ -424,7 +436,8 @@ async function loadAllAssets() {
       loader.loadAsync(url).then((gltf) => {
         const noCast = ['qCrate','qBarrel','qBags','qPkg','qFence','qBench','qHay','qBanner','bLamp','tFlower','tBush','tBushB','tBushSnow','qWheat','qCorn','qFarmDirt','bQuestBang','bQuestQuery'].includes(key);
         const isQuatBright = url.includes('/quaternius/village/') || url.includes('/quaternius/animals/');
-        prepShadows(gltf.scene, !noCast, isQuatBright);
+        const isWowTree = url.includes('/blender/trees/');
+        prepShadows(gltf.scene, !noCast, isQuatBright, isWowTree);
         let rootObj = gltf.scene;
         // Auto-ground animal GLBs via Box3 so hooves/paws stand 100% flush!
         if (key.startsWith('a')) {

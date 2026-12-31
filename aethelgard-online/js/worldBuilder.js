@@ -6,10 +6,10 @@ import * as THREE from 'three';
 import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ, BRIDGES, FLIGHT_NODES,
   getTerrainHeight, getWaterMask, getRoadFactor, getBiomeWeights, blockCircle, blockBox
-} from './world.js?v=10';
+} from './world.js?v=11';
 
 export const STATIC_MANIFEST = {
-  // Custom Sculpted & UV-Textured Blender 4.0.2 Hero Landmarks & Props
+  // Custom Sculpted & UV-Textured Blender 4.0.2 Hero Landmarks, Props & Realistic WoW Trees!
   bCathedral:  './assets/blender/sw_cathedral.glb',
   bKeep:       './assets/blender/sw_keep.glb',
   bGate:       './assets/blender/sw_gate_arch.glb',
@@ -17,16 +17,23 @@ export const STATIC_MANIFEST = {
   bCanalBr:    './assets/blender/canal_bridge.glb',
   bRiverBr:    './assets/blender/river_bridge.glb',
   bLighthouse: './assets/blender/westfall_lighthouse.glb',
-  bGryphon:    './assets/blender/gryphon.glb',          // NEW Sculpted HD Armored Gryphon!
-  bIronforge:  './assets/blender/ironforge_gate.glb',   // NEW Ironforge Mountain Gate & Lava Forge!
-  bDam:        './assets/blender/stonewrought_dam.glb', // NEW Loch Modan Stonewrought Dam!
-  bGalleon:    './assets/blender/alliance_galleon.glb', // NEW Stormwind / Menethil Galleon Ship!
-  bFruitTree:  './assets/blender/fruit_tree.glb',       // NEW Sculpted Apple Orchard Fruit Tree!
-  bCaravan:    './assets/blender/covered_caravan.glb',  // NEW Covered Merchant Caravan Wagon!
-  bQuestBang:  './assets/blender/quest_bang.glb',       // NEW 3D Golden '!' Quest Marker!
-  bQuestQuery: './assets/blender/quest_query.glb',      // NEW 3D Golden '?' Quest Marker!
+  bGryphon:    './assets/blender/gryphon.glb',          // Sculpted HD Armored Gryphon
+  bIronforge:  './assets/blender/ironforge_gate.glb',   // Ironforge Mountain Gate & Lava Forge
+  bDam:        './assets/blender/stonewrought_dam.glb', // Loch Modan Stonewrought Dam
+  bGalleon:    './assets/blender/alliance_galleon.glb', // Stormwind / Menethil Galleon Ship
+  bCaravan:    './assets/blender/covered_caravan.glb',  // Covered Merchant Caravan Wagon
+  bQuestBang:  './assets/blender/quest_bang.glb',       // 3D Golden '!' Quest Marker
+  bQuestQuery: './assets/blender/quest_query.glb',      // 3D Golden '?' Quest Marker
   bGolem:      './assets/blender/harvest_golem.glb',
   bLamp:       './assets/blender/sw_lamp.glb',
+
+  // Custom Sculpted Blender 4.0.2 World of Warcraft Trees (Flared Roots + Furrowed Bark + Alpha-Cutout Leaf/Pine Fronds!)
+  wOakA:       './assets/blender/trees/wow_oak_a.glb',
+  wOakB:       './assets/blender/trees/wow_oak_b.glb',
+  wAutumnOak:  './assets/blender/trees/wow_autumn_oak.glb',
+  wOrchard:    './assets/blender/trees/wow_orchard_tree.glb',
+  wPine:       './assets/blender/trees/wow_pine.glb',
+  wSnowPine:   './assets/blender/trees/wow_snow_pine.glb',
 
   // Curated CC0 Quaternius City Walls, Towers, Ports, Farms & Medieval Houses
   qWall:       './assets/quaternius/city/TallWallBricks.glb',
@@ -74,21 +81,7 @@ export const STATIC_MANIFEST = {
   qBench:      './assets/quaternius/village/Bench_1.glb',
   qHay:        './assets/quaternius/village/Hay.glb',
 
-  // Real CC0 Quaternius Branching Trees (Green, Autumn, Snowy Alpine, Birch, Dead), Crops & Animals
-  tOak1:       './assets/quaternius/nature/CommonTree_1.glb',
-  tOak2:       './assets/quaternius/nature/CommonTree_2.glb',
-  tOak3:       './assets/quaternius/nature/CommonTree_3.glb',
-  tOak4:       './assets/quaternius/nature/CommonTree_4.glb',
-  tPine1:      './assets/quaternius/nature/PineTree_1.glb',
-  tPine2:      './assets/quaternius/nature/PineTree_2.glb',
-  tPine3:      './assets/quaternius/nature/PineTree_3.glb',
-  tSnowP1:     './assets/quaternius/nature/PineTree_Snow_1.glb',
-  tSnowP2:     './assets/quaternius/nature/PineTree_Snow_2.glb',
-  tSnowOak:    './assets/quaternius/nature/CommonTree_Snow_1.glb',
-  tBirch:      './assets/quaternius/nature/BirchTree_1.glb',
-  tBirchAut:   './assets/quaternius/nature/BirchTree_Autumn_1.glb',
-  tAut1:       './assets/quaternius/nature/CommonTree_Autumn_1.glb',
-  tAut2:       './assets/quaternius/nature/CommonTree_Autumn_2.glb',
+  // Nature Clutter, Crops & Wildlife
   tDead:       './assets/quaternius/nature/CommonTree_Dead_1.glb',
   tBush:       './assets/quaternius/nature/Bush_1.glb',
   tBushB:      './assets/quaternius/nature/BushBerries_1.glb',
@@ -194,8 +187,8 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
       const a1 = dr() * Math.PI * 2;
       const fx = x + Math.cos(a1) * 6.4, fz = z + Math.sin(a1) * 6.4;
       if (getRoadFactor(fx, fz) < 0.18 && getWaterMask(fx, fz) < 0.1) {
-        if (biome !== 'snow') place('bFruitTree', fx, fz, 1.05 + dr() * 0.25, dr() * 6.28, 1.1, null, false);
-        else place('tSnowP1', fx, fz, 2.6, dr() * 6.28, 1.1, null, false);
+        if (biome !== 'snow') place('wOrchard', fx, fz, 0.78 + dr() * 0.22, dr() * 6.28, 1.1, null, false);
+        else place('wSnowPine', fx, fz, 0.85 + dr() * 0.25, dr() * 6.28, 1.1, null, false);
       }
       const a2 = a1 + 2.1;
       place('qFence', x + Math.cos(a2) * 5.0, z + Math.sin(a2) * 5.0, 2.3, a2 + Math.PI * 0.5, 0, null, true);
@@ -277,8 +270,8 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     // CATHEDRAL SQUARE ROWHOUSES & ORCHARD TREES
     ['qHouseD',   -75, 43, 2.1, Math.PI, 2.5], ['qRtsH3',    -75, 30, 4.9, 0, 2.5],
     ['qHouseA',   -75, 23, 2.1, 0, 2.5],       ['qHouseB',   -75, 12, 2.1, 0, 2.5],
-    ['qHouseC',   -82,  6, 2.1, 0, 2.5],       ['bFruitTree',-88, 22, 1.0, 0.4, 1.1],
-    ['bFruitTree',-78, 22, 1.0, 1.5, 1.1],     ['qGazebo',   -82, 29, 1.8, 0, 2.0],
+    ['qHouseC',   -82,  6, 2.1, 0, 2.5],       ['wOrchard',  -88, 22, 0.82, 0.4, 1.1],
+    ['wOrchard',  -78, 22, 0.82, 1.5, 1.1],     ['qGazebo',   -82, 29, 1.8, 0, 2.0],
     // OLD TOWN & BARRACKS QUARTER + TRAINING GROUNDS
     ['qBarracks', -54, 31, 4.6, -Math.PI/2,3.4],['qArchery', -54, 42, 4.4, -Math.PI/2,3.0],
     ['qHouseD',   -60, 43, 2.1, Math.PI, 2.5], ['qRtsH1',    -60, 30, 4.8, 0, 2.5],
@@ -317,8 +310,8 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     ['bCaravan', -2, 121, 1.12, -0.45, 2.4, null],
     ['qFarmDirt',10, 140, 4.2,  0.2, 0, null],
     ['qWheat',   12, 120, 5.4,  0.3, 0, null],
-    ['bFruitTree',-16,116,1.15, 0.5, 1.1, null],
-    ['bFruitTree',  8,148,1.10, 1.8, 1.1, null],
+    ['wOrchard',  -16,116, 0.90, 0.5, 1.1, null],
+    ['wOrchard',    8,148, 0.88, 1.8, 1.1, null],
     ['aHorse',  -19, 142, 0.30, 0.8, 0, null],
     ['aHorseW', -15, 144, 0.30, 0.2, 0, null],
     ['aCow',     15, 135, 0.32, 1.1, 0, null],
@@ -331,8 +324,8 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     ['qWheat',    42,  76, 5.8, 0.2, 0, null],
     ['qCorn',     34,  74, 2.2, 0.4, 0, null],
     ['qFarmDirt', 22,  72, 4.2, 0.1, 0, null],
-    ['bFruitTree',20,  50, 1.15, 0.8, 1.1, null],
-    ['bFruitTree',36,  46, 1.10, 2.1, 1.1, null],
+    ['wOrchard',   20, 50, 0.90, 0.8, 1.1, null],
+    ['wOrchard',   36, 46, 0.88, 2.1, 1.1, null],
     ['bCaravan',  24,  68, 1.05, 0.7, 2.2, null],
 
     // Crystal Lake Dock (28, 128)
@@ -345,7 +338,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     ['qHouseA',   71, 156, 2.0, 0.8, 2.5, 'village'],
     // Stone Cairn Lake Central Island Ruins (118, 86)
     ['qWatchRoof',118, 86, 2.5, 0.5, 2.5, null],
-    ['tOak1',    122,  88, 2.8, 0.4, 1.0, null],
+    ['wOakA',     122, 88, 0.95, 0.4, 1.0, null],
     // Eastvale Logging Camp (154, 128)
     ['qSawmill', 158, 126, 2.3, -0.7, 3.4, 'village'],
     ['qHouseB',  148, 136, 2.1,  0.5, 2.6, 'farm'],
@@ -471,7 +464,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     ['qDock',     130, -64, 3.2, -0.4, 0, null, 0.05],
     ['bCaravan',  102, -40, 1.1,  0.2, 2.2, null],
     ['qWheat',     88, -46, 5.4,  0.3, 0, null],
-    ['bFruitTree',100, -66, 1.1,  0.4, 1.1, null],
+    ['wOrchard',  100,-66, 0.88,  0.4, 1.1, null],
     ['aCow',       90, -56, 0.32, 0.5, 0, null],
   ];
   for (const [k, x, z, sc, r, br, dress, yO] of lochHubs) {
@@ -536,12 +529,13 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   }
 
   // =========================================================================
-  // 9. LUSH BIOME-SPECIFIC BRANCHING FORESTS, BUSHES, FLOWERS & BOULDERS
+  // 9. LUSH CUSTOM BLENDER WOW FORESTS (FLARED TRUNKS + ALPHA-CUTOUT FOLIAGE!)
   // =========================================================================
-  const elwynnTrees = ['tOak1', 'tOak2', 'tOak3', 'tOak4', 'tPine1', 'tPine2', 'tPine3', 'tBirch'];
-  const westfallTrees = ['tAut1', 'tAut2', 'tBirchAut', 'tDead', 'tOak1'];
-  const snowTrees = ['tSnowP1', 'tSnowP2', 'tSnowOak', 'tPine2'];
-  const marshTrees = ['tBirch', 'tOak2', 'tDead', 'tPine3', 'tAut1'];
+  const elwynnTrees   = ['wOakA', 'wOakB', 'wOakA', 'wPine', 'wPine', 'wOrchard'];
+  const westfallTrees = ['wAutumnOak', 'wAutumnOak', 'wOakB', 'tDead'];
+  const snowTrees     = ['wSnowPine', 'wSnowPine', 'wSnowPine', 'wPine'];
+  const marshTrees    = ['wOakB', 'wAutumnOak', 'wPine', 'tDead'];
+  const lochTrees     = ['wPine', 'wPine', 'wOakA', 'wAutumnOak'];
   const safeHubs = [
     [-82, 36, 44], [-66, 81, 14], [-8, 132, 22], [28, 58, 22], [154, 128, 20],
     [-112, 176, 20], [-96, 114, 18], [-104, 146, 18], [-138, 208, 20], [-172, 224, 14],
@@ -553,7 +547,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 
   let treesPlaced = 0;
-  for (let i = 0; i < 1600 && treesPlaced < 540; i++) {
+  for (let i = 0; i < 1600 && treesPlaced < 520; i++) {
     const tx = (rnd() - 0.5) * (WORLD_SIZE - 26);
     const tz = (rnd() - 0.5) * (WORLD_SIZE - 26);
     if (getWaterMask(tx, tz) > 0.08) continue;
@@ -563,19 +557,19 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     if (safeHubs.some(([hx, hz, hr]) => Math.hypot(tx - hx, tz - hz) < hr)) continue;
 
     const bw = getBiomeWeights(tx, tz);
-    if (bw.westfall > 0.5 && rnd() < 0.64) continue; // Keep Westfall plains open & sunny!
+    if (bw.westfall > 0.5 && rnd() < 0.64) continue;
     if (bw.marsh > 0.5 && rnd() < 0.35) continue;
 
     let pool = elwynnTrees;
     if (bw.snow > 0.45) pool = snowTrees;
     else if (bw.marsh > 0.45) pool = marshTrees;
     else if (bw.westfall > 0.45) pool = westfallTrees;
-    else if (bw.loch > 0.45) pool = ['tPine1', 'tPine2', 'tPine3', 'tOak1', 'tBirchAut'];
+    else if (bw.loch > 0.45) pool = lochTrees;
 
     const key = pool[Math.floor(rnd() * pool.length)];
-    const sc = 2.7 + rnd() * 1.65;
-    place(key, tx, tz, sc, rnd() * Math.PI * 2, 1.15, h - 0.10, false);
-    if (rnd() < 0.42) {
+    const sc = key === 'tDead' ? (2.8 + rnd() * 1.1) : (0.82 + rnd() * 0.44);
+    place(key, tx, tz, sc, rnd() * Math.PI * 2, 1.15, h - 0.08, false);
+    if (rnd() < 0.40) {
       const bk = bw.snow > 0.45 ? 'tBushSnow' : (rnd() > 0.45 ? 'tBushB' : 'tBush');
       place(bk, tx + (rnd() - 0.5) * 4.2, tz + (rnd() - 0.5) * 4.2, 1.9 + rnd() * 0.9, rnd() * 6.28, 0, null, true);
     }
