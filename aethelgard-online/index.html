@@ -362,10 +362,10 @@ scene.add(new THREE.HemisphereLight(0xe4f3ff, 0x6b7c54, 1.24));
 const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.90);
 sunLight.position.copy(SUN_DIR).multiplyScalar(155);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.set(1024, 1024);
 sunLight.shadow.camera.near = 25;
-sunLight.shadow.camera.far = 360;
-const SHADOW_BOX = 105; // Tight dynamic shadow box following camera target!
+sunLight.shadow.camera.far = 340;
+const SHADOW_BOX = 85; // Tight dynamic shadow box following camera target!
 sunLight.shadow.camera.left = -SHADOW_BOX;
 sunLight.shadow.camera.right = SHADOW_BOX;
 sunLight.shadow.camera.top = SHADOW_BOX;
@@ -1169,26 +1169,39 @@ function updateVisibilityAndShadows() {
   frustum.setFromProjectionMatrix(projScreenMat);
 
   const camPos = camera.position;
-  const maxEntityDistSq = (state.highGfx ? 170 : 125) ** 2;
-  const maxClutterDistSq = (state.highGfx ? 135 : 95) ** 2;
-  const maxPropDistSq = 340 ** 2;
+  const maxEntityDistSq  = (state.highGfx ? 125 : 82) ** 2;
+  const maxClutterDistSq = (state.highGfx ?  95 : 62) ** 2;
+  const maxGrassDistSq   = ((grassSys ? grassSys.grassUniforms.uMaxDist.value : 92) + 38) ** 2;
+  const maxPropDistSq    = (state.highGfx ? 300 : 210) ** 2;
 
   let vis = 0, culled = 0;
 
-  // 1. Frustum & Distance Cull Spatial World Prop Chunks + Clutter Chunks!
+  // 1. Frustum & Distance Cull Spatial World Prop Chunks + Clutter Chunks + Grass Tiles!
   for (let i = 0; i < propChunksRef.length; i++) {
     const ch = propChunksRef[i];
     const d2 = (ch.userData.cx - camPos.x) ** 2 + (ch.userData.cz - camPos.z) ** 2;
+    if (d2 > maxPropDistSq) { ch.visible = false; continue; }
     tmpSphere.center.set(ch.userData.cx, 6, ch.userData.cz);
     tmpSphere.radius = ch.userData.radius;
-    ch.visible = d2 < maxPropDistSq && frustum.intersectsSphere(tmpSphere);
+    ch.visible = frustum.intersectsSphere(tmpSphere);
   }
   for (let i = 0; i < clutterChunksRef.length; i++) {
     const ch = clutterChunksRef[i];
     const d2 = (ch.userData.cx - camPos.x) ** 2 + (ch.userData.cz - camPos.z) ** 2;
+    if (d2 > maxClutterDistSq) { ch.visible = false; continue; }
     tmpSphere.center.set(ch.userData.cx, 3, ch.userData.cz);
     tmpSphere.radius = ch.userData.radius;
-    ch.visible = d2 < maxClutterDistSq && frustum.intersectsSphere(tmpSphere);
+    ch.visible = frustum.intersectsSphere(tmpSphere);
+  }
+  if (grassSys) {
+    for (let i = 0; i < grassSys.grassChunks.length; i++) {
+      const gc = grassSys.grassChunks[i];
+      const d2 = (gc.userData.cx - camPos.x) ** 2 + (gc.userData.cz - camPos.z) ** 2;
+      if (d2 > maxGrassDistSq) { gc.visible = false; continue; }
+      tmpSphere.center.set(gc.userData.cx, 2, gc.userData.cz);
+      tmpSphere.radius = gc.userData.radius;
+      gc.visible = frustum.intersectsSphere(tmpSphere);
+    }
   }
 
   // 2. Frustum & Distance Cull Characters (Bots, NPCs, Monsters) -> Skips GPU draw AND AnimationMixer CPU!
@@ -1995,10 +2008,13 @@ async function boot() {
   pushChat('World', 'WoW: Forever', 'Eastern Kingdoms live! 5 Zones · 56 NPCs · 55 Heroes · 76 Enemies · Rapid-Tide Water!');
   document.getElementById('loader').classList.add('hide');
 
-  let lastT = performance.now(), hudT = 0;
+  let lastT = performance.now(), hudT = 0, avgFrameMs = 20;
+  const reflSkip = [...clutterChunksRef, ...(grassSys ? grassSys.grassChunks : [])];
   function animate(now) {
     requestAnimationFrame(animate);
-    const dt = Math.min(0.05, (now - lastT) / 1000);
+    const rawMs = Math.max(1, now - lastT);
+    avgFrameMs = avgFrameMs * 0.88 + Math.min(250, rawMs) * 0.12;
+    const dt = Math.min(0.05, rawMs / 1000);
     lastT = now;
 
     if (camAnim) {
@@ -2023,7 +2039,8 @@ async function boot() {
 
     updateVisibilityAndShadows();
     updateSimulation(dt);
-    if (waterSys) waterSys.updatePlanarReflection(state.highGfx);
+    // Run real-time planar reflections on High when GPU keeps up (<65ms/frame); smooth sky+cloud mirror fallback otherwise!
+    if (waterSys) waterSys.updatePlanarReflection(state.highGfx && avgFrameMs < 65, reflSkip);
 
     renderer.render(scene, camera);
     drawOverlay();
