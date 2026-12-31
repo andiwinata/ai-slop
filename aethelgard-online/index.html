@@ -622,6 +622,7 @@ function createWorldSplatMap() {
   }
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(c);
+  tex.flipY = false;
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   return tex;
 }
@@ -1157,28 +1158,29 @@ function buildWorld() {
     ['bKeep',      20, -122, 1.05, Math.PI, 6.2],
     ['wellBlue',    0, -106, 2.2, 0, 2.0],
     // Trade District Shops & Rowhouses lining South Boulevard (z = -74)
-    ['homeBlueA',   -26, -70, 2.4, 0, 2.8],     ['homeYellowA', -20, -70, 2.3, 0, 2.8],
-    ['homeBlueB',   -10, -70, 2.3, 0, 2.8],     ['marketYellow', 10, -70, 2.3, 0, 2.6],
-    ['homeYellowB',  19, -70, 2.3, 0, 2.8],     ['homeBlueA',    28, -70, 2.4, 0, 2.8],
-    ['homeYellowA', -27, -79, 2.3, Math.PI, 2.8], ['homeBlueB',  -21, -79, 2.3, Math.PI, 2.8],
-    ['homeBlueA',    -8, -79, 2.3, Math.PI, 2.8], ['homeYellowB',  8, -79, 2.3, Math.PI, 2.8],
+    ['homeBlueA',   -27, -70, 3.8, 0, 3.2],     ['homeYellowA', -21, -70, 3.6, 0, 3.0],
+    ['homeBlueB',   -10, -70, 3.8, 0, 3.2],     ['marketYellow', 10, -70, 3.6, 0, 3.0],
+    ['homeYellowB',  19, -70, 3.8, 0, 3.2],     ['homeBlueA',    28, -70, 3.8, 0, 3.2],
+    ['homeYellowA', -27, -79, 3.7, Math.PI, 3.0], ['homeBlueB',  -21, -79, 3.8, Math.PI, 3.2],
+    ['homeBlueA',    -8, -79, 3.7, Math.PI, 3.0], ['homeYellowB',  8, -79, 3.7, Math.PI, 3.0],
     // Mage Quarter (West of Central Ave, North of Canal)
-    ['towerBBlue',  -26, -108, 2.8, 0.3, 3.0],  ['homeBlueB',   -26, -101, 2.4, 1.5, 2.8],
-    ['homeYellowA', -26, -90,  2.3, 1.5, 2.8],  ['homeBlueA',   -22, -118, 2.4, 0.2, 2.8],
-    ['homeBlueB',   -28, -124, 2.4, 0.6, 2.8],  ['homeYellowB', -10, -102, 2.3, 0, 2.8],
-    ['homeBlueA',    -9, -90,  2.3, Math.PI, 2.8],
+    ['towerBBlue',  -26, -108, 4.2, 0.3, 3.6],  ['homeBlueB',   -26, -101, 3.9, 1.5, 3.2],
+    ['homeYellowA', -26, -90,  3.8, 1.5, 3.2],  ['homeBlueA',   -22, -118, 3.9, 0.2, 3.2],
+    ['homeBlueB',   -28, -124, 3.9, 0.6, 3.2],  ['homeYellowB', -10, -102, 3.8, 0, 3.2],
+    ['homeBlueA',    -9, -90,  3.8, Math.PI, 3.2], ['homeBlueB', -10, -110, 3.7, 0.1, 3.0],
     // Old Town & Barracks Quarter (East of Central Ave, North of Canal)
-    ['barracksBlue', 26, -104, 2.5, -1.5, 3.2], ['archeryBlue',  26, -90,  2.4, -1.5, 2.8],
-    ['homeBlueB',     9, -102, 2.3, 0, 2.8],    ['homeYellowA',   9, -90,  2.3, Math.PI, 2.8],
-    ['homeBlueA',    22, -102, 2.3, 0, 2.8],    ['marketYellow', 21, -90,  2.2, Math.PI, 2.6],
+    ['barracksBlue', 26, -104, 4.0, -1.5, 3.6], ['archeryBlue',  26, -90,  3.9, -1.5, 3.2],
+    ['homeBlueB',     9, -102, 3.8, 0, 3.2],    ['homeYellowA',   9, -90,  3.8, Math.PI, 3.2],
+    ['homeBlueA',    22, -102, 3.8, 0, 3.2],    ['marketYellow', 21, -90,  3.6, Math.PI, 3.0],
+    ['homeYellowB',   9, -110, 3.7, -0.1, 3.0],
     // Stormwind Ornate Blender Street Lamps & Market Clutter lining the avenues!
     ['bLamp', -4.2, -74, 1.0, 0, 0], ['bLamp', 4.2, -74, 1.0, Math.PI, 0],
     ['bLamp', -4.2, -96, 1.0, 0, 0], ['bLamp', 4.2, -96, 1.0, Math.PI, 0],
     ['bLamp', -4.2, -110,1.0, 0, 0], ['bLamp', 4.2, -110,1.0, Math.PI, 0],
     ['bLamp', -12,  -74, 1.0, 0, 0], ['bLamp', 12,  -74, 1.0, Math.PI, 0],
-    ['flagBlue', -4.8, -62, 2.2, 0, 0], ['flagBlue', 4.8, -62, 2.2, 0, 0],
-    ['crate', -5.5, -71.5, 1.5, 0.3, 0], ['barrel', 5.5, -71.5, 1.5, 0, 0],
-    ['wheelbarrow', -6.5, -93, 1.5, 0.6, 0],
+    ['flagBlue', -4.8, -62, 2.4, 0, 0], ['flagBlue', 4.8, -62, 2.4, 0, 0],
+    ['crate', -5.5, -71.5, 1.7, 0.3, 0], ['barrel', 5.5, -71.5, 1.7, 0, 0],
+    ['wheelbarrow', -6.5, -93, 1.7, 0.6, 0],
   ];
   for (const [k, x, z, sc, r, br] of swBuildings) placeModel(k, x, z, sc, r, br, swY);
 
@@ -1335,13 +1337,13 @@ const state = {
 };
 
 const BUILDINGS = [
-  { id: 'market',     model: 'marketBlue',     name: 'Stormwind Auction',   icon: '⚖️', desc: 'Multiplies caravan, flight & loot gold', x: -16, z: -70, rot: 0,      lv: 1, baseCost: 110, income: 7,  zone: 'Stormwind', sc: 2.5 },
-  { id: 'tavern',     model: 'tavernBlue',     name: 'Blue Recluse Inn',    icon: '🍺', desc: '+4 Max Players, Rested XP & Inn gold',  x: -15, z: -79, rot: Math.PI,lv: 1, baseCost: 90,  income: 6,  zone: 'Stormwind', sc: 2.5 },
-  { id: 'blacksmith', model: 'blacksmithBlue', name: 'Stormwind Forge',     icon: '⚒️', desc: '+Bot ATK power & repair fees',          x:  15, z: -79, rot: Math.PI,lv: 1, baseCost: 120, income: 6,  zone: 'Stormwind', sc: 2.5 },
-  { id: 'flight',     model: 'towerBBlue',     name: 'Stormwind Gryphons',  icon: '🦅', desc: 'Flight Master (Lv2 unlocks Eastvale)',  x:  24, z: -74, rot: -0.7,   lv: 1, baseCost: 130, income: 7,  zone: 'Stormwind', sc: 2.5 },
-  { id: 'goldshire',  model: 'bLionsPride',    name: 'Lion\'s Pride Inn',   icon: '🦁', desc: 'Goldshire Lv 1-10 hub (+4 Players)',    x: -10, z:   5, rot: Math.PI+0.5, lv: 1, baseCost: 115, income: 8,  zone: 'Elwynn', sc: 1.15 },
-  { id: 'sentinel',   model: 'tavernYellow',   name: 'Sentinel Hill Inn',   icon: '🌾', desc: 'Westfall Lv 10-18 hub (+5 Players)',    x: -105,z:  42, rot: 0.4,    lv: 1, baseCost: 165, income: 10, zone: 'Westfall', sc: 2.6 },
-  { id: 'eastvale',   model: 'homeYellowB',    name: 'Eastvale Lodge',      icon: '🌲', desc: 'East Elwynn hub (+4 Players)',          x:  96, z:  14, rot: -0.5,   lv: 1, baseCost: 150, income: 9,  zone: 'Elwynn', sc: 2.5 },
+  { id: 'market',     model: 'marketBlue',     name: 'Stormwind Auction',   icon: '⚖️', desc: 'Multiplies caravan, flight & loot gold', x: -16, z: -70, rot: 0,      lv: 1, baseCost: 110, income: 7,  zone: 'Stormwind', sc: 3.8 },
+  { id: 'tavern',     model: 'tavernBlue',     name: 'Blue Recluse Inn',    icon: '🍺', desc: '+4 Max Players, Rested XP & Inn gold',  x: -15, z: -79, rot: Math.PI,lv: 1, baseCost: 90,  income: 6,  zone: 'Stormwind', sc: 3.8 },
+  { id: 'blacksmith', model: 'blacksmithBlue', name: 'Stormwind Forge',     icon: '⚒️', desc: '+Bot ATK power & repair fees',          x:  15, z: -79, rot: Math.PI,lv: 1, baseCost: 120, income: 6,  zone: 'Stormwind', sc: 3.8 },
+  { id: 'flight',     model: 'towerBBlue',     name: 'Stormwind Gryphons',  icon: '🦅', desc: 'Flight Master (Lv2 unlocks Eastvale)',  x:  24, z: -74, rot: -0.7,   lv: 1, baseCost: 130, income: 7,  zone: 'Stormwind', sc: 3.6 },
+  { id: 'goldshire',  model: 'bLionsPride',    name: 'Lion\'s Pride Inn',   icon: '🦁', desc: 'Goldshire Lv 1-10 hub (+4 Players)',    x: -10, z:   5, rot: Math.PI+0.5, lv: 1, baseCost: 115, income: 8,  zone: 'Elwynn', sc: 1.25 },
+  { id: 'sentinel',   model: 'tavernYellow',   name: 'Sentinel Hill Inn',   icon: '🌾', desc: 'Westfall Lv 10-18 hub (+5 Players)',    x: -105,z:  42, rot: 0.4,    lv: 1, baseCost: 165, income: 10, zone: 'Westfall', sc: 3.6 },
+  { id: 'eastvale',   model: 'homeYellowB',    name: 'Eastvale Lodge',      icon: '🌲', desc: 'East Elwynn hub (+4 Players)',          x:  96, z:  14, rot: -0.5,   lv: 1, baseCost: 150, income: 9,  zone: 'Elwynn', sc: 3.5 },
 ];
 
 function getBuilding(id) { return BUILDINGS.find(b => b.id === id); }
