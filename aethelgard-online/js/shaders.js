@@ -8,7 +8,7 @@ import {
   WORLD_SIZE, HALF_WORLD, WATER_Y,
   getTerrainHeight, getWaterMask, getRoadFactor, getStormwindAvenueFactor, getBiomeWeights,
   smoothstep, vnoise
-} from './world.js';
+} from './world.js?v=8';
 
 export const SUN_DIR = new THREE.Vector3(0.55, 0.58, 0.60).normalize();
 
@@ -353,7 +353,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
     uSunDir:     { value: SUN_DIR },
     uDepthTex:   { value: depthTex },
     uReflectTex: { value: reflectRT.texture },
-    uUsePlanar:  { value: 1.0 },
+    uUsePlanar:  { value: 0.0 },
     uTexMatrix:  { value: textureMatrix },
     uFogCol:     { value: new THREE.Color(0x9bc7ec) },
     uFogDens:    { value: 0.0022 },
@@ -391,7 +391,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
       float wn(vec2 p){
         vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
-        return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y);
+        return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
       }
 
       void main() {
@@ -470,7 +470,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
     `
   });
 
-  // Build PRUNED Water Geometry — ONLY keep quads that touch actual water (eliminates 75% dry-land overdraw!)
+  // Build PRUNED Water Geometry — ONLY keep quads that touch actual water (eliminates ~50% dry-land overdraw!)
   const W_SEGS = 96;
   const W_EXT = WORLD_SIZE + 80;
   const wStep = W_EXT / W_SEGS;
@@ -506,14 +506,16 @@ export function buildTerrainAndWater(scene, renderer, camera) {
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.position.y = WATER_Y;
   waterMesh.frustumCulled = false;
+  waterMesh.renderOrder = 2;
   scene.add(waterMesh);
 
-  let reflTick = 0;
+  let reflTick = 0, hasPlanar = false;
   function updatePlanarReflection(enablePlanar, skipObjects = []) {
-    waterUniforms.uUsePlanar.value = enablePlanar ? 1.0 : 0.0;
-    if (!enablePlanar) return;
+    if (!enablePlanar) { waterUniforms.uUsePlanar.value = 0.0; return; }
     reflTick++;
-    if (reflTick % 3 !== 0) return;
+    if (reflTick % 3 !== 0 && hasPlanar) return;
+    hasPlanar = true;
+    waterUniforms.uUsePlanar.value = 1.0;
 
     reflectCam.copy(camera);
     reflectCam.position.y = 2 * WATER_Y - camera.position.y;

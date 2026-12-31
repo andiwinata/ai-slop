@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ, BRIDGES, FLIGHT_NODES,
   getTerrainHeight, getWaterMask, getRoadFactor, getBiomeWeights, blockCircle, blockBox
-} from './world.js';
+} from './world.js?v=8';
 
 export const STATIC_MANIFEST = {
   // Custom Sculpted & UV-Textured Blender 4.0.2 Hero Landmarks & Props
