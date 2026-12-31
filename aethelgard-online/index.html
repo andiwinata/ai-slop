@@ -1238,7 +1238,7 @@ function buildEasternKingdoms() {
     scene.add(deck);
     // Low side parapets
     const alongX = br.w > br.d;
-    for (const s of (-1, 1)) {
+    for (const s of [-1, 1]) {
       const rail = new THREE.Mesh(
         new THREE.BoxGeometry(alongX ? br.w : 0.45, 0.75, alongX ? 0.45 : br.d),
         matWallSW
