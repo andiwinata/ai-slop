@@ -401,7 +401,7 @@ function getWaterMask(x, z) {
   let m = 0;
   // 1. Stormwind Interior Canal (z = -78, x = -105..-35)
   if (x > -106 && x < -34) {
-    m = Math.max(m, 1 - smoothstep(2.0, 3.3, Math.abs(z + 78)));
+    m = Math.max(m, 1 - smoothstep(2.5, 4.0, Math.abs(z + 78)));
   }
   // 2. Stormwind Moat under Valley of Heroes Bridge (strictly z = -47, x = -98..-32)
   if (x > -102 && x < -30) {
@@ -497,7 +497,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.20;
 sceneWrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -557,8 +557,8 @@ const skyMat = new THREE.ShaderMaterial({
 });
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(540, 28, 18), skyMat));
 
-scene.add(new THREE.HemisphereLight(0xdcf0ff, 0x455f36, 0.94));
-const sunLight = new THREE.DirectionalLight(0xfff0d2, 1.72);
+scene.add(new THREE.HemisphereLight(0xe4f3ff, 0x6b7c54, 1.22));
+const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.88);
 sunLight.position.copy(SUN_DIR).multiplyScalar(155);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
@@ -610,10 +610,8 @@ function createDetailTex(base, strokeA, strokeB, mode = 'grass') {
 }
 
 function createWorldSplatMap() {
-  const N = 512; // Fast startup + crisp bilinear splat interpolation
-  const c = document.createElement('canvas'); c.width = N; c.height = N;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(N, N);
+  const N = 512; // Exact RGBA DataTexture (zero Canvas2D premultiplied-alpha wipeout!)
+  const data = new Uint8Array(N * N * 4);
   for (let py = 0; py < N; py++) {
     for (let px = 0; px < N; px++) {
       const wx = (px / (N - 1) - 0.5) * WORLD_SIZE;
@@ -625,16 +623,17 @@ function createWorldSplatMap() {
       const inSW = 1 - smoothstep(35, 38, Math.max(Math.abs(wx + 70), Math.abs(wz + 92)));
       const swAve = inSW * getStormwindAvenueFactor(wx, wz);
 
-      img.data[idx + 0] = Math.round(westfall * 255);
-      img.data[idx + 1] = Math.round(road * 255);
-      img.data[idx + 2] = Math.round(inSW * 255);
-      img.data[idx + 3] = Math.round(swAve * 255);
+      data[idx + 0] = Math.round(westfall * 255);
+      data[idx + 1] = Math.round(road * 255);
+      data[idx + 2] = Math.round(inSW * 255);
+      data[idx + 3] = Math.round(swAve * 255);
     }
   }
-  ctx.putImageData(img, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
   tex.flipY = false; // Exact 1:1 alignment with vWorldPos.z!
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -649,9 +648,9 @@ function buildTerrainAndWater() {
 
   const splatTex  = createWorldSplatMap();
   const texGrass  = createDetailTex('#4a843b', 'rgba(108,162,64,0.45)', 'rgba(42,92,35,0.45)', 'grass');
-  const texDirt   = createDetailTex('#9a7b52', 'rgba(176,144,98,0.42)', 'rgba(102,78,52,0.45)', 'dirt');
-  const texCobble = createDetailTex('#6a7280', '#b8bec7', '#c8c4b8', 'cobble');
-  const texAvenue = createDetailTex('#3e4654', '#828c9c', '#98a1ae', 'avenue');
+  const texDirt   = createDetailTex('#a6875c', 'rgba(196,164,114,0.48)', 'rgba(116,88,58,0.45)', 'dirt');
+  const texCobble = createDetailTex('#737c8b', '#c2c8d1', '#d0ccc0', 'cobble');
+  const texAvenue = createDetailTex('#454e5d', '#8c96a6', '#a4adb9', 'avenue');
 
   const terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.90, metalness: 0.02 });
   terrainMat.onBeforeCompile = (shader) => {
@@ -695,9 +694,9 @@ function buildTerrainAndWater() {
         float macro = 0.86 + 0.28 * vnoise(vWorldPos.xz * 0.024 + vec2(4.2, 1.7));
         float micro = 0.92 + 0.16 * vnoise(vWorldPos.xz * 0.19);
 
-        // Elwynn Forest emerald -> Westfall golden wheat plains
+        // Elwynn Forest emerald -> Westfall golden autumn plains
         vec3 elwynn   = grassBase * vec3(1.00, 1.08, 0.90);
-        vec3 westfall = mix(grassBase * vec3(1.72, 1.24, 0.56), dirtCol * vec3(1.26, 1.02, 0.66), 0.36);
+        vec3 westfall = mix(grassBase * vec3(1.88, 1.38, 0.58), dirtCol * vec3(1.32, 1.06, 0.62), 0.42);
         vec3 col = mix(elwynn, westfall, splat.r);
 
         // Steep mountain cliffs expose painted mountain rock!
@@ -708,10 +707,14 @@ function buildTerrainAndWater() {
         float shore = 1.0 - smoothstep(-0.2, 0.75, vWorldPos.y);
         col = mix(col, dirtCol * vec3(1.18, 1.08, 0.86), shore * 0.76);
 
-        // Smooth spline roads across Elwynn & Westfall
-        col = mix(col, dirtCol * vec3(1.08, 0.99, 0.88), splat.g * 0.92);
+        // Crisp curved WoW spline roads across Elwynn & Westfall (subtle darker edge border + warm sandstone dirt center)
+        float roadMask = smoothstep(0.06, 0.78, splat.g);
+        float roadEdge = smoothstep(0.02, 0.35, splat.g) * (1.0 - roadMask);
+        vec3 roadCol = mix(dirtCol * vec3(1.24, 1.08, 0.84), cobbleCol * vec3(1.02, 0.98, 0.90), 0.18);
+        col = mix(col, dirtCol * vec3(0.78, 0.66, 0.48), roadEdge * 0.55);
+        col = mix(col, roadCol, roadMask * 0.96);
 
-        // Stormwind stone districts + darker structured cobblestone avenues
+        // Stormwind wall-to-wall stone districts + darker structured cobblestone avenues
         vec3 swGround = mix(cobbleCol, aveCol, splat.a);
         col = mix(col, swGround, splat.b);
 
@@ -999,8 +1002,23 @@ const CHAR_MANIFEST = {
   SkelWarrior: './assets/characters/Skeleton_Warrior.glb',
 };
 
-function prepShadows(root, cast = true) {
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = cast; o.receiveShadow = true; } });
+function prepShadows(root, cast = true, brightenStatic = false) {
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = cast; o.receiveShadow = true;
+      if (brightenStatic && o.material) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m.metalness !== undefined) m.metalness = Math.min(0.14, m.metalness);
+          if (m.roughness !== undefined) m.roughness = Math.max(0.72, m.roughness);
+          if (m.color && !m.map) {
+            const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
+            if (lum < 0.22) m.color.lerp(new THREE.Color(0x8a7258), 0.32);
+          }
+        }
+      }
+    }
+  });
 }
 
 async function loadAllAssets() {
@@ -1017,14 +1035,24 @@ async function loadAllAssets() {
     ...staticEntries.map(([key, url]) =>
       loader.loadAsync(url).then((gltf) => {
         const noCast = ['qCrate','qBarrel','qFence','qBench','qHay','qBanner','bLamp','tFlower','tBush','tBushB','qWheat'].includes(key);
-        prepShadows(gltf.scene, !noCast);
-        MODELS[key] = gltf.scene; loaded++;
+        const isQuatVillage = url.includes('/quaternius/village/') || url.includes('/quaternius/animals/');
+        prepShadows(gltf.scene, !noCast, isQuatVillage);
+        let rootObj = gltf.scene;
+        if (key === 'aWolf' || key === 'aHorse' || key === 'aDeer') {
+          const wrap = new THREE.Group();
+          gltf.scene.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(gltf.scene);
+          if (isFinite(box.min.y)) gltf.scene.position.y -= box.min.y;
+          wrap.add(gltf.scene);
+          rootObj = wrap;
+        }
+        MODELS[key] = rootObj; loaded++;
         updateBar('Loading Quaternius 3D buildings & branching trees');
       })
     ),
     ...charEntries.map(([key, url]) =>
       loader.loadAsync(url).then((gltf) => {
-        prepShadows(gltf.scene, true);
+        prepShadows(gltf.scene, true, false);
         CHAR_ASSETS[key] = { scene: gltf.scene, animations: gltf.animations }; loaded++;
         updateBar('Loading animated 3D heroes & enemies');
       })
@@ -1185,7 +1213,7 @@ function buildWorld() {
     // Goldshire (-8, 12) — Blacksmith, Stable + Horse, Cottages, Well, Lamps!
     ['qForge',    3,   9, 2.1, -1.1, 3.4],
     ['qStable', -20,  16, 2.1,  0.6, 3.2],
-    ['aHorse',  -18,  21, 0.36, 0.8, 0, getTerrainHeight(-18, 21) + 0.36],
+    ['aHorse',  -18,  21, 0.30, 0.8, 0],
     ['qHouseA',   2,  21, 2.1, -0.8, 2.6],
     ['qHouseC', -18,   4, 2.1,  0.4, 2.6],
     ['qWell',    -3,  15, 2.4,  0,   1.8],
@@ -1223,7 +1251,7 @@ function buildWorld() {
     ['qHouseB',  124,  20, 2.1, 0.5, 2.6],
     ['qHouseC',  134,  20, 2.1, -1.1, 2.6],
     ['qCart',    126,  14, 2.2, 0.2, 0],
-    ['aHorse',   120,  18, 0.36, -0.6, 0, getTerrainHeight(120, 18) + 0.36],
+    ['aHorse',   120,  18, 0.30, -0.6, 0],
 
     // Forest's Edge & Westbrook Garrison (-50, 24) guarding the Westfall Bridge!
     ['qWatchRTS', -50,  17, 4.4, 0.4, 2.8],
@@ -1286,7 +1314,7 @@ function buildWorld() {
 
   // Ambient Elwynn Forest Wildlife (Real Quaternius Deer!)
   for (const [dx, dz] of [[42,-12],[18,44],[78,-6],[54,-18],[-28,-4]]) {
-    placeModel('aDeer', dx, dz, 0.34, dx, 0, getTerrainHeight(dx, dz) + 0.34);
+    placeModel('aDeer', dx, dz, 0.30, dx, 0);
   }
 
   // =========================================================================
@@ -1442,7 +1470,7 @@ const MONSTERS = [];
 let monsterIdSeq = 1;
 function spawnMonster(kind, homeX, homeZ, flightKey) {
   const cfg = {
-    wolf:     { name: 'Timber Wolf',      type: 'quat',    model: 'aWolf',        scale: 0.36, yOff: 0.36, flip: false, lv: 2,  maxHp: 46,  atk: 5,  xp: 26,  gold: 12 },
+    wolf:     { name: 'Timber Wolf',      type: 'quat',    model: 'aWolf',        scale: 0.34, yOff: 0,    flip: false, lv: 2,  maxHp: 46,  atk: 5,  xp: 26,  gold: 12 },
     kobold:   { name: 'Kobold Miner',     type: 'skel',    asset: 'SkelMinion',   scale: 0.72, yOff: 0,    flip: false, lv: 5,  maxHp: 65,  atk: 7,  xp: 38,  gold: 18 },
     defias:   { name: 'Defias Cutpurse',  type: 'skel',    asset: 'SkelWarrior',  scale: 0.80, yOff: 0,    flip: false, lv: 7,  maxHp: 88,  atk: 9,  xp: 50,  gold: 26 },
     gnoll:    { name: 'Riverpaw Gnoll',   type: 'skel',    asset: 'SkelWarrior',  scale: 0.88, yOff: 0,    flip: false, lv: 9,  maxHp: 112, atk: 11, xp: 64,  gold: 34 },
