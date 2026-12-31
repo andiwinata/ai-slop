@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>WoW: Forever · Living Azeroth 3D</title>
 <meta name="theme-color" content="#0b1220" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚔️</text></svg>" />
 <script type="importmap">
 {
   "imports": {
@@ -342,10 +343,10 @@ const BRIDGES = [
   { x: 0,   z: -80, w: 6.0, d: 6.5, y: 1.65 }, // Stormwind Canal Center Bridge
   { x: -13, z: -80, w: 5.0, d: 6.5, y: 1.65 }, // Stormwind Canal West Bridge
   { x:  13, z: -80, w: 5.0, d: 6.5, y: 1.65 }, // Stormwind Canal East Bridge
-  { x: 0,   z: -56, w: 7.5, d: 9.0, y: 1.10 }, // Valley of Heroes Entrance Bridge
-  { x: -62, z:  16, w: 9.5, d: 6.5, y: 0.55 }, // Elwynn -> Westfall River Bridge
-  { x: 0,   z:  76, w: 7.0, d: 9.5, y: 0.55 }, // Elwynn -> Duskwood River Bridge
-  { x: 96,  z:  34, w: 9.5, d: 6.5, y: 0.65 }, // Lakeshire Bridge over Lake Everstill
+  { x: 0,   z: -56, w: 7.5, d: 9.5, y: 1.45 }, // Valley of Heroes Entrance Bridge
+  { x: -62, z:  16, w: 10.5, d: 6.5, y: 1.20 }, // Elwynn -> Westfall River Bridge
+  { x: 0,   z:  76, w: 7.0, d: 10.5, y: 1.20 }, // Elwynn -> Duskwood River Bridge
+  { x: 96,  z:  34, w: 10.5, d: 6.5, y: 1.25 }, // Lakeshire Bridge over Lake Everstill
 ];
 
 function distToSeg(px, pz, x1, z1, x2, z2) {
@@ -403,10 +404,9 @@ function isOnBridge(x, z) {
 
 // Shared Height Function (Terrain Mesh + Buildings + Trees + Bots all query this!)
 function getTerrainHeight(x, z) {
-  // Check bridge decks first for unit walking height
   const water = getWaterMask(x, z);
-  // Base gentle rolling WoW terrain
-  let h = (fbm(x * 0.015 + 10, z * 0.015 + 10) - 0.48) * 6.5;
+  // Base gentle rolling WoW terrain safely above water level
+  let h = 1.65 + (fbm(x * 0.015 + 10, z * 0.015 + 10) - 0.45) * 4.2;
 
   // Flatten Stormwind City Plateau (0, -92) cleanly at y = 1.4
   const swDist = Math.max(Math.abs(x), Math.abs(z + 92));
@@ -417,16 +417,16 @@ function getTerrainHeight(x, z) {
   const ifFlat = 1 - smoothstep(24, 38, Math.hypot(x - 112, z + 108));
   h = h * (1 - ifFlat) + 3.2 * ifFlat;
 
-  // Flatten key Villages so buildings sit level
+  // Flatten key Villages so buildings sit level above water
   const towns = [
-    [0, 8, 12, 0.7],        // Goldshire
-    [46, -34, 10, 1.1],     // Northshire
-    [-116, 42, 14, 1.4],    // Sentinel Hill
-    [-94, -4, 11, 0.9],     // Saldean's Farm
-    [-132, 92, 13, 0.8],    // Moonbrook
-    [28, 122, 13, 0.7],     // Darkshire
-    [-28, 124, 13, 0.7],    // Raven Hill
-    [114, 38, 13, 1.0],     // Lakeshire
+    [0, 8, 12, 1.15],       // Goldshire
+    [46, -34, 10, 1.35],    // Northshire
+    [-116, 42, 14, 1.75],   // Sentinel Hill
+    [-94, -4, 11, 1.35],    // Saldean's Farm
+    [-132, 92, 13, 1.20],   // Moonbrook
+    [28, 122, 13, 1.15],    // Darkshire
+    [-28, 124, 13, 1.15],   // Raven Hill
+    [114, 38, 13, 1.35],    // Lakeshire
   ];
   for (const [tx, tz, tr, th] of towns) {
     const f = 1 - smoothstep(tr, tr + 10, Math.hypot(x - tx, z - tz));
@@ -438,7 +438,10 @@ function getTerrainHeight(x, z) {
   const northMount = smoothstep(-95, -155, z) * 9.0;
   h += redridgeRise * (1 - smoothstep(12, 22, Math.hypot(x - 114, z - 38)) * 0.7) + northMount * (1 - ifFlat);
 
-  // Carve Riverbeds, Lakes & Stormwind Canal below water level (-0.25)
+  // Guarantee dry land stays well above water plane (-0.25) before carving rivers/lakes
+  h = Math.max(0.65, h);
+
+  // Carve Riverbeds, Lakes & Stormwind Canal cleanly below water level (-0.25)
   if (water > 0.01) {
     h = h * (1 - water) + (-2.1) * water;
   }
@@ -789,33 +792,35 @@ function buildSculptedTerrainAndWater() {
       uniform float uFogDens;
       varying vec3 vWorldPos;
 
-      float wave(vec2 p, float t) {
-        return sin(p.x * 0.7 + t * 1.9) * cos(p.y * 0.65 - t * 1.4) * 0.5 +
-               sin((p.x + p.y) * 1.15 - t * 2.6) * 0.25;
+      float hash21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float wnoise(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f*f*(3.0 - 2.0*f);
+        return mix(mix(hash21(i), hash21(i+vec2(1,0)), f.x), mix(hash21(i+vec2(0,1)), hash21(i+vec2(1,1)), f.x), f.y);
       }
       void main() {
         vec2 p = vWorldPos.xz;
-        float w1 = wave(p, uTime);
-        float w2 = wave(p * 1.7 + 4.3, -uTime * 1.1);
-        vec3 n = normalize(vec3((w1 - w2) * 0.14, 1.0, (w1 + w2) * 0.14));
+        float n1 = wnoise(p * 0.24 + vec2(uTime * 0.45, uTime * 0.22));
+        float n2 = wnoise(p * 0.52 - vec2(uTime * 0.30, -uTime * 0.38));
+        float n3 = wnoise(p * 1.15 + vec2(-uTime * 0.55, uTime * 0.42));
+        float h = n1 * 0.5 + n2 * 0.35 + n3 * 0.15;
+        vec3 n = normalize(vec3((n1 - n2) * 0.22, 1.0, (n2 - n3) * 0.22));
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.0);
+        float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 2.8);
 
-        vec3 col = mix(uDeepCol, uShalCol, 0.45 + 0.35 * w1);
-        // Sky reflection + sparkling sun specular
-        col = mix(col, vec3(0.75, 0.90, 1.0), fresnel * 0.55);
+        vec3 col = mix(uDeepCol, uShalCol, clamp(h * 1.15, 0.0, 1.0));
+        col = mix(col, vec3(0.76, 0.91, 1.0), fresnel * 0.58);
         vec3 halfV = normalize(normalize(uSunDir) + viewDir);
-        float spec = pow(max(dot(n, halfV), 0.0), 64.0);
-        col += vec3(1.0, 0.97, 0.86) * spec * 1.1;
-        // Subtle foam crests
-        float foam = smoothstep(0.58, 0.74, w1 + w2 * 0.6);
-        col = mix(col, vec3(0.92, 0.98, 1.0), foam * 0.45);
+        float spec = pow(max(dot(n, halfV), 0.0), 72.0);
+        col += vec3(1.0, 0.97, 0.85) * spec * 1.25;
+        // Organic wind-rippled shimmer streaks (no dot pattern)
+        float shimmer = smoothstep(0.68, 0.86, n2 * 0.6 + n3 * 0.5);
+        col = mix(col, vec3(0.88, 0.97, 1.0), shimmer * 0.28);
 
-        // Match scene exponential fog
         float dist = length(cameraPosition - vWorldPos);
         float fogF = 1.0 - exp(-uFogDens * uFogDens * dist * dist);
         col = mix(col, uFogCol, clamp(fogF, 0.0, 1.0));
-        gl_FragColor = vec4(col, 0.86);
+        gl_FragColor = vec4(col, 0.88);
       }
     `
   });
