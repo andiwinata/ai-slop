@@ -360,14 +360,14 @@ import {
   getTerrainHeight, getWalkHeight, getWaterMask, isOnBridge, getZoneNameAt,
   initNavGrid, worldToGrid, gridToWorld, navGet, blockCircle,
   isPointBlocked, resolveCollision, clampWalkablePos, findNearestWalkableCell, findPath
-} from './js/world.js?v=13';
+} from './js/world.js?v=14';
 import {
   SUN_DIR, createSkyDome, buildHorizonBackdrop, buildTerrainAndWater,
   createDayNightController, buildInstancedGrass, buildAtmosphereParticles
-} from './js/shaders.js?v=13';
+} from './js/shaders.js?v=14';
 import {
   STATIC_MANIFEST, createGryphonInstance, registerBuildingOBB, buildEasternKingdomsWorld
-} from './js/worldBuilder.js?v=13';
+} from './js/worldBuilder.js?v=14';
 
 // =========================================================================
 // 1. THREE.JS RENDERER, SCENE, LIGHTING & CAMERA
@@ -515,15 +515,19 @@ async function loadAllAssets() {
   ]);
 }
 
+const cfGlowGeo = new THREE.CircleGeometry(3.2, 16);
+cfGlowGeo.rotateX(-Math.PI / 2);
 function createCampfireInstance() {
   const wrap = new THREE.Group();
   const model = MODELS.qBonfire.clone();
   model.scale.setScalar(3.2);
   wrap.add(model);
-  const light = new THREE.PointLight(0xff8c2b, 3.2, 14);
-  light.position.y = 1.0;
-  wrap.add(light);
-  wrap.userData = { model, light };
+  const glow = new THREE.Mesh(cfGlowGeo, new THREE.MeshBasicMaterial({
+    color: 0xff8c2b, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  glow.position.y = 0.08;
+  wrap.add(glow);
+  wrap.userData = { model, glow };
   return wrap;
 }
 
@@ -1602,9 +1606,10 @@ function updateVisibilityAndShadows() {
   for (let i = 0; i < floraChunksRef.length; i++) {
     const fc = floraChunksRef[i];
     const d2 = (fc.userData.cx - camPos.x) ** 2 + (fc.userData.cz - camPos.z) ** 2;
-    const lim = ((fc.userData.maxDist || 115) * floraScale) ** 2;
-    if (d2 > lim) { fc.visible = false; continue; }
-    tmpSphere.center.set(fc.userData.cx, 2, fc.userData.cz);
+    const baseDist = fc.userData.maxDist || 115;
+    const effDist = baseDist >= 250 ? Math.max(230, baseDist * (state.highGfx ? 1.0 : 0.85)) : baseDist * floraScale;
+    if (d2 > effDist * effDist) { fc.visible = false; continue; }
+    tmpSphere.center.set(fc.userData.cx, 4, fc.userData.cz);
     tmpSphere.radius = fc.userData.radius;
     fc.visible = frustum.intersectsSphere(tmpSphere);
   }
@@ -1825,7 +1830,7 @@ function updateSimulation(dt) {
         gm.emissiveIntensity = gm.name.includes('Lamp') ? (0.75 + dn.lampGlow * 1.45) : (0.35 + dn.lampGlow * 1.15);
       }
     }
-    if (updateStreetLightsRef) updateStreetLightsRef(camera.position, dn.lampGlow, simClock);
+    if (updateStreetLightsRef) updateStreetLightsRef(camera.position, dn.lampGlow, simClock, state.highGfx);
   }
 
   skyMat.uniforms.uTime.value = simClock;
@@ -1844,7 +1849,7 @@ function updateSimulation(dt) {
 
   for (let i = state.campfires.length - 1; i >= 0; i--) {
     const cf = state.campfires[i]; cf.life -= sdt;
-    cf.mesh.userData.light.intensity = 2.8 + Math.sin(simClock * 15 + cf.id) * 0.85;
+    if (cf.mesh.userData.glow) cf.mesh.userData.glow.material.opacity = 0.34 + Math.sin(simClock * 15 + cf.id) * 0.12;
     if (cf.life <= 0) { scene.remove(cf.mesh); state.campfires.splice(i, 1); }
   }
 
@@ -2961,6 +2966,7 @@ async function boot() {
       players: BOTS.length, npcs: NPCS.length, monsters: MONSTERS.length,
       visibleTotal: state.visibleCount, visibleRigged: state.visibleRigged, visibleInstanced: state.visibleInstanced,
       camMode: state.camMode, timeMode: state.timeMode, cleanHud: state.cleanHud,
+      drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       focusName: state.focusTarget?.ref?.name || null,
       insideBuildings: BOTS.filter(b => b.state !== 'FLYING' && isPointBlocked(b.x, b.z, 0.25)).length +
                        NPCS.filter(n => isPointBlocked(n.x, n.z, 0.25)).length,
@@ -2975,15 +2981,40 @@ async function boot() {
     setCam: (px, py, pz, tx, ty, tz) => { exitCameraFollow(false); camAnim = null; camera.position.set(px, py, pz); controls.target.set(tx, ty, tz); controls.update(); },
   };
 
+  // Optional Shareable URL View Presets (?gfx=eco, ?time=sunset|night|day|auto, ?loc=cathedral, ?cam=third|fpv, ?hud=clean, ?view=px,py,pz,tx,ty,tz)
+  const qs = new URLSearchParams(window.location.search);
+  if (qs.get('gfx') === 'eco') {
+    state.highGfx = false;
+    document.getElementById('gfxBtn').textContent = 'Eco';
+    renderer.setPixelRatio(1);
+    renderer.shadowMap.enabled = false;
+    sunLight.castShadow = false;
+    if (grassSys) grassSys.grassUniforms.uMaxDist.value = 46.0;
+  }
+  if (qs.get('time')) setTimeMode(qs.get('time'));
+  if (qs.get('loc')) window.__WOW_DEBUG__.flyToLoc(qs.get('loc'));
+  if (qs.get('view')) {
+    const nums = qs.get('view').split(',').map(Number);
+    if (nums.length === 6 && nums.every(Number.isFinite)) window.__WOW_DEBUG__.setCam(...nums);
+  }
+  if (qs.get('cam') === 'third') window.__WOW_DEBUG__.enterThirdPersonByIdx(0);
+  else if (qs.get('cam') === 'fpv') window.__WOW_DEBUG__.enterFirstPersonByIdx(0);
+  if (qs.get('hud') === 'clean') setCleanHud(true);
+
   updateHUD();
   pushChat('World', 'WoW: Forever', '6-District Stormwind & 720m Eastern Kingdoms live! Click any hero for 1st/3rd Person · Toggle Day/Sunset/Night!');
   document.getElementById('loader').classList.add('hide');
 
   let lastT = performance.now(), lastDrawT = 0, hudT = 0, avgFrameMs = 20;
-  const reflSkip = [...clutterChunksRef, ...floraChunksRef, ...(grassSys ? grassSys.grassChunks : [])];
+  // Keep GPU-instanced Stormwind buildings & trees IN planar reflections; skip fine grass/bushes!
+  const reflSkip = [
+    ...clutterChunksRef,
+    ...floraChunksRef.filter(fc => (fc.userData.maxDist || 0) < 200),
+    ...(grassSys ? grassSys.grassChunks : []),
+  ];
   function animate(now) {
     requestAnimationFrame(animate);
-    if (!state.highGfx && now - lastDrawT < 32) return; // Smooth 30fps pacing in Eco mode!
+    if (!state.highGfx && now - lastDrawT < 45) return; // Smooth ~22fps pacing in Eco mode keeps UI & mobile battery cool!
     lastDrawT = now;
     const rawMs = Math.max(1, now - lastT);
     avgFrameMs = avgFrameMs * 0.88 + Math.min(250, rawMs) * 0.12;
