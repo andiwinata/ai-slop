@@ -1921,25 +1921,33 @@ document.getElementById('labelsBtn').onclick = (e) => {
   e.currentTarget.classList.toggle('active', state.showLabels);
 };
 document.getElementById('gryphonCamBtn').onclick = (e) => {
-  const flier = BOTS.find(b => b.state === 'FLYING');
+  let flier = BOTS.find(b => b.state === 'FLYING');
   if (!flier) {
     const cand = BOTS.find(b => b.state !== 'FLYING');
     if (cand) {
       const dests = ['ironforge', 'menethil', 'sentinel', 'thelsamar', 'eastvale'];
       const dKey = dests[Math.floor(Math.random() * dests.length)];
       const fn = FLIGHT_NODES[dKey];
-      cand.flight = { startNode: FLIGHT_NODES.stormwind, destNode: fn, t: 0, dur: 11, afterState: 'IDLE', afterGoal: 'Landed!', afterX: fn.x, afterZ: fn.z };
-      cand.x = FLIGHT_NODES.stormwind.x; cand.z = FLIGHT_NODES.stormwind.z;
+      cand.flight = { startNode: FLIGHT_NODES.stormwind, destNode: fn, t: 1.2, dur: 12, afterState: 'IDLE', afterGoal: 'Landed!', afterX: fn.x, afterZ: fn.z };
+      const u = 0.12;
+      cand.x = FLIGHT_NODES.stormwind.x + (fn.x - FLIGHT_NODES.stormwind.x) * u;
+      cand.z = FLIGHT_NODES.stormwind.z + (fn.z - FLIGHT_NODES.stormwind.z) * u;
+      cand.y = 20;
+      cand.rot = Math.atan2(fn.x - FLIGHT_NODES.stormwind.x, fn.z - FLIGHT_NODES.stormwind.z);
       mountGryphon(cand);
-      state.gryphonCam = true; state.followBotId = cand.id;
-      e.currentTarget.classList.add('active');
+      flier = cand;
       showToast(`🦅 Riding Armored Gryphon to ${fn.name}!`);
     }
-    return;
   }
+  if (!flier) return;
   state.gryphonCam = !state.gryphonCam;
   state.followBotId = state.gryphonCam ? flier.id : null;
   e.currentTarget.classList.toggle('active', state.gryphonCam);
+  if (state.gryphonCam) {
+    camAnim = null;
+    controls.target.set(flier.x, flier.y + 0.5, flier.z);
+    camera.position.set(flier.x - Math.sin(flier.rot) * 10.5 + 3.0, flier.y + 4.2, flier.z - Math.cos(flier.rot) * 10.5);
+  }
 };
 document.getElementById('festivalBtn').onclick = () => {
   if (state.festivalTimer > 0) return showToast('Darkmoon Festival already active!');

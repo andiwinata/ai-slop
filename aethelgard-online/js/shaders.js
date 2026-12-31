@@ -362,6 +362,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
   const waterMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    side: THREE.DoubleSide,
     uniforms: waterUniforms,
     vertexShader: `
       uniform float uTime;
@@ -394,19 +395,19 @@ export function buildTerrainAndWater(scene, renderer, camera) {
       }
 
       void main() {
-        vec2 mapUV = vWorldPos.xz / ${WORLD_SIZE.toFixed(1)} + 0.5;
+        vec2 mapUV = clamp(vWorldPos.xz / ${WORLD_SIZE.toFixed(1)} + 0.5, vec2(0.001), vec2(0.999));
         vec4 dInfo = texture2D(uDepthTex, mapUV);
         float depth = dInfo.r;
         float marsh = dInfo.g;
         float ice   = dInfo.b;
 
-        // Fast 3-layer animated wave perturbation (6x faster than nested FBM!)
+        // Multi-directional silky wave normals (Rapid-Tide style!)
         vec2 p = vWorldPos.xz;
-        float w1 = wn(p * 0.26 + vec2(uTime * 0.34, uTime * 0.22));
-        float w2 = wn(p * 0.58 + vec2(-uTime * 0.28, uTime * 0.38) + 7.3);
-        float w3 = wn(p * 1.25 + vec2(uTime * 0.45, -uTime * 0.32) + 19.1);
-        float nx = (w1 - 0.5) * 0.22 + (w2 - 0.5) * 0.16 + sin(p.x * 0.45 + uTime * 1.6) * 0.05;
-        float nz = (w2 - 0.5) * 0.22 + (w3 - 0.5) * 0.14 + cos(p.z * 0.42 - uTime * 1.4) * 0.05;
+        float w1 = wn(p * 0.24 + vec2(uTime * 0.34, uTime * 0.22));
+        float w2 = wn(p * 0.54 + vec2(-uTime * 0.28, uTime * 0.38) + 7.3);
+        float w3 = wn(p * 1.18 + vec2(uTime * 0.45, -uTime * 0.32) + 19.1);
+        float nx = (w1 - 0.5) * 0.24 + (w2 - 0.5) * 0.16 + sin(p.x * 0.45 + uTime * 1.6) * 0.05;
+        float nz = (w2 - 0.5) * 0.24 + (w3 - 0.5) * 0.14 + cos(p.z * 0.42 - uTime * 1.4) * 0.05;
         vec3 N = normalize(vec3(nx, 1.0, nz));
 
         vec3 V = normalize(cameraPosition - vWorldPos);
@@ -416,21 +417,21 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         // Rapid-Tide Beer-Lambert Palette: translucent emerald-turquoise shallows -> cerulean-teal -> deep navy-teal!
         vec3 shallowCol = vec3(0.14, 0.72, 0.66);
         vec3 midCol     = vec3(0.06, 0.43, 0.52);
-        vec3 deepCol    = vec3(0.035, 0.21, 0.33);
-        shallowCol = mix(shallowCol, vec3(0.16, 0.52, 0.44), marsh * 0.65);
-        midCol     = mix(midCol,     vec3(0.07, 0.32, 0.28), marsh * 0.60);
+        vec3 deepCol    = vec3(0.035, 0.22, 0.34);
+        shallowCol = mix(shallowCol, vec3(0.15, 0.54, 0.46), marsh * 0.55);
+        midCol     = mix(midCol,     vec3(0.07, 0.34, 0.30), marsh * 0.50);
         shallowCol = mix(shallowCol, vec3(0.42, 0.78, 0.92), ice * 0.65);
         midCol     = mix(midCol,     vec3(0.18, 0.50, 0.74), ice * 0.55);
 
-        vec3 waterCol = mix(shallowCol, midCol, smoothstep(0.05, 0.46, depth));
-        waterCol = mix(waterCol, deepCol, smoothstep(0.42, 0.92, depth));
-        waterCol += vec3(0.07, 0.17, 0.15) * (w1 * 0.6 + w2 * 0.4 - 0.45) * (1.0 - smoothstep(0.0, 0.52, depth));
+        vec3 waterCol = mix(shallowCol, midCol, smoothstep(0.04, 0.42, depth));
+        waterCol = mix(waterCol, deepCol, smoothstep(0.38, 0.88, depth));
+        waterCol += vec3(0.07, 0.18, 0.16) * (w1 * 0.6 + w2 * 0.4 - 0.45) * (1.0 - smoothstep(0.0, 0.52, depth));
 
         // Silky Sky + Drifting Cloud reflection (used on Eco & blended smoothly with Planar on High!)
         float rh = clamp(R.y, 0.0, 1.0);
-        vec3 skyRefl = mix(vec3(0.84, 0.93, 1.0), vec3(0.24, 0.56, 0.88), smoothstep(0.0, 0.55, rh));
-        float rc = wn(R.xz / (max(R.y, 0.08) + 0.24) * 1.45 + vec2(uTime * 0.012, uTime * 0.005));
-        skyRefl = mix(skyRefl, vec3(1.0, 0.99, 0.96), smoothstep(0.48, 0.78, rc) * 0.65);
+        vec3 skyRefl = mix(vec3(0.84, 0.93, 1.0), vec3(0.22, 0.56, 0.88), smoothstep(0.0, 0.55, rh));
+        float rc = wn(R.xz / (max(R.y, 0.12) + 0.24) * 1.45 + vec2(uTime * 0.012, uTime * 0.005));
+        skyRefl = mix(skyRefl, vec3(1.0, 0.99, 0.96), smoothstep(0.46, 0.78, rc) * 0.68);
 
         vec3 reflCol = skyRefl;
         if (uUsePlanar > 0.5 && vReflectUv.w > 0.001) {
@@ -441,24 +442,28 @@ export function buildTerrainAndWater(scene, renderer, camera) {
           reflCol = mix(skyRefl, planar, valid * 0.86);
         }
 
-        // Schlick Fresnel + Crisp Rapid-Tide Sun-Glint Sparkles!
-        float NdotV = max(dot(N, V), 0.0);
-        float fresnel = 0.06 + 0.86 * pow(1.0 - NdotV, 3.6);
-        vec3 col = mix(waterCol, reflCol, fresnel * 0.85);
+        // Schlick Fresnel + Crisp Rapid-Tide Sun-Glint Sparkles (NaN-safe pow bases!)
+        float NdotV = clamp(dot(N, V), 0.0, 1.0);
+        float omv = max(1.0 - NdotV, 0.0001);
+        float fresnel = 0.08 + 0.82 * (omv * omv * omv * sqrt(omv));
+        vec3 col = mix(waterCol, reflCol, fresnel * 0.78);
 
         vec3 H = normalize(L + V);
-        float NdotH = max(dot(N, H), 0.0);
-        col += vec3(1.0, 0.98, 0.90) * (pow(NdotH, 300.0) * 1.65 + pow(NdotH, 48.0) * 0.24);
+        float NdotH = max(dot(N, H), 0.0001);
+        float specSharp = pow(NdotH, 240.0) * 1.55;
+        float specSoft  = pow(NdotH, 42.0) * 0.24;
+        col += vec3(1.0, 0.98, 0.90) * (specSharp + specSoft);
 
         // Soft feathered shoreline foam hugging sand & rocks (zero polka dots!)
         float foamN = w1 * 0.6 + w2 * 0.4;
-        float shoreBand = (1.0 - smoothstep(0.0, 0.14 + foamN * 0.09, depth)) * smoothstep(0.0, 0.025, depth);
-        float foam = smoothstep(0.32, 0.72, shoreBand + foamN * 0.25 * shoreBand);
-        col = mix(col, vec3(0.91, 0.97, 0.99), foam * 0.72);
+        float shoreBand = (1.0 - smoothstep(0.0, 0.14 + foamN * 0.09, depth)) * smoothstep(0.0, 0.02, depth);
+        float foam = smoothstep(0.28, 0.70, shoreBand + foamN * 0.26 * shoreBand);
+        col = mix(col, vec3(0.92, 0.98, 1.0), foam * 0.76);
 
-        float alpha = clamp(0.46 + smoothstep(0.0, 0.45, depth) * 0.46 + fresnel * 0.22 + foam * 0.25, 0.42, 0.96);
+        float alpha = clamp(0.56 + smoothstep(0.0, 0.42, depth) * 0.38 + fresnel * 0.18 + foam * 0.24, 0.52, 0.96);
         float dist = length(cameraPosition - vWorldPos);
-        float fogF = 1.0 - exp(-pow(dist * uFogDens, 2.0));
+        float fd = dist * uFogDens;
+        float fogF = 1.0 - exp(-(fd * fd));
         col = mix(col, uFogCol, clamp(fogF, 0.0, 1.0));
         gl_FragColor = vec4(col, alpha);
       }
@@ -500,6 +505,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
 
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.position.y = WATER_Y;
+  waterMesh.frustumCulled = false;
   scene.add(waterMesh);
 
   let reflTick = 0;
