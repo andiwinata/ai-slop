@@ -106,17 +106,17 @@ export function createSkyDome(scene) {
 // 2. 360° DISTANT MOUNTAIN RANGE & ENDLESS GREAT SEA HORIZON BACKDROP!
 // -------------------------------------------------------------------------
 export function buildHorizonBackdrop(scene) {
-  // Sculpted Mountain Ring encircling North (snowy alpine peaks), East & South (misty ridges)!
-  // Western arc (x < -120) dips seamlessly beneath the ocean so Stormwind & Menethil overlook endless sea!
-  const RAD_SEGS = 120, RING_SEGS = 4;
+  // Dramatic 360° WoW Mountain Panorama encircling North (snowy alpine peaks), East & South!
+  // Western arc dips seamlessly below the Great Sea so Stormwind Harbor & Westfall overlook endless sunset ocean!
+  const RAD_SEGS = 128, RING_SEGS = 4;
   const pos = [], col = [], idx = [];
-  const rBands = [368, 435, 520, 625, 730];
-  const hScale = [0.0, 0.52, 1.0, 0.68, 0.0];
+  const rBands = [382, 458, 550, 660, 780];
+  const hScale = [0.0, 0.56, 1.0, 0.70, 0.0];
 
-  const cFoot = new THREE.Color(0x4e6644);
-  const cRock = new THREE.Color(0x6c727c);
-  const cSnow = new THREE.Color(0xeaf2fa);
-  const cWarm = new THREE.Color(0x887452);
+  const cFoot = new THREE.Color(0x3f5e3e);
+  const cRock = new THREE.Color(0x5e697a);
+  const cSnow = new THREE.Color(0xf0f6ff);
+  const cWarm = new THREE.Color(0x8a7554);
   const tmpC  = new THREE.Color();
 
   for (let ri = 0; ri <= RING_SEGS; ri++) {
@@ -125,24 +125,23 @@ export function buildHorizonBackdrop(scene) {
       const a = (ai / RAD_SEGS) * Math.PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
       const x = ca * baseR, z = sa * baseR;
-      // Dip mountains completely below sea level on the West/Northwest Great Sea horizon!
-      const isSeaArc = smoothstep(-0.22, -0.58, ca) * smoothstep(0.62, 0.15, sa);
-      const isNorthSea = smoothstep(-0.75, -0.95, sa) * smoothstep(0.15, -0.35, ca);
-      const seaMask = Math.max(isSeaArc, isNorthSea);
+      // Open Great Sea horizon along the West Coast (ca < -0.35), rising into majestic peaks North, East & South!
+      const isSeaArc = smoothstep(-0.28, -0.62, ca) * smoothstep(0.68, 0.12, sa) * smoothstep(-0.82, -0.42, sa);
+      const seaMask = isSeaArc;
 
-      const n1 = Math.sin(a * 9.0 + 0.7) * 0.5 + 0.5;
-      const n2 = Math.sin(a * 21.0 - 1.3) * 0.5 + 0.5;
-      const n3 = Math.cos(a * 37.0 + ri * 1.9) * 0.5 + 0.5;
-      const isNorthPeak = smoothstep(-0.05, -0.55, sa);
-      const peakH = (42 + n1 * 56 + n2 * 34 + n3 * 16) * (1.0 + isNorthPeak * 0.55) * hScale[ri] * (1.0 - seaMask);
+      const n1 = Math.sin(a * 8.0 + 0.7) * 0.5 + 0.5;
+      const n2 = Math.sin(a * 19.0 - 1.3) * 0.5 + 0.5;
+      const n3 = Math.cos(a * 35.0 + ri * 1.9) * 0.5 + 0.5;
+      const isNorthPeak = smoothstep(0.05, -0.50, sa);
+      const peakH = (68 + n1 * 78 + n2 * 44 + n3 * 22) * (1.0 + isNorthPeak * 0.45) * hScale[ri] * (1.0 - seaMask);
       const y = -6.0 + peakH;
       pos.push(x, y, z);
 
-      const isSouth = smoothstep(0.25, 0.78, sa);
+      const isSouth = smoothstep(0.22, 0.78, sa);
       tmpC.copy(cFoot).lerp(cWarm, isSouth * 0.45);
-      tmpC.lerp(cRock, smoothstep(14, 48, peakH));
-      const snowLine = isNorthPeak > 0.35 ? 38 : 74;
-      tmpC.lerp(cSnow, smoothstep(snowLine, snowLine + 24, peakH) * (0.45 + isNorthPeak * 0.55));
+      tmpC.lerp(cRock, smoothstep(22, 68, peakH));
+      const snowLine = isNorthPeak > 0.30 ? 58 : 108;
+      tmpC.lerp(cSnow, smoothstep(snowLine, snowLine + 32, peakH) * (0.50 + isNorthPeak * 0.50));
       col.push(tmpC.r, tmpC.g, tmpC.b);
     }
   }
@@ -163,16 +162,16 @@ export function buildHorizonBackdrop(scene) {
   mMesh.frustumCulled = false;
   scene.add(mMesh);
 
-  // Endless Shimmering Great Sea Outer Ring (extends from HALF_WORLD out to 900m!)
-  const seaGeo = new THREE.RingGeometry(HALF_WORLD - 6, 940, 64, 2);
+  // Seamless Endless Great Sea Plane (discards exact inner waterMesh square so ZERO horizon seam!)
+  const seaGeo = new THREE.PlaneGeometry(2400, 2400, 1, 1);
   seaGeo.rotateX(-Math.PI / 2);
   const seaUniforms = {
     uTime:   { value: 0 },
     uSunDir: { value: SUN_DIR.clone() },
     uSunCol: { value: new THREE.Color(0xfff2c2) },
     uFogCol: { value: new THREE.Color(0x9bc7ec) },
-    uFogDens:{ value: 0.0017 },
-    uDeepCol:{ value: new THREE.Color(0x0b3959) },
+    uFogDens:{ value: 0.00145 },
+    uDeepCol:{ value: new THREE.Color(0x0b526e) },
     uSkyHor: { value: new THREE.Color(0xdcf0ff) },
   };
   const seaMat = new THREE.ShaderMaterial({
@@ -190,15 +189,20 @@ export function buildHorizonBackdrop(scene) {
       uniform vec3 uFogCol; uniform float uFogDens; uniform vec3 uDeepCol; uniform vec3 uSkyHor;
       varying vec3 vWP;
       void main() {
+        // Cut out exact inner waterMesh square (±378.5m) so inner & outer seas meet cleanly!
+        if (abs(vWP.x) < 378.5 && abs(vWP.z) < 378.5) discard;
         vec3 V = normalize(cameraPosition - vWP);
         vec3 L = normalize(uSunDir);
-        float w = sin(vWP.x * 0.06 + uTime * 1.1) * cos(vWP.z * 0.05 - uTime * 0.9);
-        vec3 N = normalize(vec3(w * 0.08, 1.0, sin(vWP.z * 0.08 + uTime) * 0.08));
-        float fres = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0001, 1.0), 3.0);
-        vec3 col = mix(uDeepCol, uSkyHor * 0.85, fres * 0.65);
+        float w1 = sin(vWP.x * 0.14 + uTime * 1.15) * cos(vWP.z * 0.11 - uTime * 0.95);
+        float w2 = sin((vWP.x + vWP.z) * 0.07 - uTime * 0.75);
+        vec3 N = normalize(vec3((w1 + w2 * 0.5) * 0.10, 1.0, (w1 - w2 * 0.5) * 0.10));
+        float NdotV = clamp(dot(N, V), 0.0, 1.0);
+        float omv = max(1.0 - NdotV, 0.0001);
+        float fres = 0.08 + 0.78 * (omv * omv * omv * sqrt(omv));
+        vec3 col = mix(uDeepCol, uSkyHor * 0.92, fres * 0.74);
         vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0001), 90.0) * 1.15;
-        col += uSunCol * spec;
+        float NdotH = max(dot(N, H), 0.0001);
+        col += uSunCol * (pow(NdotH, 160.0) * 1.55 + pow(NdotH, 28.0) * 0.28);
         float dist = length(cameraPosition - vWP);
         float fd = dist * uFogDens;
         float fogF = 1.0 - exp(-(fd * fd));
@@ -208,7 +212,7 @@ export function buildHorizonBackdrop(scene) {
     `
   });
   const seaMesh = new THREE.Mesh(seaGeo, seaMat);
-  seaMesh.position.y = WATER_Y - 0.06;
+  seaMesh.position.y = WATER_Y;
   seaMesh.frustumCulled = false;
   scene.add(seaMesh);
   return { mountainMesh: mMesh, seaMesh, seaUniforms };
@@ -783,14 +787,14 @@ export function createDayNightController(scene, skyMat, waterSys, horizonSys, su
     tmpFog.lerp(fogSunset, sunsetAmt * 0.78);
     tmpFog.lerp(fogNight, nightAmt * 0.92);
     scene.fog.color.copy(tmpFog);
-    scene.fog.density = 0.00145 + sunsetAmt * 0.00025 + nightAmt * 0.00035;
+    scene.fog.density = 0.00118 + sunsetAmt * 0.00022 + nightAmt * 0.00032;
 
     // Lights: Warm Golden Sun -> Dramatic Sunset -> Cool Silver Moonlit Night!
     sunLight.color.copy(tmpSun);
-    sunLight.intensity = 1.95 * (1.0 - sunsetAmt * 0.18) * (1.0 - nightAmt * 0.76) + nightAmt * 0.42;
+    sunLight.intensity = 1.95 * (1.0 - sunsetAmt * 0.14) * (1.0 - nightAmt * 0.72) + nightAmt * 0.45;
     hemiLight.color.copy(tmpHor);
-    hemiLight.groundColor.setHex(0x6b7c54).lerp(new THREE.Color(0x523426), sunsetAmt * 0.6).lerp(new THREE.Color(0x162034), nightAmt * 0.85);
-    hemiLight.intensity = 1.24 * (1.0 - nightAmt * 0.62) + sunsetAmt * 0.12;
+    hemiLight.groundColor.setHex(0x6b7c54).lerp(new THREE.Color(0x5a3624), sunsetAmt * 0.6).lerp(new THREE.Color(0x18243c), nightAmt * 0.85);
+    hemiLight.intensity = 1.24 * (1.0 - nightAmt * 0.56) + sunsetAmt * 0.14;
 
     if (waterSys) {
       waterSys.waterUniforms.uSunDir.value.copy(SUN_DIR);
@@ -806,12 +810,12 @@ export function createDayNightController(scene, skyMat, waterSys, horizonSys, su
       horizonSys.seaUniforms.uFogCol.value.copy(tmpFog);
       horizonSys.seaUniforms.uFogDens.value = scene.fog.density;
       horizonSys.seaUniforms.uSkyHor.value.copy(tmpHor);
-      tmpDeep.setHex(0x0b3959).lerp(new THREE.Color(0x281c3a), sunsetAmt * 0.55).lerp(new THREE.Color(0x071226), nightAmt * 0.85);
+      tmpDeep.setHex(0x0b526e).lerp(new THREE.Color(0x3a2640), sunsetAmt * 0.55).lerp(new THREE.Color(0x08162e), nightAmt * 0.85);
       horizonSys.seaUniforms.uDeepCol.value.copy(tmpDeep);
     }
 
-    // Streetlight & window lantern glow multiplier (glows softly in day, rich & warm at sunset/night!)
-    const lampGlow = 0.35 + sunsetAmt * 1.10 + nightAmt * 1.95;
+    // Streetlight & window lantern glow multiplier (glows softly in day, radiant warm gold at sunset/night!)
+    const lampGlow = 0.40 + sunsetAmt * 1.25 + nightAmt * 2.15;
     return { sunsetAmt, nightAmt, lampGlow };
   }
 

@@ -7,7 +7,7 @@ import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ, BRIDGES, FLIGHT_NODES,
   getTerrainHeight, getWaterMask, getRoadFactor, getBiomeWeights,
   getStormwindParkMask, getFloraZones, blockCircle, blockBox, blockOBB
-} from './world.js?v=14';
+} from './world.js?v=15';
 
 const OBB_BUILDING_KEYS = new Set([
   'swBlue','swPurple','swOrange','swOchre','swTower','swFountain',
@@ -437,9 +437,10 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     ['qBench', -114,42,2.2,0.7],['qBench',-102,42,2.2,-0.7],['qBench',-156,54,2.2,0],['qBench',-156,38,2.2,Math.PI],
     ['qCart',   -86,102,2.2,0.5],['qCrate',-46,42,2.2,0.2],['qBarrel',-45,40,2.2,0],['qBags',-96,102,2.2,0.6],
     ['qBanner', -96,118,2.8,0], ['qBanner',-84,118,2.8,0], ['qBanner',-32,16,2.6,Math.PI/2],['qBanner',-32,24,2.6,Math.PI/2],
+    ['qBanner',-115, 13,2.7,0], ['qBanner',-101,13,2.7,0], ['qBanner',-59, 14,2.7,0], ['qBanner',-45, 14,2.7,0],
   ]) place(k, x, z, sc, r, 0, swY, true);
 
-  // 42 Ornate Glowing Stormwind Streetlamps lining EVERY Boulevard, Canal Bridge, Plaza & Valley of Heroes!
+  // 50 Ornate Glowing Stormwind Streetlamps lining EVERY Boulevard, Canal Bridge, Plaza, Cathedral & Keep!
   for (const [lx, lz, lr] of [
     // Trade District & Lion Fountain Plaza
     [-95,109,0], [-85,109,Math.PI], [-95,99,0], [-85,99,Math.PI], [-95,88,0], [-85,88,Math.PI],
@@ -447,8 +448,9 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     // Canal Bridge Lamps!
     [-94,74,0], [-86,74,Math.PI], [-112,74,0], [-152,74,0], [-54,74,0],
     [-132,50,Math.PI/2], [-66,50,-Math.PI/2],
-    // Cathedral Square & Promenade
+    // Cathedral Square, Cathedral Steps & Stormwind Keep Forecourt!
     [-114,48,0], [-102,48,Math.PI], [-116,36,0], [-100,36,Math.PI], [-114,24,0], [-102,24,Math.PI],
+    [-116,14,0], [-100,14,Math.PI], [-58,15,0],  [-46,15,Math.PI],
     [-90,48,0],  [-90,24,0], [-82,18,0], [-66,18,0],
     // The Park & Mage Quarter
     [-162,46,0], [-150,46,Math.PI], [-156,60,0], [-156,32,Math.PI],
@@ -704,7 +706,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   const lochTrees     = ['wPine', 'wPine', 'wOakA', 'wAutumnOak'];
 
   const safeHubs = [
-    [SW_CX, SW_CZ, 84], [-90, 126, 18], [-10, 192, 28], [66, 98, 28], [236, 186, 26],
+    [-90, 126, 18], [-10, 192, 28], [66, 98, 28], [236, 186, 26],
     [-164, 248, 26], [-142, 168, 22], [-152, 208, 22], [-204, 288, 24], [-252, 304, 16],
     [-28, -190, 32], [-28, -112, 26], [-112, -74, 20], [146, -104, 26], [192, -198, 22],
     [-182, -264, 30], [-64, -268, 20], [56, -270, 18], [-216, 46, 22],
@@ -713,10 +715,29 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   let s = 424242;
   const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 
+  // Handcrafted Stormwind North Foothill Pine & Oak Woodland Belt (z = -25..-64, x = -184..+22)!
+  // Eliminates any bare lawn behind Cathedral of Light & Stormwind Keep!
+  const northRidgeRocks = [];
+  for (let i = 0; i < 160; i++) {
+    const tx = -184 + rnd() * 206;
+    const tz = -25 - rnd() * 42;
+    if (getWaterMask(tx, tz) > 0.08 || getRoadFactor(tx, tz) > 0.08) continue;
+    const h = getTerrainHeight(tx, tz);
+    if (h < 1.4) continue;
+    if (i < 82) {
+      const key = (tz < -48 && rnd() < 0.45) ? 'wSnowPine' : (rnd() < 0.62 ? 'wPine' : (rnd() < 0.5 ? 'wOakA' : 'wOakB'));
+      place(key, tx, tz, 0.92 + rnd() * 0.55, rnd() * 6.28, 1.15, h - 0.12, false);
+    } else if (northRidgeRocks.length < 48) {
+      northRidgeRocks.push({ x: tx, y: h - 0.3, z: tz, rot: rnd() * 6.28, sc: 2.2 + rnd() * 2.4 });
+    }
+  }
+
   let treesPlaced = 0;
-  for (let i = 0; i < 3200 && treesPlaced < 820; i++) {
+  for (let i = 0; i < 3400 && treesPlaced < 840; i++) {
     const tx = (rnd() - 0.5) * (WORLD_SIZE - 34);
     const tz = (rnd() - 0.5) * (WORLD_SIZE - 34);
+    // Exact rectangular Stormwind wall footprint so forests hug right outside the walls!
+    if (tx > -186 && tx < -30 && tz > -24 && tz < 118) continue;
     if (getWaterMask(tx, tz) > 0.08) continue;
     if (getRoadFactor(tx, tz) > 0.08) continue;
     const h = getTerrainHeight(tx, tz);
@@ -784,6 +805,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
       };
       for (const part of meshes) {
         const im = new THREE.InstancedMesh(part.geo, part.mat, list.length);
+        im.userData.fullCount = list.length;
         im.frustumCulled = false;
         im.castShadow = castShadow;
         im.receiveShadow = true;
@@ -805,14 +827,14 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     return outChunks;
   }
 
-  // Flush ALL repeated Stormwind architecture, streetlamps & 820 biome trees as GPU InstancedMeshes!
+  // Flush ALL repeated Stormwind architecture, streetlamps & 900+ biome trees as GPU InstancedMeshes!
   const instArchChunks = [];
   for (const k of ['swWall','swTower','swBlue','swPurple','swOrange','swOchre']) {
     instArchChunks.push(...buildInstancedBuckets(k, instBatches[k], 420, 2, true));
   }
-  instArchChunks.push(...buildInstancedBuckets('swLamp', instBatches.swLamp, 195, 4, false));
+  instArchChunks.push(...buildInstancedBuckets('swLamp', instBatches.swLamp, 210, 4, false));
   for (const k of ['wOakA','wOakB','wPine','wAutumnOak','wOrchard','wSnowPine','wCherry','tDead']) {
-    instArchChunks.push(...buildInstancedBuckets(k, instBatches[k], 320, 5, true));
+    instArchChunks.push(...buildInstancedBuckets(k, instBatches[k], 340, 5, true));
   }
 
   // 1-Draw-Call Crossed Radial Lantern Halos + 1-Draw-Call Warm Golden Cobblestone Light Pools!
@@ -841,12 +863,12 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     const dummy = new THREE.Object3D();
     for (let i = 0; i < lampHaloPts.length; i++) {
       const h = lampHaloPts[i];
-      dummy.position.set(h.x, h.y, h.z); dummy.rotation.set(0, Math.PI * 0.25, 0); dummy.scale.setScalar(h.sc); dummy.updateMatrix();
+      dummy.position.set(h.x, h.y, h.z); dummy.rotation.set(0, Math.PI * 0.25, 0); dummy.scale.setScalar(h.sc * 1.15); dummy.updateMatrix();
       haloIM.setMatrixAt(i, dummy.matrix);
     }
     for (let i = 0; i < lampPoolPts.length; i++) {
       const lp = lampPoolPts[i];
-      dummy.position.set(lp.x, lp.y, lp.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(lp.sc); dummy.updateMatrix();
+      dummy.position.set(lp.x, lp.y, lp.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(lp.sc * 1.15); dummy.updateMatrix();
       poolIM.setMatrixAt(i, dummy.matrix);
     }
     haloIM.instanceMatrix.needsUpdate = true; haloIM.frustumCulled = false; haloIM.renderOrder = 3;
@@ -855,7 +877,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     scene.add(poolIM);
   }
 
-  const berryPts = [], flowerPts = [], fernPts = [], logPts = [], rockPts = [];
+  const berryPts = [], flowerPts = [], fernPts = [], logPts = [], rockPts = [...northRidgeRocks];
   for (let i = 0; i < 6500; i++) {
     const x = (rnd() - 0.5) * (WORLD_SIZE - 28);
     const z = (rnd() - 0.5) * (WORLD_SIZE - 28);
@@ -869,7 +891,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     const fl = getFloraZones(x, z);
 
     if (bw.snow > 0.5) {
-      if (rockPts.length < 280 && rnd() < 0.24) rockPts.push({ x, y: y - 0.15, z, rot: rnd() * 6.28, sc: 1.6 + rnd() * 1.8 });
+      if (rockPts.length < 320 && rnd() < 0.24) rockPts.push({ x, y: y - 0.15, z, rot: rnd() * 6.28, sc: 1.6 + rnd() * 1.8 });
       continue;
     }
     // 1. Sunlit Wildflower Meadows & Stormwind Park -> dense colorful Wildflower Bushes + Red Berry/Cherry Shrubs!
@@ -882,32 +904,45 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
       fernPts.push({ x, y: y - 0.05, z, rot: rnd() * 6.28, sc: 0.95 + rnd() * 0.65 });
     } else if (fl.denseForest > 0.45 && logPts.length < 130 && rnd() < 0.16) {
       logPts.push({ x, y: y - 0.04, z, rot: rnd() * 6.28, sc: 0.85 + rnd() * 0.55 });
-    } else if (rockPts.length < 280 && rnd() < 0.14) {
+    } else if (rockPts.length < 320 && rnd() < 0.14) {
       rockPts.push({ x, y: y - 0.15, z, rot: rnd() * 6.28, sc: 1.5 + rnd() * 1.8 });
     }
   }
 
-  const floraChunks = [
-    ...instArchChunks,
+  const fineFloraChunks = [
     ...buildInstancedBuckets('fBerry',  berryPts,  118, 6, false),
     ...buildInstancedBuckets('fFlower', flowerPts, 118, 6, false),
     ...buildInstancedBuckets('fFern',   fernPts,   105, 6, false),
     ...buildInstancedBuckets('fLog',    logPts,    115, 5, false),
-    ...buildInstancedBuckets('tRock1',  rockPts,   155, 5, false),
+    ...buildInstancedBuckets('tRock1',  rockPts,   165, 5, false),
   ];
+  const floraChunks = [...instArchChunks, ...fineFloraChunks];
+
+  function setEcoFloraDensity(isEco) {
+    const ratio = isEco ? 0.52 : 1.0;
+    for (let i = 0; i < fineFloraChunks.length; i++) {
+      const grp = fineFloraChunks[i];
+      for (let j = 0; j < grp.children.length; j++) {
+        const im = grp.children[j];
+        if (im.isInstancedMesh && im.userData.fullCount) {
+          im.count = Math.max(1, Math.ceil(im.userData.fullCount * ratio));
+        }
+      }
+    }
+  }
 
   // Zero-Stall Pooled Dynamic PointLights (Fixed 3 warm lights — NEVER toggled .visible so shaders never recompile!)
   const POINT_LIGHT_POOL = [];
   for (let i = 0; i < 3; i++) {
-    const pl = new THREE.PointLight(0xffb347, 0, 32, 1.4);
+    const pl = new THREE.PointLight(0xffb347, 0, 34, 1.35);
     pl.position.set(0, -100, 0);
     scene.add(pl);
     POINT_LIGHT_POOL.push(pl);
   }
 
   function updateStreetLights(camPos, lampGlow, clock, highGfx = true) {
-    glowStarMat.opacity   = Math.min(0.95, 0.25 + lampGlow * 0.38);
-    groundPoolMat.opacity = Math.min(0.72, Math.max(0.06, (lampGlow - 0.25) * 0.34));
+    glowStarMat.opacity   = Math.min(0.98, 0.28 + lampGlow * 0.42);
+    groundPoolMat.opacity = Math.min(0.84, Math.max(0.08, (lampGlow - 0.22) * 0.40));
     if (!highGfx || lampGlow < 0.42) {
       for (let i = 0; i < POINT_LIGHT_POOL.length; i++) POINT_LIGHT_POOL[i].intensity = 0;
       return;
@@ -944,5 +979,5 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     clouds.push({ mesh: cm, speed: 0.8 + (i % 4) * 0.35 });
   }
 
-  return { propChunks, clutterChunks, floraChunks, perchedGryphons, clouds, dressHouse, updateStreetLights };
+  return { propChunks, clutterChunks, floraChunks, perchedGryphons, clouds, dressHouse, updateStreetLights, setEcoFloraDensity };
 }

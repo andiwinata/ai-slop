@@ -297,10 +297,15 @@ export function getTerrainHeight(x, z) {
   const ifMount = 1 - smoothstep(24, 68, Math.hypot(x + 28, z + 224));
   h += ifMount * 18.0;
 
-  // Majestic Mountain Barrier separating Stormwind/Elwynn from Snowy Dun Morogh (carved along pass x = -24!)
-  const passGap = smoothstep(9, 24, Math.abs(x + 24));
-  const midRidge = (1 - smoothstep(0, 24, Math.abs(z + 44))) * passGap * (1 - swFlat) * smoothstep(-200, -140, x) * smoothstep(240, 140, x);
-  h += midRidge * 14.5;
+  // Majestic Mountain Barrier & Stormwind North Foothills separating Stormwind/Elwynn from Snowy Dun Morogh (carved along pass x = -24!)
+  const passGap = smoothstep(8, 22, Math.abs(x + 24));
+  const swNorthWallClear = smoothstep(-21, -30, z);
+  const midRidge = (1 - smoothstep(0, 26, Math.abs(z + 44))) * passGap * swNorthWallClear * smoothstep(-205, -155, x) * smoothstep(245, 145, x);
+  const ridgeDetail = 0.72 + fbm(x * 0.032 + 4.1, z * 0.032 - 2.3) * 0.65;
+  h += midRidge * 21.0 * ridgeDetail;
+  // Scenic rocky bluffs directly behind Cathedral & Stormwind Keep (z = -24..-44) so city nestles against mountains!
+  const swBackBluff = (1 - smoothstep(0, 14, Math.abs(z + 34))) * smoothstep(-178, -148, x) * smoothstep(-32, -52, x) * passGap;
+  h += swBackBluff * (10.5 + fbm(x * 0.05, z * 0.05) * 8.0);
 
   // Loch Modan Highland Plateau (drops cleanly at Stonewrought Dam z = -198!)
   h += bw.loch * 4.6;

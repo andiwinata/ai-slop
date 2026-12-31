@@ -360,14 +360,14 @@ import {
   getTerrainHeight, getWalkHeight, getWaterMask, isOnBridge, getZoneNameAt,
   initNavGrid, worldToGrid, gridToWorld, navGet, blockCircle,
   isPointBlocked, resolveCollision, clampWalkablePos, findNearestWalkableCell, findPath
-} from './js/world.js?v=14';
+} from './js/world.js?v=15';
 import {
   SUN_DIR, createSkyDome, buildHorizonBackdrop, buildTerrainAndWater,
   createDayNightController, buildInstancedGrass, buildAtmosphereParticles
-} from './js/shaders.js?v=14';
+} from './js/shaders.js?v=15';
 import {
   STATIC_MANIFEST, createGryphonInstance, registerBuildingOBB, buildEasternKingdomsWorld
-} from './js/worldBuilder.js?v=14';
+} from './js/worldBuilder.js?v=15';
 
 // =========================================================================
 // 1. THREE.JS RENDERER, SCENE, LIGHTING & CAMERA
@@ -2265,20 +2265,20 @@ function drawOverlay() {
   const camDist = state.camMode === 'fpv' ? 12 : camPos.distanceTo(controls.target);
 
   if (state.showLabels) {
-    // 1. Town Hub & Inn Labels (only in medium/aerial view so street-level WoW view stays crisp!)
+    // 1. Slim Semi-Translucent Town Hub Labels (only in medium/aerial view, clear of HUD bars!)
     ctx2d.textAlign = 'center';
-    if (camDist > 19 && state.camMode !== 'fpv') {
+    if (camDist > 24 && state.camMode !== 'fpv') {
       for (const b of BUILDINGS) {
         const d2 = (b.x - camPos.x) ** 2 + (b.z - camPos.z) ** 2;
-        if (d2 > 140 * 140) continue;
-        const p = project3D(b.x, getTerrainHeight(b.x, b.z) + 5.8, b.z);
-        if (!p) continue;
+        if (d2 > 130 * 130) continue;
+        const p = project3D(b.x, getTerrainHeight(b.x, b.z) + 5.6, b.z);
+        if (!p || p.y < 76 || p.y > h - 72) continue;
         const lbl = `${b.icon} ${b.name} Lv.${b.lv}`;
-        ctx2d.font = '700 10.5px -apple-system,sans-serif';
-        const tw = ctx2d.measureText(lbl).width + 12;
-        ctx2d.fillStyle = 'rgba(11,18,32,0.74)';
-        ctx2d.beginPath(); ctx2d.roundRect(p.x - tw / 2, p.y - 9.5, tw, 19, 9.5); ctx2d.fill();
-        ctx2d.fillStyle = '#fde68a'; ctx2d.fillText(lbl, p.x, p.y + 3.5);
+        ctx2d.font = '700 9.5px -apple-system,sans-serif';
+        const tw = ctx2d.measureText(lbl).width + 10;
+        ctx2d.fillStyle = 'rgba(11,18,32,0.58)';
+        ctx2d.beginPath(); ctx2d.roundRect(p.x - tw / 2, p.y - 8.5, tw, 17, 8.5); ctx2d.fill();
+        ctx2d.fillStyle = '#fde68a'; ctx2d.fillText(lbl, p.x, p.y + 3);
       }
     }
 
@@ -2289,8 +2289,8 @@ function drawOverlay() {
         const d2 = (n.x - camPos.x) ** 2 + (n.z - camPos.z) ** 2;
         if (d2 > 56 * 56) continue;
         const p = project3D(n.x, n.y + (n.role === 'quest' ? 3.7 : 2.5), n.z);
-        if (!p) continue;
-        ctx2d.font = '700 10px -apple-system,sans-serif';
+        if (!p || p.y < 76 || p.y > h - 68) continue;
+        ctx2d.font = '700 9.5px -apple-system,sans-serif';
         const tag = n.role === 'quest' ? `❗ ${n.name}` : `🍺 ${n.name}`;
         ctx2d.fillStyle = 'rgba(0,0,0,0.72)'; ctx2d.fillText(tag, p.x + 1, p.y + 1);
         ctx2d.fillStyle = n.role === 'quest' ? '#fde047' : '#fdba74'; ctx2d.fillText(tag, p.x, p.y);
@@ -2304,7 +2304,7 @@ function drawOverlay() {
       if (d2 > 85 * 85 && !m.boss) continue;
       const my = getWalkHeight(m.x, m.z);
       const p = project3D(m.x, my + (m.boss ? 4.2 : 2.4), m.z);
-      if (!p) continue;
+      if (!p || p.y < 72 || p.y > h - 64) continue;
       const bw = m.boss ? 68 : 34;
       ctx2d.fillStyle = 'rgba(0,0,0,0.68)'; ctx2d.fillRect(p.x - bw / 2, p.y, bw, 5);
       ctx2d.fillStyle = m.boss ? '#f43f5e' : '#ef4444'; ctx2d.fillRect(p.x - bw / 2 + 1, p.y + 1, (bw - 2) * Math.max(0, m.hp / m.maxHp), 3);
@@ -2314,10 +2314,10 @@ function drawOverlay() {
       }
     }
 
-    // 4. Closest 22 Visible Player Nameplates & Speech Bubbles (distance-faded so streets stay unobstructed!)
+    // 4. Closest 20 Visible Player Nameplates & Speech Bubbles (clipped cleanly clear of HUD bars!)
     if (camDist < 96) {
       const labelCands = [];
-      const maxLblDistSq = (state.camMode === 'fpv' || state.camMode === 'third' ? 38 : 58) ** 2;
+      const maxLblDistSq = (state.camMode === 'fpv' || state.camMode === 'third' ? 36 : 56) ** 2;
       for (let i = 0; i < BOTS.length; i++) {
         const bot = BOTS[i];
         if (!bot.visible) continue;
@@ -2326,15 +2326,15 @@ function drawOverlay() {
         labelCands.push({ bot, d2: (state.followBotId === bot.id || bot.bubble) ? d2 * 0.1 : d2 });
       }
       labelCands.sort((a, b) => a.d2 - b.d2);
-      const maxLabels = Math.min(22, labelCands.length);
+      const maxLabels = Math.min(20, labelCands.length);
       for (let i = 0; i < maxLabels; i++) {
         const bot = labelCands[i].bot;
         const p = project3D(bot.x, bot.y + 2.35, bot.z);
-        if (!p) continue;
+        if (!p || p.y < 78 || p.y > h - 72) continue;
         const party = bot.partyId ? state.parties.find(pt => pt.id === bot.partyId) : null;
         const sleepTag = bot.state === 'SLEEPING' ? ' 💤' : (bot.activeQuest ? ' ❗' : '');
         const lbl = `${bot.name} [${bot.lv}]${sleepTag}`;
-        ctx2d.font = '700 10px -apple-system,sans-serif';
+        ctx2d.font = '700 9.5px -apple-system,sans-serif';
         ctx2d.fillStyle = 'rgba(0,0,0,0.72)'; ctx2d.fillText(lbl, p.x + 1, p.y + 1);
         ctx2d.fillStyle = party ? party.css : (bot.state === 'SLEEPING' ? '#93c5fd' : '#f8fafc');
         ctx2d.fillText(lbl, p.x, p.y);
@@ -2343,10 +2343,10 @@ function drawOverlay() {
           ctx2d.fillStyle = '#4ade80'; ctx2d.fillRect(p.x - 15, p.y + 5, 30 * (bot.hp / bot.maxHp), 2);
         }
         if (bot.bubble) {
-          ctx2d.font = '700 10px -apple-system,sans-serif';
-          const tw = ctx2d.measureText(bot.bubble).width + 14;
-          ctx2d.fillStyle = 'rgba(255,255,255,0.94)';
-          ctx2d.beginPath(); ctx2d.roundRect(p.x - tw / 2, p.y - 29, tw, 19, 9); ctx2d.fill();
+          ctx2d.font = '700 9.5px -apple-system,sans-serif';
+          const tw = ctx2d.measureText(bot.bubble).width + 12;
+          ctx2d.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx2d.beginPath(); ctx2d.roundRect(p.x - tw / 2, p.y - 28, tw, 18, 9); ctx2d.fill();
           ctx2d.fillStyle = '#0f172a'; ctx2d.fillText(bot.bubble, p.x, p.y - 16);
         }
       }
@@ -2357,9 +2357,9 @@ function drawOverlay() {
   ctx2d.textAlign = 'center';
   for (const pop of state.popups) {
     const p = project3D(pop.x, pop.y, pop.z);
-    if (!p) continue;
+    if (!p || p.y < 70 || p.y > h - 64) continue;
     ctx2d.globalAlpha = Math.max(0, Math.min(1, pop.life / pop.maxLife));
-    ctx2d.font = pop.big ? '900 14.5px -apple-system,sans-serif' : '800 12px -apple-system,sans-serif';
+    ctx2d.font = pop.big ? '900 14px -apple-system,sans-serif' : '800 11.5px -apple-system,sans-serif';
     ctx2d.fillStyle = 'rgba(0,0,0,0.75)'; ctx2d.fillText(pop.text, p.x + 1, p.y + 1);
     ctx2d.fillStyle = pop.color; ctx2d.fillText(pop.text, p.x, p.y);
   }
@@ -2367,9 +2367,26 @@ function drawOverlay() {
 }
 
 // =========================================================================
-// 11. WOW OVER-THE-SHOULDER 3RD-PERSON, FIRST-PERSON POV, FLY-TO & UI CONTROLS
+// 11. WOW OVER-THE-SHOULDER 3RD-PERSON (SPRING-ARM COLLISION!), FIRST-PERSON POV & UI
 // =========================================================================
 let camAnim = null;
+
+// Classic WoW Spring-Arm Camera Solver: prevents 3rd-person camera from clipping inside houses/walls!
+function resolveCameraSpringArm(tx, ty, tz, desiredPos) {
+  const dx = desiredPos.x - tx, dy = desiredPos.y - ty, dz = desiredPos.z - tz;
+  for (let s = 1; s <= 6; s++) {
+    const u = s / 6;
+    const sx = tx + dx * u, sy = ty + dy * u, sz = tz + dz * u;
+    if (sy < getTerrainHeight(sx, sz) + 10.5 && isPointBlocked(sx, sz, 0.85)) {
+      const safeU = Math.max(0.32, (s - 1) / 6);
+      desiredPos.set(tx + dx * safeU, ty + dy * safeU, tz + dz * safeU);
+      break;
+    }
+  }
+  const minY = getTerrainHeight(desiredPos.x, desiredPos.z) + 1.15;
+  if (desiredPos.y < minY) desiredPos.y = minY;
+  return desiredPos;
+}
 
 function setCameraProjection(fov, near) {
   if (camera.fov !== fov || camera.near !== near) {
@@ -2425,12 +2442,13 @@ function enterThirdPerson(type, ent) {
   state.followBotId = (type === 'bot') ? ent.id : null;
   controls.enabled = true;
   setCameraProjection(50, 0.25);
-  // Classic WoW Over-the-Shoulder Street-Level Framing (7.8m behind, 3.2m high!)
+  // Classic WoW Over-the-Shoulder Street-Level Framing with Spring-Arm Collision!
   const yaw = ent.rot || 0;
-  const backX = ent.x - Math.sin(yaw) * 7.8;
-  const backZ = ent.z - Math.cos(yaw) * 7.8;
-  controls.target.set(ent.x, ent.y + 1.65, ent.z);
-  camera.position.set(backX, Math.max(getTerrainHeight(backX, backZ) + 1.6, ent.y + 3.2), backZ);
+  const tx = ent.x, ty = ent.y + 1.65, tz = ent.z;
+  controls.target.set(tx, ty, tz);
+  const desired = new THREE.Vector3(tx - Math.sin(yaw) * 8.2, ty + 2.1, tz - Math.cos(yaw) * 8.2);
+  resolveCameraSpringArm(tx, ty, tz, desired);
+  camera.position.copy(desired);
   openInspector({ type, ref: ent });
   updateFpvBanner();
 }
@@ -2515,16 +2533,15 @@ function updateCamera(dt) {
     const prevTgt = controls.target.clone();
     const tgt = new THREE.Vector3(ent.x, ent.y + 1.65, ent.z);
     controls.target.lerp(tgt, 0.16);
-    // Keep camera smoothly gliding along with the moving hero at the user's chosen WoW orbit distance!
     camera.position.add(controls.target.clone().sub(prevTgt));
-    const groundY = getTerrainHeight(camera.position.x, camera.position.z) + 1.1;
-    if (camera.position.y < groundY) camera.position.y = groundY;
     if (state.gryphonCam && ent.isBot && ent.state === 'FLYING') {
       const desired = new THREE.Vector3(ent.x - Math.sin(ent.rot) * 16, ent.y + 6.5, ent.z - Math.cos(ent.rot) * 16);
       camera.position.lerp(desired, 0.08);
+    } else {
+      resolveCameraSpringArm(controls.target.x, controls.target.y, controls.target.z, camera.position);
     }
     // Seamless WoW scroll-in -> 1st-Person transition when user zooms right into head!
-    if (camera.position.distanceTo(controls.target) < 2.55) {
+    if (camera.position.distanceTo(controls.target) < 2.35) {
       enterFirstPerson(state.focusTarget.type, ent);
       return;
     }
@@ -2835,14 +2852,20 @@ document.getElementById('speedBtn').onclick = (e) => {
   e.currentTarget.textContent = `${state.simSpeed}x`;
   e.currentTarget.classList.toggle('active', state.simSpeed > 1);
 };
-document.getElementById('gfxBtn').onclick = (e) => {
-  state.highGfx = !state.highGfx;
-  e.currentTarget.textContent = state.highGfx ? 'High' : 'Eco';
+let setEcoFloraDensityRef = null;
+function applyGfxMode(isHigh) {
+  state.highGfx = !!isHigh;
+  const btn = document.getElementById('gfxBtn');
+  if (btn) btn.textContent = state.highGfx ? 'High' : 'Eco';
   renderer.setPixelRatio(state.highGfx ? Math.min(window.devicePixelRatio || 1, 1.75) : 1);
   renderer.shadowMap.enabled = state.highGfx;
   sunLight.castShadow = state.highGfx;
-  if (grassSys) grassSys.grassUniforms.uMaxDist.value = state.highGfx ? 105.0 : 68.0;
-  showToast(state.highGfx ? 'High Graphics (Planar Water Reflections + Dynamic Shadows)' : 'Eco Mode (Max FPS + Aggressive Culling)');
+  if (grassSys) grassSys.grassUniforms.uMaxDist.value = state.highGfx ? 105.0 : 40.0;
+  if (setEcoFloraDensityRef) setEcoFloraDensityRef(!state.highGfx);
+}
+document.getElementById('gfxBtn').onclick = () => {
+  applyGfxMode(!state.highGfx);
+  showToast(state.highGfx ? 'High Graphics (Planar Water Reflections + Dynamic Shadows)' : 'Eco Mode (Max FPS + Battery Saver)');
 };
 document.getElementById('labelsBtn').onclick = (e) => {
   state.showLabels = !state.showLabels;
@@ -2940,6 +2963,7 @@ async function boot() {
   perchedGryphonsRef = built.perchedGryphons;
   cloudsRef = built.clouds;
   updateStreetLightsRef = built.updateStreetLights;
+  setEcoFloraDensityRef = built.setEcoFloraDensity;
 
   buildHubMeshes(built.dressHouse);
   spawnAllMonsters();
@@ -2983,14 +3007,7 @@ async function boot() {
 
   // Optional Shareable URL View Presets (?gfx=eco, ?time=sunset|night|day|auto, ?loc=cathedral, ?cam=third|fpv, ?hud=clean, ?view=px,py,pz,tx,ty,tz)
   const qs = new URLSearchParams(window.location.search);
-  if (qs.get('gfx') === 'eco') {
-    state.highGfx = false;
-    document.getElementById('gfxBtn').textContent = 'Eco';
-    renderer.setPixelRatio(1);
-    renderer.shadowMap.enabled = false;
-    sunLight.castShadow = false;
-    if (grassSys) grassSys.grassUniforms.uMaxDist.value = 46.0;
-  }
+  if (qs.get('gfx') === 'eco') applyGfxMode(false);
   if (qs.get('time')) setTimeMode(qs.get('time'));
   if (qs.get('loc')) window.__WOW_DEBUG__.flyToLoc(qs.get('loc'));
   if (qs.get('view')) {
@@ -3005,17 +3022,18 @@ async function boot() {
   pushChat('World', 'WoW: Forever', '6-District Stormwind & 720m Eastern Kingdoms live! Click any hero for 1st/3rd Person · Toggle Day/Sunset/Night!');
   document.getElementById('loader').classList.add('hide');
 
-  let lastT = performance.now(), lastDrawT = 0, hudT = 0, avgFrameMs = 20;
+  let lastT = performance.now(), hudT = 0, avgFrameMs = 20;
   // Keep GPU-instanced Stormwind buildings & trees IN planar reflections; skip fine grass/bushes!
   const reflSkip = [
     ...clutterChunksRef,
     ...floraChunksRef.filter(fc => (fc.userData.maxDist || 0) < 200),
     ...(grassSys ? grassSys.grassChunks : []),
   ];
+  function scheduleNext() {
+    if (state.highGfx) requestAnimationFrame(animate);
+    else setTimeout(() => requestAnimationFrame(animate), 70); // Non-blocking Eco pacing keeps mobile & compositor snappy!
+  }
   function animate(now) {
-    requestAnimationFrame(animate);
-    if (!state.highGfx && now - lastDrawT < 45) return; // Smooth ~22fps pacing in Eco mode keeps UI & mobile battery cool!
-    lastDrawT = now;
     const rawMs = Math.max(1, now - lastT);
     avgFrameMs = avgFrameMs * 0.88 + Math.min(250, rawMs) * 0.12;
     const dt = Math.min(0.05, rawMs / 1000);
@@ -3035,6 +3053,7 @@ async function boot() {
       hudT = 0; updateHUD();
       if (state.selected) refreshInspector();
     }
+    scheduleNext();
   }
   requestAnimationFrame(animate);
 }
