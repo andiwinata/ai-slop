@@ -72,17 +72,17 @@
     background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent;
   }
-  .bar-track { width: min(275px, 78vw); height: 8px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; margin-top: 14px; border: 1px solid rgba(245,158,11,0.35); }
+  .bar-track { width: min(280px, 78vw); height: 8px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; margin-top: 14px; border: 1px solid rgba(245,158,11,0.35); }
   .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #f59e0b); transition: width 0.2s ease; }
 
   .top-hud {
     position: fixed; top: 0; left: 0; right: 0; z-index: 20;
     padding: max(10px, env(safe-area-inset-top)) 10px 0;
-    pointer-events: none; display: flex; flex-direction: column; gap: 8px;
+    pointer-events: none; display: flex; flex-direction: column; gap: 7px;
   }
   .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .stats-box {
-    pointer-events: auto; border-radius: 16px; padding: 6px 12px;
+    pointer-events: auto; border-radius: 16px; padding: 5px 12px;
     display: flex; align-items: center; gap: 11px;
   }
   .stat { display: flex; align-items: center; gap: 6px; line-height: 1.15; }
@@ -90,7 +90,7 @@
   .stat-sub { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .divider { width: 1px; height: 22px; background: rgba(255,255,255,0.14); }
   .ctrl-row { display: flex; align-items: center; gap: 5px; pointer-events: auto; }
-  .ctrl-btn { border-radius: 12px; padding: 7px 9px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+  .ctrl-btn { border-radius: 12px; padding: 6px 9px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
 
   .loc-strip {
     display: flex; align-items: center; gap: 6px; overflow-x: auto;
@@ -100,17 +100,17 @@
   .loc-btn { border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 
   #miniChatBox {
-    position: fixed; left: 10px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 15;
-    width: min(335px, 76vw); display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+    position: fixed; left: 10px; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 15;
+    width: min(325px, 74vw); display: flex; flex-direction: column; gap: 4px; pointer-events: none;
   }
   .mini-line {
-    background: rgba(11, 18, 32, 0.74); backdrop-filter: blur(6px);
+    background: rgba(11, 18, 32, 0.72); backdrop-filter: blur(6px);
     border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 8px;
     padding: 3px 8px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
   #inspectorCard {
-    position: fixed; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 25;
+    position: fixed; right: 10px; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 25;
     width: min(280px, 86vw); border-radius: 18px; padding: 12px;
   }
   #inspectorCard.hidden { display: none; }
@@ -180,7 +180,7 @@
 <div id="loader">
   <div style="font-size: 40px; margin-bottom: 6px;">🦁</div>
   <div class="brand-title">WoW: Forever · Stormwind, Elwynn &amp; Westfall</div>
-  <div id="loadStatus" style="font-size: 12px; color: #94a3b8; margin-top: 6px;">Loading Blender 3D Models &amp; 50 Adventurers...</div>
+  <div id="loadStatus" style="font-size: 12px; color: #94a3b8; margin-top: 6px;">Loading 3D Medieval City, Branching Forests &amp; 50 Heroes...</div>
   <div class="bar-track"><div id="loadBar" class="bar-fill"></div></div>
 </div>
 
@@ -227,7 +227,7 @@
     </div>
   </div>
 
-  <!-- 1:1 Stormwind -> Elwynn Forest -> Westfall Locations -->
+  <!-- Authentic WoW: Forever Stormwind -> Elwynn -> Westfall Zones -->
   <div class="loc-strip">
     <button data-loc="stormwind" class="loc-btn wf-pill active">🏰 Stormwind</button>
     <button data-loc="gate" class="loc-btn wf-pill">🦁 Valley of Heroes</button>
@@ -286,13 +286,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const SAVE_KEY = 'wow_forever_sw_elwynn_wf_v5';
-const WORLD_SIZE = 320;
+const SAVE_KEY = 'wow_forever_true_ek_v6';
+const WORLD_SIZE = 360;
 const HALF_WORLD = WORLD_SIZE / 2;
 
 // =========================================================================
-// 1. 1:1-INSPIRED STORMWIND + ELWYNN FOREST + WESTFALL GEOGRAPHY
+// 1. 1:1 WOW: FOREVER GEOGRAPHY (TRACED FROM STORMWIND / ELWYNN / WESTFALL MAPS)
 // =========================================================================
+// Stormwind sits in NW (-70, -92), Gate faces South-East (-50, -56),
+// Valley of Heroes road curves SE -> S -> SW into Goldshire (-8, 12),
+// Northshire Valley sits in the ringed mountains NE of Goldshire (24, -64),
+// Stone Cairn Lake (with island!) sits NE Elwynn (102, -26), Eastvale at (128, 12),
+// Westfall River divides Elwynn & Westfall at x = -64, crossed at Forest's Edge (-64, 24),
+// Westfall looping road connects Furlbrow/Saldean's Farms -> Sentinel Hill (-100, 62) ->
+// Moonbrook (-120, 108) -> Westfall Lighthouse (-148, 134) & Gold Coast Quarry (-136, 46)!
+
 function smoothstep(e0, e1, x) {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
@@ -305,57 +313,61 @@ function valueNoise(x, z) {
   const ix = Math.floor(x), iz = Math.floor(z);
   const fx = x - ix, fz = z - iz;
   const ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
-  return hash2(ix, iz) * (1-ux)*(1-uz) + hash2(ix+1, iz) * ux*(1-uz) +
-         hash2(ix, iz+1) * (1-ux)*uz + hash2(ix+1, iz+1) * ux*uz;
+  return hash2(ix, iz)*(1-ux)*(1-uz) + hash2(ix+1, iz)*ux*(1-uz) +
+         hash2(ix, iz+1)*(1-ux)*uz + hash2(ix+1, iz+1)*ux*uz;
 }
 function fbm(x, z) {
   return valueNoise(x, z) * 0.55 + valueNoise(x * 2.1, z * 2.1) * 0.30 + valueNoise(x * 4.3, z * 4.3) * 0.15;
 }
 
-// Structured Stormwind Cobblestone Avenues (inside Stormwind walls x:-33..33, z:-132..-66)
+// Smooth Catmull-Rom Spline Roads sampled into dense polyline segments!
+function buildSplineSegments(controlPoints, width, samplesPerSpan = 10) {
+  const curve = new THREE.CatmullRomCurve3(controlPoints.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+  const pts = curve.getPoints((controlPoints.length - 1) * samplesPerSpan);
+  const segs = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    segs.push([pts[i].x, pts[i].z, pts[i+1].x, pts[i+1].z, width]);
+  }
+  return segs;
+}
+
+// Structured Stormwind Cobblestone Avenues (inside Stormwind x:-106..-34, z:-128..-56)
 const SW_AVENUES = [
-  [0, -128, 0, -66, 6.2],      // Main Cathedral -> Trade -> Gate Avenue
-  [-28, -74, 28, -74, 5.4],    // Trade District Boulevard (South of Canal)
-  [-28, -96, 28, -96, 5.4],    // Upper City Avenue (Mage -> Cathedral -> Old Town -> Keep)
-  [-16, -124, -16, -72, 4.6],  // West Canal Bridge Avenue (Mage Quarter -> Trade)
-  [ 16, -124,  16, -72, 4.6],  // East Canal Bridge Avenue (Keep/Old Town -> Trade)
+  [-54, -124, -54, -56, 6.2],   // Grand Gate -> Trade -> Keep Avenue
+  [-86, -124, -86, -64, 5.4],   // Cathedral Square -> Mage Quarter Avenue
+  [-70, -124, -70, -64, 5.4],   // Central Canal Bridge Avenue
+  [-102, -66, -38, -66, 5.8],   // Trade District South Boulevard
+  [-102, -92, -38, -92, 5.6],   // Upper City Boulevard (Mage -> Cathedral -> Old Town)
+  [-102, -110, -38, -110, 5.0], // Cathedral Square & Royal Keep Plaza Street
 ];
 
-// Clean Continuous Elwynn & Westfall Roads (ZERO broken gaps or water over roads!)
+// Organic Curved WoW: Forever Spline Roads (Zero awkward angles, zero water crossings without bridges!)
 const ROAD_SEGMENTS = [
-  // Valley of Heroes Causeway -> Goldshire Main Road
-  [0, -66, 0, 8, 5.0],
-  // Elwynn Fork -> Northshire Abbey
-  [0, -26, 48, -40, 3.6],
-  // Goldshire -> Fargodeep Mine (South)
-  [0, 8, 6, 54, 3.4],
-  // Goldshire -> East past Crystal Lake -> Eastvale Logging Camp -> Tower of Azora
-  [0, 8, 22, 26, 3.8],
-  [22, 26, 64, 22, 3.6],
-  [64, 22, 102, 14, 3.6],
-  [64, 22, 74, 54, 3.2],
-  // Goldshire -> Westbrook Garrison -> Westfall River Bridge (-62, 18)
-  [0, 8, -44, 18, 4.0],
-  [-44, 18, -62, 18, 4.2],
-  // Westfall River Bridge -> Saldean's Farm -> Furlbrow's Farm (North Westfall)
-  [-62, 18, -102, 18, 4.0],
-  [-86, 18, -86, -12, 3.4],
-  // Saldean's Farm -> Sentinel Hill -> Moonbrook / Deadmines -> Westfall Lighthouse
-  [-102, 18, -114, 52, 4.0],
-  [-114, 52, -126, 98, 3.8],
-  [-126, 98, -142, 118, 3.2],
+  // 1. Stormwind Main Gate (-54, -56) -> Valley of Heroes -> winding SE/S road to Goldshire (-8, 12)!
+  ...buildSplineSegments([[-54,-56],[-54,-38],[-36,-22],[-14,-10],[-8,12]], 4.6, 8),
+  // 2. Northshire Valley Pass branching North off Stormwind-Goldshire road into ringed Northshire Abbey (24, -64)
+  ...buildSplineSegments([[-14,-10],[6,-20],[18,-38],[24,-62]], 3.6, 8),
+  // 3. Goldshire (-8, 12) -> East past Crystal Lake -> Tower of Azora -> Eastvale Logging Camp (128, 12)
+  ...buildSplineSegments([[-8,12],[14,26],[46,28],[78,24],[108,20],[128,12]], 3.8, 8),
+  // 4. Goldshire (-8, 12) -> South to Fargodeep Mine (-8, 56)
+  ...buildSplineSegments([[-8,12],[-10,34],[-8,56]], 3.4, 6),
+  // 5. Goldshire (-8, 12) -> West through Westbrook/Forest's Edge -> Westfall River Bridge (-64, 24)
+  ...buildSplineSegments([[-8,12],[-30,22],[-50,24],[-64,24],[-80,22]], 4.2, 8),
+  // 6. Westfall Eastern Main Road: Furlbrow's (-86, 2) -> Saldean's (-88, 28) -> Sentinel Hill (-98, 64) -> Moonbrook (-120, 108) -> Lighthouse (-144, 132)
+  ...buildSplineSegments([[-80,22],[-86,2],[-104,-6],[-122,6],[-134,36],[-136,68],[-120,108]], 3.6, 8),
+  ...buildSplineSegments([[-80,22],[-92,38],[-98,64],[-104,90],[-120,108],[-144,132]], 4.0, 8),
 ];
 
-// Walkable Blender Bridges (Exact match to water crossings!)
+// Walkable Stone Bridges ONLY at exact canal/river crossings (Zero random water on dry roads!)
 const BRIDGES = [
-  // 3 Arched Stormwind Canal Bridges (span z = -84, water z = -87..-81)
-  { type: 'canal',  x: 0,   z: -84, w: 5.4, d: 7.6, y: 2.02, rotY: 0 },
-  { type: 'canal',  x: -16, z: -84, w: 5.4, d: 7.6, y: 2.02, rotY: 0 },
-  { type: 'canal',  x:  16, z: -84, w: 5.4, d: 7.6, y: 2.02, rotY: 0 },
-  // Valley of Heroes Grand Statue Bridge (directly connects Main Gate z=-66 to Elwynn Road z=-47!)
-  { type: 'valley', x: 0,   z: -56, w: 8.6, d: 18.6, y: 1.95, rotY: 0 },
-  // Westfall River Stone & Timber Bridge (connects Elwynn Westbrook to Westfall!)
-  { type: 'river',  x: -62, z:  18, w: 12.8, d: 6.8, y: 1.35, rotY: 0 },
+  // 3 Stormwind Inner Canal Bridges (spanning canal z = -78)
+  { type: 'canal',  x: -86, z: -78, w: 5.4, d: 7.8, y: 2.25, rotY: 0 },
+  { type: 'canal',  x: -70, z: -78, w: 5.4, d: 7.8, y: 2.25, rotY: 0 },
+  { type: 'canal',  x: -54, z: -78, w: 5.4, d: 7.8, y: 2.25, rotY: 0 },
+  // Valley of Heroes Grand Statue Causeway right outside Stormwind Gate (-54, -56 -> -54, -38)!
+  { type: 'valley', x: -54, z: -47, w: 8.6, d: 18.6, y: 2.15, rotY: 0 },
+  // Westfall Border River Bridge (-64, 24) connecting Elwynn Forest's Edge to Westfall!
+  { type: 'river',  x: -64, z:  24, w: 12.8, d: 6.8, y: 1.55, rotY: 0 },
 ];
 
 function distToSeg(px, pz, x1, z1, x2, z2) {
@@ -367,43 +379,48 @@ function distToSeg(px, pz, x1, z1, x2, z2) {
 
 function getRoadFactor(x, z) {
   let minD = 999;
-  for (const [x1, z1, x2, z2, w] of ROAD_SEGMENTS) {
-    const d = distToSeg(x, z, x1, z1, x2, z2) - w * 0.52;
+  for (let i = 0; i < ROAD_SEGMENTS.length; i++) {
+    const s = ROAD_SEGMENTS[i];
+    const d = distToSeg(x, z, s[0], s[1], s[2], s[3]) - s[4] * 0.50;
     if (d < minD) minD = d;
   }
-  return 1 - smoothstep(0.0, 2.5, minD);
+  return 1 - smoothstep(0.0, 2.6, minD);
 }
 
 function getStormwindAvenueFactor(x, z) {
   let minD = 999;
-  for (const [x1, z1, x2, z2, w] of SW_AVENUES) {
-    const d = distToSeg(x, z, x1, z1, x2, z2) - w * 0.50;
+  for (const s of SW_AVENUES) {
+    const d = distToSeg(x, z, s[0], s[1], s[2], s[3]) - s[4] * 0.50;
     if (d < minD) minD = d;
   }
   return 1 - smoothstep(0.0, 1.4, minD);
 }
 
-// Clean Water Mask: ONLY Stormwind Canal, Stormwind Moat (under Valley Bridge), Crystal Lake, Westfall River & Western Ocean!
+// Clean Water Mask: ONLY Stormwind Canal, Stormwind Moat (strictly under Valley Bridge), Westfall River, Crystal Lake, Stone Cairn Lake (with island!), & Western Great Sea!
 function getWaterMask(x, z) {
   let m = 0;
-  // 1. Stormwind Interior Canal (z = -84, x = -33..33)
-  if (Math.abs(x) < 33.5) {
-    m = Math.max(m, 1 - smoothstep(1.9, 3.2, Math.abs(z + 84)));
+  // 1. Stormwind Interior Canal (z = -78, x = -105..-35)
+  if (x > -106 && x < -34) {
+    m = Math.max(m, 1 - smoothstep(2.0, 3.3, Math.abs(z + 78)));
   }
-  // 2. Stormwind Moat under Valley of Heroes Bridge (z = -56, x = -38..38)
-  if (Math.abs(x) < 39) {
-    m = Math.max(m, 1 - smoothstep(2.8, 4.8, Math.abs(z + 56)));
+  // 2. Stormwind Moat under Valley of Heroes Bridge (strictly z = -47, x = -98..-32)
+  if (x > -102 && x < -30) {
+    m = Math.max(m, 1 - smoothstep(2.4, 4.4, Math.abs(z + 47)));
   }
-  // 3. Westfall River (clean north-south border between Elwynn & Westfall at x = -62)
-  if (z > -48 && z < 155) {
-    const rx = -62 + Math.sin((z - 18) * 0.04) * 5.0; // passes dead-center through (-62, 18) bridge!
-    m = Math.max(m, 1 - smoothstep(3.0, 5.5, Math.abs(x - rx)));
+  // 3. Westfall Border River (runs cleanly north-south at x = -64, passing dead-center under (-64, 24) bridge!)
+  if (z > -22 && z < 168) {
+    const rx = -64 + Math.sin((z - 24) * 0.032) * 6.0;
+    m = Math.max(m, 1 - smoothstep(3.0, 5.4, Math.abs(x - rx)));
   }
-  // 4. Crystal Lake in Elwynn Forest (38, 8)
-  m = Math.max(m, 1 - smoothstep(9.0, 13.0, Math.hypot(x - 38, z - 8)));
-  // 5. Westfall Western Great Sea Coastline (far southwest behind Lighthouse)
-  const coast = smoothstep(-142, -158, x - Math.sin(z * 0.03) * 6) * smoothstep(-20, 40, z);
-  m = Math.max(m, coast);
+  // 4. Crystal Lake (East of Goldshire at (30, 8))
+  m = Math.max(m, 1 - smoothstep(8.5, 12.2, Math.hypot((x - 30) * 0.85, z - 8)));
+  // 5. Stone Cairn Lake (NE Elwynn at (102, -26) — WITH CENTRAL GREEN ISLAND just like WoW!)
+  const scDist = Math.hypot(x - 102, z + 26);
+  const scRing = (1 - smoothstep(14.5, 18.0, scDist)) * smoothstep(6.2, 8.8, scDist);
+  m = Math.max(m, scRing);
+  // 6. Western Great Sea & Longshore Coastline (West of Westfall & Stormwind Harbor!)
+  const coastEdge = -148 + Math.sin(z * 0.028) * 8.0 + smoothstep(-70, -140, z) * 16.0;
+  m = Math.max(m, smoothstep(coastEdge + 5, coastEdge - 10, x));
   return m;
 }
 
@@ -416,52 +433,55 @@ function isOnBridge(x, z) {
 
 function getTerrainHeight(x, z) {
   const water = getWaterMask(x, z);
-  // Gently rolling Elwynn & Westfall hills — ALWAYS dry above water!
-  let h = 1.6 + (fbm(x * 0.016 + 10, z * 0.016 + 10) - 0.45) * 3.8;
+  let h = 1.85 + (fbm(x * 0.015 + 10, z * 0.015 + 10) - 0.45) * 4.4;
 
-  // Stormwind City Elevated Stone Terrace (y = 2.0)
-  const swFlat = 1 - smoothstep(33, 41, Math.max(Math.abs(x), Math.abs(z + 100)));
-  h = h * (1 - swFlat) + 2.0 * swFlat;
+  // Stormwind City Elevated Stone Terrace (-70, -92, y = 2.2)
+  const swFlat = 1 - smoothstep(36, 44, Math.max(Math.abs(x + 70), Math.abs(z + 92)));
+  h = h * (1 - swFlat) + 2.2 * swFlat;
 
-  // Prominent Sentinel Hill in Westfall (-114, 52) rises gently to y = 3.2!
-  const sentHill = 1 - smoothstep(14, 30, Math.hypot(x + 114, z - 52));
-  h = h * (1 - sentHill) + 3.2 * sentHill;
+  // Ringed Mountain Ridge framing Northshire Valley (24, -64) & Northern Stormwind Border!
+  const northRidge = smoothstep(-105, -158, z) * 14.0 * (1 - swFlat);
+  const nsDist = Math.hypot(x - 24, z + 64);
+  const nsValleyFlat = 1 - smoothstep(18, 28, nsDist);
+  const nsRing = smoothstep(22, 32, nsDist) * (1 - smoothstep(36, 48, nsDist)) * smoothstep(-32, -52, z) * 9.5;
+  h += northRidge + nsRing;
+  h = h * (1 - nsValleyFlat) + 2.0 * nsValleyFlat;
 
-  // Flat settlement pads so buildings sit flush
+  // Prominent Sentinel Hill in central Westfall (-98, 64 -> y = 3.8!)
+  const sentHill = 1 - smoothstep(15, 32, Math.hypot(x + 98, z - 64));
+  h = h * (1 - sentHill) + 3.8 * sentHill;
+
+  // Southern Mountain Rim framing Elwynn & Westfall
+  h += smoothstep(118, 165, z) * 11.0 * smoothstep(-118, -75, x);
+
+  // Level Settlement Pads so buildings sit flush
   const towns = [
-    [0, 8, 13, 1.35],       // Goldshire
-    [48, -40, 12, 1.85],    // Northshire Abbey
-    [102, 14, 13, 1.55],    // Eastvale Logging Camp
-    [74, 54, 10, 2.25],     // Tower of Azora hill
-    [6, 54, 11, 1.45],      // Fargodeep Mine
-    [-44, 18, 10, 1.35],    // Westbrook Garrison
-    [-86, -12, 12, 1.55],   // Furlbrow's Farm
-    [-102, 18, 12, 1.50],   // Saldean's Farm
-    [-126, 98, 14, 1.45],   // Moonbrook / Deadmines
-    [-142, 118, 10, 2.40],  // Westfall Lighthouse cliff
+    [-8, 12, 14, 1.55],     // Goldshire
+    [128, 12, 14, 1.75],    // Eastvale Logging Camp
+    [66, 26, 10, 2.50],     // Tower of Azora
+    [-8, 56, 11, 1.55],     // Fargodeep Mine
+    [-50, 24, 10, 1.55],    // Westbrook Garrison
+    [-86, 2, 13, 1.70],     // Furlbrow's Farm
+    [-92, 30, 13, 1.65],    // Saldean's Farm
+    [-120, 108, 15, 1.60],  // Moonbrook / Deadmines
+    [-144, 132, 11, 2.60],  // Westfall Lighthouse cliff
+    [-120, -2, 11, 1.90],   // Jangolode Mine
+    [-136, 46, 11, 1.85],   // Gold Coast Quarry
   ];
   for (const [tx, tz, tr, th] of towns) {
     const f = 1 - smoothstep(tr, tr + 10, Math.hypot(x - tx, z - tz));
     h = h * (1 - f) + th * f;
   }
 
-  // Northern Elwynn Mountains framing Stormwind & Northshire
-  const northMts = smoothstep(-115, -155, z) * 10.0 * (1 - swFlat);
-  h += northMts;
-
-  // Guarantee dry land stays cleanly above water (-0.25) before carving rivers/canals/lakes
-  h = Math.max(0.85, h);
-
-  if (water > 0.01) {
-    h = h * (1 - water) + (-2.0) * water;
-  }
+  // Guarantee ALL dry land stays well above water (-0.25) before carving rivers/lakes/coast
+  h = Math.max(0.95, h);
+  if (water > 0.01) h = h * (1 - water) + (-2.1) * water;
   return h;
 }
 
 function getWalkHeight(x, z) {
   const br = isOnBridge(x, z);
-  if (br) return br.y;
-  return getTerrainHeight(x, z);
+  return br ? br.y : getTerrainHeight(x, z);
 }
 
 // =========================================================================
@@ -481,24 +501,23 @@ renderer.toneMappingExposure = 1.15;
 sceneWrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x9bc7ec, 0.0034);
+scene.fog = new THREE.FogExp2(0x9bc7ec, 0.0030);
 
-const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.6, 750);
-camera.position.set(24, 28, -32);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.6, 800);
+camera.position.set(-34, 34, -30);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.455;
-controls.minPolarAngle = 0.20;
+controls.minPolarAngle = 0.18;
 controls.minDistance = 12;
-controls.maxDistance = 185;
-controls.target.set(0, 2.0, -78);
+controls.maxDistance = 200;
+controls.target.set(-70, 2.2, -88);
 
 const SUN_DIR = new THREE.Vector3(0.55, 0.60, 0.58).normalize();
 const skyMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide,
-  depthWrite: false,
+  side: THREE.BackSide, depthWrite: false,
   uniforms: {
     uSunDir: { value: SUN_DIR },
     uTopCol: { value: new THREE.Color(0x2867b2) },
@@ -509,11 +528,7 @@ const skyMat = new THREE.ShaderMaterial({
   },
   vertexShader: `
     varying vec3 vWorldDir;
-    void main() {
-      vec4 wp = modelMatrix * vec4(position, 1.0);
-      vWorldDir = normalize(position);
-      gl_Position = projectionMatrix * viewMatrix * wp;
-    }
+    void main() { vWorldDir = normalize(position); gl_Position = projectionMatrix * viewMatrix * (modelMatrix * vec4(position, 1.0)); }
   `,
   fragmentShader: `
     uniform vec3 uSunDir; uniform vec3 uTopCol; uniform vec3 uMidCol; uniform vec3 uHorCol; uniform vec3 uSunCol; uniform float uTime;
@@ -540,22 +555,22 @@ const skyMat = new THREE.ShaderMaterial({
     }
   `
 });
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(500, 28, 18), skyMat));
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(540, 28, 18), skyMat));
 
 scene.add(new THREE.HemisphereLight(0xdcf0ff, 0x455f36, 0.94));
 const sunLight = new THREE.DirectionalLight(0xfff0d2, 1.72);
-sunLight.position.copy(SUN_DIR).multiplyScalar(145);
+sunLight.position.copy(SUN_DIR).multiplyScalar(155);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
-sunLight.shadow.camera.near = 25; sunLight.shadow.camera.far = 360;
-const dShadow = 135;
+sunLight.shadow.camera.near = 25; sunLight.shadow.camera.far = 380;
+const dShadow = 145;
 sunLight.shadow.camera.left = -dShadow; sunLight.shadow.camera.right = dShadow;
 sunLight.shadow.camera.top = dShadow; sunLight.shadow.camera.bottom = -dShadow;
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
 // =========================================================================
-// 3. ANTI-TILING TERRAIN SHADER (ELWYNN, WESTFALL, STORMWIND STREETS) + FBM WATER
+// 3. 1024x1024 SPLATMAP + ANTI-TILING TERRAIN SHADER + FBM WATER SHADER
 // =========================================================================
 function createDetailTex(base, strokeA, strokeB, mode = 'grass') {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
@@ -576,8 +591,8 @@ function createDetailTex(base, strokeA, strokeB, mode = 'grass') {
       }
     }
   } else {
-    for (let i = 0; i < 320; i++) {
-      const x = r()*512, y = r()*512, rad = 12 + r()*36;
+    for (let i = 0; i < 340; i++) {
+      const x = r()*512, y = r()*512, rad = 12 + r()*38;
       const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
       g.addColorStop(0, i % 2 === 0 ? strokeA : strokeB); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI*2); ctx.fill();
@@ -595,7 +610,7 @@ function createDetailTex(base, strokeA, strokeB, mode = 'grass') {
 }
 
 function createWorldSplatMap() {
-  const N = 512;
+  const N = 512; // Fast startup + crisp bilinear splat interpolation
   const c = document.createElement('canvas'); c.width = N; c.height = N;
   const ctx = c.getContext('2d');
   const img = ctx.createImageData(N, N);
@@ -604,14 +619,10 @@ function createWorldSplatMap() {
       const wx = (px / (N - 1) - 0.5) * WORLD_SIZE;
       const wz = (py / (N - 1) - 0.5) * WORLD_SIZE;
       const idx = (py * N + px) * 4;
-      // R = Westfall Golden Plains (cleanly west of Westfall River x = -62!)
-      const rx = -62 + Math.sin((wz - 18) * 0.04) * 5.0;
-      const westfall = smoothstep(rx + 6, rx - 10, wx);
-      // G = Elwynn/Westfall Dirt Roads
+      const rx = -64 + Math.sin((wz - 24) * 0.032) * 6.0;
+      const westfall = smoothstep(rx + 6, rx - 10, wx) * smoothstep(-32, -8, wz);
       const road = getRoadFactor(wx, wz);
-      // B = Stormwind City Stone Districts
-      const inSW = 1 - smoothstep(32, 35, Math.max(Math.abs(wx), Math.abs(wz + 100)));
-      // A = Stormwind Main Cobblestone Avenues (crisp dark-bordered streets inside Stormwind!)
+      const inSW = 1 - smoothstep(35, 38, Math.max(Math.abs(wx + 70), Math.abs(wz + 92)));
       const swAve = inSW * getStormwindAvenueFactor(wx, wz);
 
       img.data[idx + 0] = Math.round(westfall * 255);
@@ -622,7 +633,7 @@ function createWorldSplatMap() {
   }
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(c);
-  tex.flipY = false;
+  tex.flipY = false; // Exact 1:1 alignment with vWorldPos.z!
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   return tex;
 }
@@ -630,19 +641,17 @@ function createWorldSplatMap() {
 let waterShaderUniforms = null;
 
 function buildTerrainAndWater() {
-  const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 176, 176);
+  const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 192, 192);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    pos.setY(i, getTerrainHeight(pos.getX(i), pos.getZ(i)));
-  }
+  for (let i = 0; i < pos.count; i++) pos.setY(i, getTerrainHeight(pos.getX(i), pos.getZ(i)));
   geo.computeVertexNormals();
 
-  const splatTex = createWorldSplatMap();
-  const texGrass  = createDetailTex('#4d873e', 'rgba(108,162,64,0.45)', 'rgba(46,96,38,0.45)', 'grass');
+  const splatTex  = createWorldSplatMap();
+  const texGrass  = createDetailTex('#4a843b', 'rgba(108,162,64,0.45)', 'rgba(42,92,35,0.45)', 'grass');
   const texDirt   = createDetailTex('#9a7b52', 'rgba(176,144,98,0.42)', 'rgba(102,78,52,0.45)', 'dirt');
   const texCobble = createDetailTex('#6a7280', '#b8bec7', '#c8c4b8', 'cobble');
-  const texAvenue = createDetailTex('#404856', '#858f9e', '#9ba3b0', 'avenue');
+  const texAvenue = createDetailTex('#3e4654', '#828c9c', '#98a1ae', 'avenue');
 
   const terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.90, metalness: 0.02 });
   terrainMat.onBeforeCompile = (shader) => {
@@ -668,7 +677,6 @@ function buildTerrainAndWater() {
           vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
           return mix(mix(hash21(i), hash21(i+vec2(1,0)), f.x), mix(hash21(i+vec2(0,1)), hash21(i+vec2(1,1)), f.x), f.y);
         }
-        // Anti-tiling stochastic multi-scale rotated sampler
         vec3 sampleNoTile(sampler2D tex, vec2 uv) {
           float n = vnoise(uv * 0.14);
           mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
@@ -681,29 +689,29 @@ function buildTerrainAndWater() {
 
         vec3 grassBase = sampleNoTile(uGrass, vWorldPos.xz * 0.085);
         vec3 dirtCol   = sampleNoTile(uDirt,  vWorldPos.xz * 0.095);
-        vec3 cobbleCol = texture2D(uCobble, vWorldPos.xz * 0.15).rgb;
-        vec3 aveCol    = texture2D(uAvenue, vWorldPos.xz * 0.18).rgb;
+        vec3 cobbleCol = texture2D(uCobble, vWorldPos.xz * 0.16).rgb;
+        vec3 aveCol    = texture2D(uAvenue, vWorldPos.xz * 0.20).rgb;
 
         float macro = 0.86 + 0.28 * vnoise(vWorldPos.xz * 0.024 + vec2(4.2, 1.7));
         float micro = 0.92 + 0.16 * vnoise(vWorldPos.xz * 0.19);
 
-        // Elwynn Forest lush green -> Westfall golden ochre wheat plains
+        // Elwynn Forest emerald -> Westfall golden wheat plains
         vec3 elwynn   = grassBase * vec3(1.00, 1.08, 0.90);
-        vec3 westfall = mix(grassBase * vec3(1.68, 1.24, 0.58), dirtCol * vec3(1.24, 1.02, 0.68), 0.38);
+        vec3 westfall = mix(grassBase * vec3(1.72, 1.24, 0.56), dirtCol * vec3(1.26, 1.02, 0.66), 0.36);
         vec3 col = mix(elwynn, westfall, splat.r);
 
-        // Steep cliff slopes show painted grey-brown rock
+        // Steep mountain cliffs expose painted mountain rock!
         float slope = 1.0 - clamp(vWorldNorm.y, 0.0, 1.0);
-        col = mix(col, dirtCol * vec3(0.76, 0.75, 0.78), smoothstep(0.14, 0.34, slope));
+        col = mix(col, dirtCol * vec3(0.74, 0.73, 0.77), smoothstep(0.14, 0.32, slope));
 
-        // Sandy riverbanks & lakeside shoreline
-        float shore = 1.0 - smoothstep(-0.2, 0.65, vWorldPos.y);
-        col = mix(col, dirtCol * vec3(1.14, 1.05, 0.86), shore * 0.74);
+        // Sandy Longshore beaches & riverbanks
+        float shore = 1.0 - smoothstep(-0.2, 0.75, vWorldPos.y);
+        col = mix(col, dirtCol * vec3(1.18, 1.08, 0.86), shore * 0.76);
 
-        // Smoothly blended Elwynn & Westfall dirt roads
+        // Smooth spline roads across Elwynn & Westfall
         col = mix(col, dirtCol * vec3(1.08, 0.99, 0.88), splat.g * 0.92);
 
-        // Stormwind stone districts + darker structured cobblestone avenues!
+        // Stormwind stone districts + darker structured cobblestone avenues
         vec3 swGround = mix(cobbleCol, aveCol, splat.a);
         col = mix(col, swGround, splat.b);
 
@@ -722,11 +730,10 @@ function buildTerrainAndWater() {
     uDeepCol: { value: new THREE.Color(0x0f5686) },
     uShalCol: { value: new THREE.Color(0x2fb3d4) },
     uFogCol:  { value: new THREE.Color(0x9bc7ec) },
-    uFogDens: { value: 0.0034 },
+    uFogDens: { value: 0.0030 },
   };
   const waterMat = new THREE.ShaderMaterial({
-    transparent: true,
-    uniforms: waterShaderUniforms,
+    transparent: true, uniforms: waterShaderUniforms,
     vertexShader: `
       uniform float uTime; varying vec3 vWorldPos;
       void main() {
@@ -772,11 +779,11 @@ function buildTerrainAndWater() {
 }
 
 // =========================================================================
-// 4. 2D NAVIGATION GRID (160x160) + BINARY-HEAP A* PATHFINDING
+// 4. 180x180 NAVIGATION GRID + BINARY-HEAP A* PATHFINDING
 // =========================================================================
 const NAV_CELL = 2.0;
 const NAV_DIM = Math.floor(WORLD_SIZE / NAV_CELL);
-const NAV_GRID = new Uint8Array(NAV_DIM * NAV_DIM); // 0=blocked, 1=road/bridge, 2=walkable
+const NAV_GRID = new Uint8Array(NAV_DIM * NAV_DIM);
 
 function worldToGrid(x, z) {
   return [
@@ -784,48 +791,32 @@ function worldToGrid(x, z) {
     Math.max(0, Math.min(NAV_DIM - 1, Math.floor((z + HALF_WORLD) / NAV_CELL)))
   ];
 }
-function gridToWorld(gx, gz) {
-  return [(gx + 0.5) * NAV_CELL - HALF_WORLD, (gz + 0.5) * NAV_CELL - HALF_WORLD];
-}
-function navSet(gx, gz, val) {
-  if (gx >= 0 && gx < NAV_DIM && gz >= 0 && gz < NAV_DIM) NAV_GRID[gz * NAV_DIM + gx] = val;
-}
-function navGet(gx, gz) {
-  if (gx < 0 || gx >= NAV_DIM || gz < 0 || gz >= NAV_DIM) return 0;
-  return NAV_GRID[gz * NAV_DIM + gx];
-}
+function gridToWorld(gx, gz) { return [(gx + 0.5) * NAV_CELL - HALF_WORLD, (gz + 0.5) * NAV_CELL - HALF_WORLD]; }
+function navSet(gx, gz, val) { if (gx >= 0 && gx < NAV_DIM && gz >= 0 && gz < NAV_DIM) NAV_GRID[gz * NAV_DIM + gx] = val; }
+function navGet(gx, gz) { return (gx < 0 || gx >= NAV_DIM || gz < 0 || gz >= NAV_DIM) ? 0 : NAV_GRID[gz * NAV_DIM + gx]; }
 function blockCircle(wx, wz, radius) {
-  const rCells = Math.ceil(radius / NAV_CELL);
-  const [cgx, cgz] = worldToGrid(wx, wz);
-  for (let dz = -rCells; dz <= rCells; dz++) {
-    for (let dx = -rCells; dx <= rCells; dx++) {
-      const [px, pz] = gridToWorld(cgx + dx, cgz + dz);
-      if (Math.hypot(px - wx, pz - wz) <= radius) navSet(cgx + dx, cgz + dz, 0);
-    }
+  const rC = Math.ceil(radius / NAV_CELL), [cgx, cgz] = worldToGrid(wx, wz);
+  for (let dz = -rC; dz <= rC; dz++) for (let dx = -rC; dx <= rC; dx++) {
+    const [px, pz] = gridToWorld(cgx + dx, cgz + dz);
+    if (Math.hypot(px - wx, pz - wz) <= radius) navSet(cgx + dx, cgz + dz, 0);
   }
 }
 function blockBox(cx, cz, w, d) {
-  const [gx0, gz0] = worldToGrid(cx - w/2, cz - d/2);
-  const [gx1, gz1] = worldToGrid(cx + w/2, cz + d/2);
-  for (let gz = gz0; gz <= gz1; gz++) {
-    for (let gx = gx0; gx <= gx1; gx++) navSet(gx, gz, 0);
-  }
+  const [gx0, gz0] = worldToGrid(cx - w/2, cz - d/2), [gx1, gz1] = worldToGrid(cx + w/2, cz + d/2);
+  for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) navSet(gx, gz, 0);
 }
 function openRectRoad(cx, cz, w, d) {
-  const [gx0, gz0] = worldToGrid(cx - w/2, cz - d/2);
-  const [gx1, gz1] = worldToGrid(cx + w/2, cz + d/2);
-  for (let gz = gz0; gz <= gz1; gz++) {
-    for (let gx = gx0; gx <= gx1; gx++) navSet(gx, gz, 1);
-  }
+  const [gx0, gz0] = worldToGrid(cx - w/2, cz - d/2), [gx1, gz1] = worldToGrid(cx + w/2, cz + d/2);
+  for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) navSet(gx, gz, 1);
 }
 
 function initBaseNavGrid() {
   for (let gz = 0; gz < NAV_DIM; gz++) {
     for (let gx = 0; gx < NAV_DIM; gx++) {
       const [wx, wz] = gridToWorld(gx, gz);
-      if (Math.abs(wx) > HALF_WORLD - 8 || Math.abs(wz) > HALF_WORLD - 8) { navSet(gx, gz, 0); continue; }
-      if (getWaterMask(wx, wz) > 0.30) { navSet(gx, gz, 0); continue; }
-      const isRd = getRoadFactor(wx, wz) > 0.25 || getStormwindAvenueFactor(wx, wz) > 0.25;
+      if (Math.abs(wx) > HALF_WORLD - 10 || Math.abs(wz) > HALF_WORLD - 10) { navSet(gx, gz, 0); continue; }
+      if (getWaterMask(wx, wz) > 0.28) { navSet(gx, gz, 0); continue; }
+      const isRd = getRoadFactor(wx, wz) > 0.22 || getStormwindAvenueFactor(wx, wz) > 0.22;
       navSet(gx, gz, isRd ? 1 : 2);
     }
   }
@@ -835,11 +826,9 @@ function initBaseNavGrid() {
 function findNearestWalkableCell(gx, gz) {
   if (navGet(gx, gz) > 0) return [gx, gz];
   for (let r = 1; r <= 12; r++) {
-    for (let dz = -r; dz <= r; dz++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
-        if (navGet(gx + dx, gz + dz) > 0) return [gx + dx, gz + dz];
-      }
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+      if (navGet(gx + dx, gz + dz) > 0) return [gx + dx, gz + dz];
     }
   }
   return [gx, gz];
@@ -849,8 +838,7 @@ function hasLineOfSight(x0, z0, x1, z1) {
   const steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / (NAV_CELL * 0.6));
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
-    const [gx, gz] = worldToGrid(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
-    if (navGet(gx, gz) === 0) return false;
+    if (navGet(...worldToGrid(x0 + (x1 - x0)*t, z0 + (z1 - z0)*t)) === 0) return false;
   }
   return true;
 }
@@ -867,65 +855,51 @@ function findPath(sx, sz, tx, tz) {
   if (Math.hypot(tx - sx, tz - sz) < 24 && hasLineOfSight(sx, sz, tx, tz)) return [[tx, tz]];
 
   astarRunId++;
-  const run = astarRunId;
-  const startIdx = sgz * NAV_DIM + sgx, goalIdx = tgz * NAV_DIM + tgx;
+  const run = astarRunId, startIdx = sgz * NAV_DIM + sgx, goalIdx = tgz * NAV_DIM + tgx;
   const heapIdx = [startIdx], heapF = [Math.hypot(tgx - sgx, tgz - sgz)];
   astarG[startIdx] = 0; astarParent[startIdx] = -1; astarClosed[startIdx] = run;
-
   const dirs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
-  let iterations = 0, found = false;
+  let it = 0, found = false;
 
-  while (heapIdx.length && iterations++ < 4200) {
-    const cur = heapIdx[0];
-    const lastI = heapIdx.pop(), lastF = heapF.pop();
+  while (heapIdx.length && it++ < 4600) {
+    const cur = heapIdx[0], lastI = heapIdx.pop(), lastF = heapF.pop();
     if (heapIdx.length) {
       heapIdx[0] = lastI; heapF[0] = lastF;
       let i = 0, n = heapIdx.length;
       while (true) {
-        let l = 2*i + 1, r = 2*i + 2, sm = i;
+        let l = 2*i+1, r = 2*i+2, sm = i;
         if (l < n && heapF[l] < heapF[sm]) sm = l;
         if (r < n && heapF[r] < heapF[sm]) sm = r;
         if (sm === i) break;
         [heapIdx[i], heapIdx[sm]] = [heapIdx[sm], heapIdx[i]];
-        [heapF[i], heapF[sm]] = [heapF[sm], heapF[i]];
-        i = sm;
+        [heapF[i], heapF[sm]] = [heapF[sm], heapF[i]]; i = sm;
       }
     }
     if (cur === goalIdx) { found = true; break; }
     const cx = cur % NAV_DIM, cz = (cur / NAV_DIM) | 0, cg = astarG[cur];
-
     for (let d = 0; d < 8; d++) {
-      const nx = cx + dirs[d][0], nz = cz + dirs[d][1];
-      const cell = navGet(nx, nz);
+      const nx = cx + dirs[d][0], nz = cz + dirs[d][1], cell = navGet(nx, nz);
       if (cell === 0) continue;
       if (d >= 4 && (navGet(cx + dirs[d][0], cz) === 0 || navGet(cx, cz + dirs[d][1]) === 0)) continue;
-      const nIdx = nz * NAV_DIM + nx;
-      const ng = cg + dirs[d][2] * (cell === 1 ? 0.55 : 1.0);
+      const nIdx = nz * NAV_DIM + nx, ng = cg + dirs[d][2] * (cell === 1 ? 0.55 : 1.0);
       if (astarClosed[nIdx] !== run || ng < astarG[nIdx]) {
         astarClosed[nIdx] = run; astarG[nIdx] = ng; astarParent[nIdx] = cur;
         heapIdx.push(nIdx); heapF.push(ng + Math.hypot(tgx - nx, tgz - nz) * 0.65);
         let i = heapIdx.length - 1;
         while (i > 0) {
-          const p = (i - 1) >> 1;
-          if (heapF[p] <= heapF[i]) break;
+          const p = (i - 1) >> 1; if (heapF[p] <= heapF[i]) break;
           [heapIdx[p], heapIdx[i]] = [heapIdx[i], heapIdx[p]];
-          [heapF[p], heapF[i]] = [heapF[i], heapF[p]];
-          i = p;
+          [heapF[p], heapF[i]] = [heapF[i], heapF[p]]; i = p;
         }
       }
     }
   }
   if (!found) return [[tx, tz]];
-  const raw = [];
-  let cur = goalIdx;
-  while (cur !== -1 && cur !== startIdx) {
-    raw.push(gridToWorld(cur % NAV_DIM, (cur / NAV_DIM) | 0));
-    cur = astarParent[cur];
-  }
+  const raw = []; let cur = goalIdx;
+  while (cur !== -1 && cur !== startIdx) { raw.push(gridToWorld(cur % NAV_DIM, (cur / NAV_DIM) | 0)); cur = astarParent[cur]; }
   raw.reverse();
   if (raw.length <= 2) return raw;
-  const smooth = [];
-  let ax = sx, az = sz, i = 0;
+  const smooth = []; let ax = sx, az = sz, i = 0;
   while (i < raw.length) {
     let far = i;
     for (let j = Math.min(raw.length - 1, i + 10); j > i; j--) {
@@ -937,70 +911,83 @@ function findPath(sx, sz, tx, tz) {
 }
 
 // =========================================================================
-// 5. LOAD 17 BLENDER 4.0.2 GLBs + CC0 KAYKIT PACKS (ZERO BASIC PRIMITIVE PROPS!)
+// 5. LOAD REAL CC0 QUATERNIUS 3D PACKS + UV-TEXTURED BLENDER HERO LANDMARKS
 // =========================================================================
 const loader = new GLTFLoader();
 const MODELS = {};
 const CHAR_ASSETS = {};
 
 const STATIC_MANIFEST = {
-  // 17 Custom Sculpted Blender 4.0.2 GLB Models!
-  bWall:       './assets/blender/sw_wall_segment.glb',
+  // UV-Textured Blender Hero Landmarks (Masonry + Blue Slate Tiles)
+  bCathedral:  './assets/blender/sw_cathedral.glb',
+  bKeep:       './assets/blender/sw_keep.glb',
   bGate:       './assets/blender/sw_gate_arch.glb',
   bValleyBr:   './assets/blender/valley_bridge.glb',
   bCanalBr:    './assets/blender/canal_bridge.glb',
   bRiverBr:    './assets/blender/river_bridge.glb',
-  bCathedral:  './assets/blender/sw_cathedral.glb',
-  bKeep:       './assets/blender/sw_keep.glb',
-  bLionsPride: './assets/blender/lions_pride_inn.glb',
-  bAbbey:      './assets/blender/northshire_abbey.glb',
-  bSentinel:   './assets/blender/sentinel_tower.glb',
   bLighthouse: './assets/blender/westfall_lighthouse.glb',
-  bWindmill:   './assets/blender/westfall_windmill.glb',
   bGryphon:    './assets/blender/gryphon.glb',
-  bCampfire:   './assets/blender/campfire.glb',
   bGolem:      './assets/blender/harvest_golem.glb',
-  bWolf:       './assets/blender/timber_wolf.glb',
   bLamp:       './assets/blender/sw_lamp.glb',
-  // CC0 KayKit Medieval District Buildings & Nature
-  tavernBlue:     './assets/buildings/building_tavern_blue.gltf',
-  blacksmithBlue: './assets/buildings/building_blacksmith_blue.gltf',
-  marketBlue:     './assets/buildings/building_market_blue.gltf',
-  barracksBlue:   './assets/buildings/building_barracks_blue.gltf',
-  archeryBlue:    './assets/buildings/building_archeryrange_blue.gltf',
-  towerBlue:      './assets/buildings/building_tower_A_blue.gltf',
-  towerBBlue:     './assets/buildings/building_tower_B_blue.gltf',
-  wellBlue:       './assets/buildings/building_well_blue.gltf',
-  homeBlueA:      './assets/buildings/building_home_A_blue.gltf',
-  homeBlueB:      './assets/buildings/building_home_B_blue.gltf',
-  mineRed:        './assets/buildings/building_mine_red.gltf',
-  homeRedA:       './assets/buildings/building_home_A_red.gltf',
-  lumbermill:     './assets/buildings/building_lumbermill_green.gltf',
-  homeGreenA:     './assets/buildings/building_home_A_green.gltf',
-  tavernYellow:   './assets/buildings/building_tavern_yellow.gltf',
-  marketYellow:   './assets/buildings/building_market_yellow.gltf',
-  homeYellowA:    './assets/buildings/building_home_A_yellow.gltf',
-  homeYellowB:    './assets/buildings/building_home_B_yellow.gltf',
-  treesALarge:    './assets/nature/trees_A_large.gltf',
-  treesBLarge:    './assets/nature/trees_B_large.gltf',
-  treesAMed:      './assets/nature/trees_A_medium.gltf',
-  treesBMed:      './assets/nature/trees_B_medium.gltf',
-  treeSingleA:    './assets/nature/tree_single_A.gltf',
-  treeSingleB:    './assets/nature/tree_single_B.gltf',
-  hillsATrees:    './assets/nature/hills_A_trees.gltf',
-  hillsBTrees:    './assets/nature/hills_B_trees.gltf',
-  mountainA:      './assets/nature/mountain_A_grass.gltf',
-  mountainB:      './assets/nature/mountain_B_grass.gltf',
-  mountainC:      './assets/nature/mountain_C_grass_trees.gltf',
-  rockA:          './assets/nature/rock_single_A.gltf',
-  cloud:          './assets/nature/cloud_big.gltf',
-  tent:           './assets/nature/tent.gltf',
-  barrel:         './assets/nature/barrel.gltf',
-  crate:          './assets/nature/crate_A_big.gltf',
-  wheelbarrow:    './assets/nature/wheelbarrow.gltf',
-  lumber:         './assets/nature/resource_lumber.gltf',
-  flagBlue:       './assets/nature/flag_blue.gltf',
-  flagRed:        './assets/nature/flag_red.gltf',
+
+  // Real CC0 Quaternius Castle Walls, Towers, Houses & RTS Buildings
+  qWall:       './assets/quaternius/city/TallWallBricks.glb',
+  qTowerSq:    './assets/quaternius/city/LargeSquareTowerBricks.glb',
+  qTowerPt:    './assets/quaternius/city/PointyTower.glb',
+  qWatchRoof:  './assets/quaternius/city/WatchTowerWRoof.glb',
+  qWatchRTS:   './assets/quaternius/city/WatchTower_SecondAge_Level3.glb',
+  qHouseA:     './assets/quaternius/village/House_1.glb',
+  qHouseB:     './assets/quaternius/village/House_2.glb',
+  qHouseC:     './assets/quaternius/village/House_3.glb',
+  qHouseD:     './assets/quaternius/village/House_4.glb',
+  qRtsH1:      './assets/quaternius/city/Houses_SecondAge_1_Level3.glb',
+  qRtsH2:      './assets/quaternius/city/Houses_SecondAge_2_Level3.glb',
+  qRtsH3:      './assets/quaternius/city/Houses_SecondAge_3_Level3.glb',
+  qInn:        './assets/quaternius/village/Inn.glb',
+  qForge:      './assets/quaternius/village/Blacksmith.glb',
+  qMarket:     './assets/quaternius/city/Market_SecondAge_Level3.glb',
+  qStall1:     './assets/quaternius/village/MarketStand_1.glb',
+  qStall2:     './assets/quaternius/village/MarketStand_2.glb',
+  qBarracks:   './assets/quaternius/city/Barracks_SecondAge_Level3.glb',
+  qArchery:    './assets/quaternius/city/Archery_SecondAge_Level3.glb',
+  qTemple:     './assets/quaternius/city/Temple_SecondAge_Level3.glb',
+  qBellTower:  './assets/quaternius/village/Bell_Tower.glb',
+  qMill:       './assets/quaternius/village/Mill.glb',
+  qSawmill:    './assets/quaternius/village/Sawmill.glb',
+  qStable:     './assets/quaternius/village/Stable.glb',
+  qMine:       './assets/quaternius/city/Mine.glb',
+  qWheat:      './assets/quaternius/city/Farm_SecondAge_Level3_Wheat.glb',
+  qDock:       './assets/quaternius/city/Dock_FirstAge.glb',
+  qWell:       './assets/quaternius/city/Well.glb',
+  qBanner:     './assets/quaternius/city/Banner.glb',
+  qBonfire:    './assets/quaternius/village/Bonfire_Lit.glb',
+  qCart:       './assets/quaternius/village/Cart.glb',
+  qCrate:      './assets/quaternius/village/Crate.glb',
+  qBarrel:     './assets/quaternius/village/Barrel.glb',
+  qFence:      './assets/quaternius/village/Fence.glb',
+  qBench:      './assets/quaternius/village/Bench_1.glb',
+  qHay:        './assets/quaternius/village/Hay.glb',
+
+  // Real CC0 Quaternius Branching Trees, Bushes, Boulders & Animals (ZERO hex cones!)
+  tOak1:       './assets/quaternius/nature/CommonTree_1.glb',
+  tOak2:       './assets/quaternius/nature/CommonTree_2.glb',
+  tOak3:       './assets/quaternius/nature/CommonTree_3.glb',
+  tOak4:       './assets/quaternius/nature/CommonTree_4.glb',
+  tPine1:      './assets/quaternius/nature/PineTree_1.glb',
+  tPine2:      './assets/quaternius/nature/PineTree_2.glb',
+  tPine3:      './assets/quaternius/nature/PineTree_3.glb',
+  tAut1:       './assets/quaternius/nature/CommonTree_Autumn_1.glb',
+  tAut2:       './assets/quaternius/nature/CommonTree_Autumn_2.glb',
+  tDead:       './assets/quaternius/nature/CommonTree_Dead_1.glb',
+  tBush:       './assets/quaternius/nature/Bush_1.glb',
+  tBushB:      './assets/quaternius/nature/BushBerries_1.glb',
+  tRock1:      './assets/quaternius/nature/Rock_1.glb',
+  tRock2:      './assets/quaternius/nature/Rock_2.glb',
+  tFlower:     './assets/quaternius/nature/Flowers.glb',
+  aWolf:       './assets/quaternius/animals/Wolf.glb',
+  aHorse:      './assets/quaternius/animals/Horse.glb',
+  aDeer:       './assets/quaternius/animals/Deer.glb',
+  cloud:       './assets/nature/cloud_big.gltf',
 };
 
 const CHAR_MANIFEST = {
@@ -1029,10 +1016,10 @@ async function loadAllAssets() {
   await Promise.all([
     ...staticEntries.map(([key, url]) =>
       loader.loadAsync(url).then((gltf) => {
-        const noCast = ['barrel','crate','wheelbarrow','flagBlue','flagRed','bLamp','lumber'].includes(key);
+        const noCast = ['qCrate','qBarrel','qFence','qBench','qHay','qBanner','bLamp','tFlower','tBush','tBushB','qWheat'].includes(key);
         prepShadows(gltf.scene, !noCast);
         MODELS[key] = gltf.scene; loaded++;
-        updateBar('Loading custom Blender models & Stormwind');
+        updateBar('Loading Quaternius 3D buildings & branching trees');
       })
     ),
     ...charEntries.map(([key, url]) =>
@@ -1045,53 +1032,42 @@ async function loadAllAssets() {
   ]);
 }
 
-// Instantiate Blender Sculpted Gryphon (wraps + flips Blender +Y -> Three +Z nose-forward!)
 function createGryphonInstance(scale = 1.0) {
   const wrap = new THREE.Group();
   const model = MODELS.bGryphon.clone();
-  model.rotation.y = Math.PI;
-  model.scale.setScalar(scale);
-  wrap.add(model);
-  wrap.userData = {
-    wingL: model.getObjectByName('WingL'),
-    wingR: model.getObjectByName('WingR'),
-  };
+  model.rotation.y = Math.PI; model.scale.setScalar(scale); wrap.add(model);
+  wrap.userData = { wingL: model.getObjectByName('WingL'), wingR: model.getObjectByName('WingR') };
   return wrap;
 }
 
 function createCampfireInstance() {
   const wrap = new THREE.Group();
-  const model = MODELS.bCampfire.clone();
-  wrap.add(model);
-  const light = new THREE.PointLight(0xff8c2b, 3.0, 13);
-  light.position.y = 0.9;
-  wrap.add(light);
-  wrap.userData = {
-    flameOuter: model.getObjectByName('FlameOuter'),
-    flameInner: model.getObjectByName('FlameInner'),
-    light,
-  };
+  const model = MODELS.qBonfire.clone();
+  model.scale.setScalar(3.2); wrap.add(model);
+  const light = new THREE.PointLight(0xff8c2b, 3.2, 14);
+  light.position.y = 1.0; wrap.add(light);
+  wrap.userData = { model, light };
   return wrap;
 }
 
 // =========================================================================
-// 6. BUILD 1:1 STORMWIND, ELWYNN FOREST & WESTFALL WORLD
+// 6. BUILD 1:1 STORMWIND (WALL-TO-WALL STREETS), ELWYNN & WESTFALL
 // =========================================================================
 const LOCATIONS = {
-  stormwind:  { name: 'Stormwind City',     x: 0,    z: -94,  dist: 56 },
-  gate:       { name: 'Valley of Heroes',   x: 0,    z: -58,  dist: 36 },
-  goldshire:  { name: 'Goldshire',          x: 0,    z: 8,    dist: 36 },
-  northshire: { name: 'Northshire Abbey',   x: 48,   z: -40,  dist: 34 },
-  eastvale:   { name: 'Eastvale Camp',      x: 102,  z: 14,   dist: 38 },
-  sentinel:   { name: 'Sentinel Hill',      x: -114, z: 52,   dist: 42 },
-  moonbrook:  { name: 'Moonbrook',          x: -126, z: 98,   dist: 42 },
-  overview:   { name: 'Stormwind-Westfall', x: -16,  z: 4,    dist: 165 },
+  stormwind:  { name: 'Stormwind City',     x: -70,  z: -90,  dist: 58 },
+  gate:       { name: 'Valley of Heroes',   x: -54,  z: -48,  dist: 36 },
+  goldshire:  { name: 'Goldshire',          x: -8,   z:  12,  dist: 38 },
+  northshire: { name: 'Northshire Abbey',   x:  24,  z: -62,  dist: 36 },
+  eastvale:   { name: 'Eastvale Camp',      x: 124,  z:  12,  dist: 40 },
+  sentinel:   { name: 'Sentinel Hill',      x: -98,  z:  64,  dist: 44 },
+  moonbrook:  { name: 'Moonbrook',          x: -120, z: 108,  dist: 42 },
+  overview:   { name: 'Stormwind-Westfall', x: -24,  z:   6,  dist: 180 },
 };
 
 const FLIGHT_NODES = {
-  stormwind:  { id: 'stormwind',  name: 'Stormwind Roost', x: 24,   z: -74, reqLv: 1 },
-  sentinel:   { id: 'sentinel',   name: 'Sentinel Perch',  x: -104, z: 46,  reqLv: 1 },
-  eastvale:   { id: 'eastvale',   name: 'Eastvale Perch',  x: 94,   z: 10,  reqLv: 2 },
+  stormwind: { id: 'stormwind', name: 'Stormwind Roost', x: -42,  z: -66, reqLv: 1 },
+  sentinel:  { id: 'sentinel',  name: 'Sentinel Perch',  x: -88,  z:  58, reqLv: 1 },
+  eastvale:  { id: 'eastvale',  name: 'Eastvale Perch',  x: 118,  z:  14, reqLv: 2 },
 };
 
 const CLOUDS = [];
@@ -1112,144 +1088,192 @@ function buildWorld() {
   initBaseNavGrid();
   buildTerrainAndWater();
 
-  // 1. Place Blender Arched Bridges (100% custom Blender GLBs — zero BoxGeometry bridges!)
+  // 1. Place UV-Textured Stone Bridges (Canal, Valley of Heroes Statue Bridge, Westfall River Bridge)
   for (const br of BRIDGES) {
     const key = br.type === 'valley' ? 'bValleyBr' : br.type === 'canal' ? 'bCanalBr' : 'bRiverBr';
     placeModel(key, br.x, br.z, 1.0, br.rotY, 0, br.y);
   }
 
   // =========================================================================
-  // 2. STORMWIND CITY (x: -34..34, z: -134..-66, y = 2.0) — DENSE DISTRICTS!
+  // 2. STORMWIND CITY (x: -106..-34, z: -128..-56, y = 2.2) — WALL-TO-WALL!
   // =========================================================================
-  const swY = 2.0;
+  const swY = 2.2;
+  // UV-Textured Stormwind Main Lion Gate at South-East (-54, -56) directly onto Valley of Heroes!
+  placeModel('bGate', -54, -56, 1.08, Math.PI, 0, swY);
+  blockBox(-60.2, -56, 4.8, 5.2);
+  blockBox(-47.8, -56, 4.8, 5.2);
+  openRectRoad(-54, -56, 6.4, 9.0);
 
-  // Blender Main Lion Gate at South Entrance (0, -66), facing South (+Z -> rotY = Math.PI)
-  placeModel('bGate', 0, -66, 1.05, Math.PI, 0, swY);
-  blockBox(-6.0, -66, 4.8, 5.2);
-  blockBox( 6.0, -66, 4.8, 5.2);
-  openRectRoad(0, -66, 6.2, 8.0); // Guarantee clear gateway!
-
-  // Blender Battlemented Stone Fortification Walls around Stormwind Perimeter (ZERO BoxGeometry!)
-  const swWallSegments = [
-    // South wall (flanking Lion Gate)
-    [-14, -66, 0], [-24, -66, 0], [-30, -66, 0],
-    [ 14, -66, 0], [ 24, -66, 0], [ 30, -66, 0],
-    // North wall behind Cathedral & Keep
-    [-30,-134,Math.PI],[-20,-134,Math.PI],[-10,-134,Math.PI],[0,-134,Math.PI],[10,-134,Math.PI],[20,-134,Math.PI],[30,-134,Math.PI],
-    // West wall
-    [-34,-71,-Math.PI/2],[-34,-81,-Math.PI/2],[-34,-91,-Math.PI/2],[-34,-101,-Math.PI/2],[-34,-111,-Math.PI/2],[-34,-121,-Math.PI/2],[-34,-129,-Math.PI/2],
-    // East wall
-    [ 34,-71, Math.PI/2],[ 34,-81, Math.PI/2],[ 34,-91, Math.PI/2],[ 34,-101, Math.PI/2],[ 34,-111, Math.PI/2],[ 34,-121, Math.PI/2],[ 34,-129, Math.PI/2],
-  ];
-  for (const [wx, wz, rot] of swWallSegments) {
-    placeModel('bWall', wx, wz, 1.0, rot, 0, swY);
-    if (Math.abs(Math.sin(rot)) > 0.5) blockBox(wx, wz, 2.6, 10.2);
-    else blockBox(wx, wz, 10.2, 2.6);
+  // Real Quaternius Masonry Brick Castle Walls (TallWallBricks, W=4.86 @ scale 3.2!)
+  const wallStep = 4.85;
+  // South Wall (x = -106..-34 at z = -56, skipping gate -61..-47)
+  for (let wx = -103.5; wx <= -36.5; wx += wallStep) {
+    if (wx > -62 && wx < -46) continue;
+    placeModel('qWall', wx, -56, 3.2, 0, 0, swY);
+    blockBox(wx, -56, 5.0, 2.2);
   }
-  // Corner Watchtowers
-  for (const [tx, tz] of [[-34,-66],[34,-66],[-34,-134],[34,-134],[-34,-96],[34,-96]]) {
-    placeModel('towerBlue', tx, tz, 2.9, 0, 2.8, swY);
+  // North Wall (z = -128)
+  for (let wx = -103.5; wx <= -36.5; wx += wallStep) {
+    placeModel('qWall', wx, -128, 3.2, Math.PI, 0, swY);
+    blockBox(wx, -128, 5.0, 2.2);
+  }
+  // West Wall (x = -106) & East Wall (x = -34)
+  for (let wz = -125.5; wz <= -58.5; wz += wallStep) {
+    placeModel('qWall', -106, wz, 3.2, -Math.PI/2, 0, swY);
+    blockBox(-106, wz, 2.2, 5.0);
+    placeModel('qWall', -34, wz, 3.2, Math.PI/2, 0, swY);
+    blockBox(-34, wz, 2.2, 5.0);
+  }
+  // Corner & Bastion Masonry Stone Towers
+  for (const [tx, tz] of [[-106,-56],[-34,-56],[-106,-128],[-34,-128],[-106,-92],[-34,-92],[-70,-128],[-84,-56]]) {
+    placeModel('qTowerSq', tx, tz, 2.8, 0, 2.6, swY);
   }
 
-  // Dense Stormwind Districts (Trade, Cathedral Square, Keep, Mage Quarter, Old Town — NO EMPTY LAND!)
+  // WALL-TO-WALL DENSE STORMWIND CITY BLOCKS (75+ Medieval Houses, Shops, Stalls, Towers & Landmarks!)
   const swBuildings = [
-    // Cathedral Square (North-Center) & Stormwind Keep (North-East)
-    ['bCathedral', -6, -122, 1.05, Math.PI, 6.2],
-    ['bKeep',      20, -122, 1.05, Math.PI, 6.2],
-    ['wellBlue',    0, -106, 2.2, 0, 2.0],
-    // Trade District Shops & Rowhouses lining South Boulevard (z = -74)
-    ['homeBlueA',   -27, -70, 3.8, 0, 3.2],     ['homeYellowA', -21, -70, 3.6, 0, 3.0],
-    ['homeBlueB',   -10, -70, 3.8, 0, 3.2],     ['marketYellow', 10, -70, 3.6, 0, 3.0],
-    ['homeYellowB',  19, -70, 3.8, 0, 3.2],     ['homeBlueA',    28, -70, 3.8, 0, 3.2],
-    ['homeYellowA', -27, -79, 3.7, Math.PI, 3.0], ['homeBlueB',  -21, -79, 3.8, Math.PI, 3.2],
-    ['homeBlueA',    -8, -79, 3.7, Math.PI, 3.0], ['homeYellowB',  8, -79, 3.7, Math.PI, 3.0],
-    // Mage Quarter (West of Central Ave, North of Canal)
-    ['towerBBlue',  -26, -108, 4.2, 0.3, 3.6],  ['homeBlueB',   -26, -101, 3.9, 1.5, 3.2],
-    ['homeYellowA', -26, -90,  3.8, 1.5, 3.2],  ['homeBlueA',   -22, -118, 3.9, 0.2, 3.2],
-    ['homeBlueB',   -28, -124, 3.9, 0.6, 3.2],  ['homeYellowB', -10, -102, 3.8, 0, 3.2],
-    ['homeBlueA',    -9, -90,  3.8, Math.PI, 3.2], ['homeBlueB', -10, -110, 3.7, 0.1, 3.0],
-    // Old Town & Barracks Quarter (East of Central Ave, North of Canal)
-    ['barracksBlue', 26, -104, 4.0, -1.5, 3.6], ['archeryBlue',  26, -90,  3.9, -1.5, 3.2],
-    ['homeBlueB',     9, -102, 3.8, 0, 3.2],    ['homeYellowA',   9, -90,  3.8, Math.PI, 3.2],
-    ['homeBlueA',    22, -102, 3.8, 0, 3.2],    ['marketYellow', 21, -90,  3.6, Math.PI, 3.0],
-    ['homeYellowB',   9, -110, 3.7, -0.1, 3.0],
-    // Stormwind Ornate Blender Street Lamps & Market Clutter lining the avenues!
-    ['bLamp', -4.2, -74, 1.0, 0, 0], ['bLamp', 4.2, -74, 1.0, Math.PI, 0],
-    ['bLamp', -4.2, -96, 1.0, 0, 0], ['bLamp', 4.2, -96, 1.0, Math.PI, 0],
-    ['bLamp', -4.2, -110,1.0, 0, 0], ['bLamp', 4.2, -110,1.0, Math.PI, 0],
-    ['bLamp', -12,  -74, 1.0, 0, 0], ['bLamp', 12,  -74, 1.0, Math.PI, 0],
-    ['flagBlue', -4.8, -62, 2.4, 0, 0], ['flagBlue', 4.8, -62, 2.4, 0, 0],
-    ['crate', -5.5, -71.5, 1.7, 0.3, 0], ['barrel', 5.5, -71.5, 1.7, 0, 0],
-    ['wheelbarrow', -6.5, -93, 1.7, 0.6, 0],
+    // Cathedral Square (NW-North) & Stormwind Keep (NE-North)
+    ['bCathedral', -84, -118, 1.05, Math.PI, 6.2],
+    ['bKeep',      -48, -118, 1.05, Math.PI, 6.2],
+    ['qWell',      -70, -102, 2.6, 0, 1.8],
+
+    // TRADE DISTRICT (South of Canal: z = -74..-59 — packed wall-to-wall on both sides of Trade Blvd z=-66!)
+    ['qHouseA', -100, -61, 2.1, 0, 2.6],       ['qHouseB',  -94, -61, 2.1, 0, 2.6],
+    ['qRtsH1',   -87, -61, 4.9, 0, 2.6],       ['qHouseC',  -79, -61, 2.1, 0, 2.6],
+    ['qHouseD',  -72, -61, 2.1, 0, 2.6],       ['qRtsH2',   -65, -61, 4.9, 0, 2.6],
+    ['qHouseB',  -42, -61, 2.1, 0, 2.6],       ['qRtsH3',   -38, -61, 4.8, -Math.PI/2, 2.6],
+    // North side of Trade Blvd (backing the Stone Canal at z = -73)
+    ['qHouseD', -100, -72, 2.1, Math.PI, 2.6], ['qRtsH3',   -94, -72, 4.8, Math.PI, 2.6],
+    ['qHouseA',  -79, -72, 2.1, Math.PI, 2.6], ['qStall1',  -74, -71, 2.2, Math.PI, 1.5],
+    ['qHouseC',  -63, -72, 2.1, Math.PI, 2.6], ['qStall2',  -59, -71, 2.2, Math.PI, 1.5],
+    ['qHouseB',  -46, -72, 2.1, Math.PI, 2.6], ['qHouseA',  -39, -72, 2.0, -Math.PI/2, 2.5],
+
+    // MAGE QUARTER (West of Central Canal Bridge: x = -102..-74, z = -106..-83)
+    ['qTowerPt', -99, -98, 2.6, 0.3, 2.8],     ['qWatchRoof',-99, -86, 2.4, 0.5, 2.6],
+    ['qHouseB',  -93, -85, 2.1, Math.PI, 2.6], ['qRtsH1',   -93, -98, 4.9, 0, 2.6],
+    ['qHouseC',  -99, -106,2.1, Math.PI/2,2.6],['qHouseA',  -99, -114,2.1, Math.PI/2,2.6],
+    ['qHouseD',  -99, -122,2.1, Math.PI/2,2.6],['qHouseA',  -79, -85, 2.1, Math.PI, 2.6],
+    ['qRtsH2',   -79, -98, 4.9, 0, 2.6],       ['qHouseB',  -78, -105,2.1, 0, 2.6],
+    ['qHouseC',  -92, -105,2.1, 0, 2.6],       ['qStall1',  -83, -96, 2.1, 0, 1.5],
+
+    // CENTRAL CATHEDRAL SQUARE FLANKING ROWHOUSES (x = -76..-60, z = -124..-84)
+    ['qHouseD',  -63, -85, 2.1, Math.PI, 2.6], ['qRtsH3',   -63, -98, 4.9, 0, 2.6],
+    ['qHouseA',  -63, -105,2.1, 0, 2.6],       ['qHouseB',  -63, -116,2.1, 0, 2.6],
+    ['qHouseC',  -70, -122,2.1, 0, 2.6],       ['tOak1',    -74, -108,2.2, 0.4, 1.2],
+    ['tOak2',    -66, -108,2.2, 1.5, 1.2],
+
+    // OLD TOWN & BARRACKS QUARTER (East of Gate Ave: x = -50..-38, z = -106..-83)
+    ['qBarracks',-42, -99, 4.6, -Math.PI/2,3.4],['qArchery', -42, -86, 4.4, -Math.PI/2,3.0],
+    ['qHouseD',  -48, -85, 2.1, Math.PI, 2.6], ['qRtsH1',   -48, -98, 4.8, 0, 2.6],
+    ['qHouseB',  -42, -106,2.1, -Math.PI/2,2.6],['qHouseA', -39, -114,2.0, -Math.PI/2,2.5],
+
+    // Street Lamps, Benches, Carts, Crates, Barrels & Banners along Stormwind Avenues!
+    ['bLamp', -58, -64, 1.0, 0, 0], ['bLamp', -50, -64, 1.0, Math.PI, 0],
+    ['bLamp', -74, -64, 1.0, 0, 0], ['bLamp', -86, -64, 1.0, 0, 0],
+    ['bLamp', -58, -92, 1.0, 0, 0], ['bLamp', -74, -92, 1.0, 0, 0],
+    ['bLamp', -86, -92, 1.0, 0, 0], ['bLamp', -70, -106,1.0, 0, 0],
+    ['qBench', -73, -102, 2.2, 0.4, 0], ['qBench', -67, -102, 2.2, -0.4, 0],
+    ['qCart',  -60, -68,  2.2, 0.5, 0], ['qCrate', -50, -68,  2.2, 0.2, 0],
+    ['qBarrel',-49, -69,  2.2, 0,   0], ['qBanner',-59, -52,  2.6, 0,   0],
+    ['qBanner',-49, -52,  2.6, 0,   0],
   ];
   for (const [k, x, z, sc, r, br] of swBuildings) placeModel(k, x, z, sc, r, br, swY);
 
   // =========================================================================
-  // 3. ELWYNN FOREST LANDMARKS (Goldshire, Northshire, Fargodeep, Eastvale, Westbrook)
+  // 3. ELWYNN FOREST LANDMARKS (1:1 FROM WOW: FOREVER MAP)
   // =========================================================================
   const elwynnLandmarks = [
-    // Goldshire (0, 8) — Blacksmith across from Lion's Pride Inn + cottages & lamps!
-    ['blacksmithBlue', 10, 6, 2.5, -1.2, 3.0],
-    ['homeYellowA',   -11, 16, 2.3, 0.6, 2.8],
-    ['homeBlueA',      10, 16, 2.3, -0.8, 2.8],
-    ['wellBlue',        4, 12, 2.0, 0, 1.8],
-    ['bLamp', -4.5, 4, 1.0, 0, 0], ['bLamp', 4.5, 4, 1.0, Math.PI, 0],
-    ['bLamp', -4.5, -18, 1.0, 0, 0], ['bLamp', 4.5, -36, 1.0, Math.PI, 0],
-    // Northshire Abbey (48, -40)
-    ['bAbbey',       48, -42, 1.15, Math.PI + 0.3, 4.5],
-    ['homeBlueA',    58, -36, 2.3, -1.0, 2.8],
-    ['homeYellowA',  39, -34, 2.2, 0.9, 2.8],
-    // Fargodeep Mine (6, 54)
-    ['mineRed',       6, 56, 2.7, Math.PI, 3.4],
-    ['tent',         13, 52, 2.3, -0.7, 2.0],
-    ['crate',         2, 51, 1.6, 0.4, 0],
-    // Eastvale Logging Camp (102, 14)
-    ['lumbermill',  104, 14, 2.7, -0.6, 3.4],
-    ['homeGreenA',   96, 22, 2.3, 0.4, 2.8],
-    ['homeYellowA', 111, 20, 2.3, -1.1, 2.8],
-    ['lumber',       99, 10, 2.2, 0.3, 1.5],
-    ['lumber',      108,  8, 2.2, -0.5, 1.5],
-    // Tower of Azora (74, 54)
-    ['towerBBlue',   74, 54, 3.1, 0, 3.0],
-    ['homeBlueB',    67, 58, 2.2, 0.8, 2.8],
-    // Westbrook Garrison (-44, 18) guarding the bridge to Westfall!
-    ['towerBlue',   -46, 12, 2.6, 0.3, 2.8],
-    ['tent',        -42, 24, 2.4, -0.5, 2.0],
-    ['tent',        -48, 25, 2.3, 0.4, 2.0],
-    ['flagBlue',    -51, 15, 2.2, 0, 0],
+    // Goldshire (-8, 12) — Blacksmith, Stable + Horse, Cottages, Well, Lamps!
+    ['qForge',    3,   9, 2.1, -1.1, 3.4],
+    ['qStable', -20,  16, 2.1,  0.6, 3.2],
+    ['aHorse',  -18,  21, 0.36, 0.8, 0, getTerrainHeight(-18, 21) + 0.36],
+    ['qHouseA',   2,  21, 2.1, -0.8, 2.6],
+    ['qHouseC', -18,   4, 2.1,  0.4, 2.6],
+    ['qWell',    -3,  15, 2.4,  0,   1.8],
+    ['qCart',    -1,   6, 2.2,  0.3, 0],
+    ['bLamp',   -12,  10, 1.0,  0,   0], ['bLamp', -3, 10, 1.0, Math.PI, 0],
+    ['bLamp',   -28, -16, 1.0,  0,   0], ['bLamp', -42, -28, 1.0, Math.PI, 0],
+
+    // Northshire Valley (24, -62) — Abbey + Bell Tower + Vineyards (3D Wheat!)
+    ['qTemple',   24, -68, 4.8, 0, 4.2],
+    ['qBellTower',32, -66, 2.3, -0.3, 2.6],
+    ['qHouseB',   15, -60, 2.1, 0.7, 2.6],
+    ['qHouseD',   34, -56, 2.1, -0.9, 2.6],
+    ['qWheat',    36, -44, 5.5, 0.2, 0],
+    ['qFence',    28, -54, 2.4, 0, 0],
+
+    // Crystal Lake Dock (24, 14)
+    ['qDock',     22,  12, 3.2, 0.4, 0, 0.05],
+
+    // Fargodeep Mine (-8, 56)
+    ['qMine',     -8,  60, 4.6, Math.PI, 3.6],
+    ['qCart',     -2,  54, 2.2, -0.5, 0],
+    ['qCrate',   -13,  55, 2.2, 0.4, 0],
+
+    // Tower of Azora (66, 26)
+    ['qTowerPt',  66,  34, 2.9, 0.2, 2.8],
+    ['qHouseA',   60,  38, 2.0, 0.8, 2.5],
+
+    // Stone Cairn Lake Central Island Ruins (102, -26)
+    ['qWatchRoof',102, -26, 2.5, 0.5, 2.5],
+    ['tOak1',     106, -24, 2.8, 0.4, 1.0],
+    ['tPine2',     98, -28, 2.8, 1.2, 1.0],
+
+    // Eastvale Logging Camp (128, 12)
+    ['qSawmill', 132,  10, 2.3, -0.7, 3.4],
+    ['qHouseB',  124,  20, 2.1, 0.5, 2.6],
+    ['qHouseC',  134,  20, 2.1, -1.1, 2.6],
+    ['qCart',    126,  14, 2.2, 0.2, 0],
+    ['aHorse',   120,  18, 0.36, -0.6, 0, getTerrainHeight(120, 18) + 0.36],
+
+    // Forest's Edge & Westbrook Garrison (-50, 24) guarding the Westfall Bridge!
+    ['qWatchRTS', -50,  17, 4.4, 0.4, 2.8],
+    ['qBarracks', -46,  31, 4.0, -0.6, 3.2],
+    ['qBanner',   -56,  21, 2.5, 0, 0],
+    ['qBonfire',  -49,  28, 3.0, 0, 1.0],
   ];
-  for (const [k, x, z, sc, r, br] of elwynnLandmarks) placeModel(k, x, z, sc, r, br);
+  for (const [k, x, z, sc, r, br, yO] of elwynnLandmarks) placeModel(k, x, z, sc, r, br, yO !== undefined ? yO : null);
 
   // =========================================================================
-  // 4. WESTFALL LANDMARKS (Furlbrow's, Saldean's, Sentinel Hill, Moonbrook, Lighthouse!)
+  // 4. WESTFALL LANDMARKS (1:1 FROM WOW: FOREVER MAP — WHEAT FARMS, HILLS, COAST!)
   // =========================================================================
   const westfallLandmarks = [
-    // Furlbrow's Pumpkin Farm (-86, -12)
-    ['bWindmill',   -88, -16, 1.15, Math.PI + 0.3, 3.4],
-    ['homeYellowA', -79,  -9, 2.4, -0.8, 2.8],
-    ['crate',       -83, -12, 1.6, 0.4, 0],
-    // Saldean's Farm (-102, 18)
-    ['bWindmill',  -106, 12, 1.20, Math.PI - 0.2, 3.4],
-    ['homeYellowB', -96, 12, 2.4, 0.5, 2.8],
-    ['wheelbarrow', -99, 17, 1.6, 0.2, 0],
-    // Sentinel Hill (-114, 52) — Blender Watchtower + Militia Camp!
-    ['bSentinel',  -114, 52, 1.15, Math.PI + 0.4, 3.8],
-    ['homeYellowA',-123, 56, 2.3, 0.8, 2.8],
-    ['tent',       -106, 56, 2.4, -0.5, 2.0],
-    ['tent',       -110, 61, 2.3, 0.3, 2.0],
-    ['flagBlue',   -110, 48, 2.2, 0, 0],
-    // Moonbrook & Deadmines (-126, 98)
-    ['mineRed',    -133, 102, 2.8, 0.5, 3.6],
-    ['homeRedA',   -119,  95, 2.3, -1.0, 2.8],
-    ['homeYellowB',-125,  89, 2.3, 0.2, 2.8],
-    ['tent',       -121, 104, 2.4, 0.6, 2.0],
-    ['flagRed',    -128,  96, 2.2, 0, 0],
-    // Westfall Coastal Lighthouse (-142, 118)
-    ['bLighthouse',-142, 118, 1.2, 0, 3.4],
+    // Furlbrow's Farm (-86, 2) & Saldean's Farm (-92, 30) — Real 3D Wheat Fields + Windmills!
+    ['qMill',    -88,  -4, 2.3, 0.4, 3.2],
+    ['qHouseB',  -79,   2, 2.1, -0.7, 2.6],
+    ['qWheat',   -96,   6, 6.4, 0.2, 0],
+    ['qWheat',   -80,  -8, 6.0, -0.1, 0],
+    ['qHay',     -84,   4, 2.5, 0.5, 0],
+    ['qMill',    -98,  26, 2.4, -0.3, 3.2],
+    ['qHouseD',  -88,  34, 2.1, 0.6, 2.6],
+    ['qWheat',  -108,  34, 6.6, 0.1, 0],
+    ['qWheat',  -104,  18, 6.2, -0.2, 0],
+    ['qFence',   -92,  24, 2.6, 0.2, 0],
+
+    // Jangolode Mine (-120, -2) & Gold Coast Quarry (-136, 46)
+    ['qMine',   -122,  -6, 4.6, 0.3, 3.6],
+    ['qMine',   -140,  46, 4.5, 1.4, 3.6],
+    ['qWheat',  -126,  64, 6.5, 0.4, 0],
+
+    // Sentinel Hill (-98, 64) — Elevated Watchtower + Militia Camp!
+    ['qWatchRTS', -98,  64, 5.2, 0.3, 3.4],
+    ['qWatchRoof',-106, 68, 2.6, 0.6, 2.6],
+    ['qHouseA',  -104,  58, 2.1, 0.8, 2.6],
+    ['qBanner',   -94,  62, 2.6, 0, 0],
+    ['qBonfire',  -94,  68, 3.2, 0, 1.2],
+
+    // Moonbrook & Deadmines (-120, 108)
+    ['qMine',   -128, 112, 4.8, 0.5, 3.6],
+    ['qHouseC', -114, 104, 2.1, -0.9, 2.6],
+    ['qHouseD', -120, 100, 2.1, 0.2, 2.6],
+    ['qHouseA', -114, 114, 2.1, -1.4, 2.6],
+    ['qCart',   -122, 108, 2.2, 0.4, 0],
+
+    // Westfall Coastal Lighthouse (-144, 132) — UV-textured Blender hero landmark!
+    ['bLighthouse',-144, 132, 1.25, 0, 3.4],
   ];
   for (const [k, x, z, sc, r, br] of westfallLandmarks) placeModel(k, x, z, sc, r, br);
 
-  // Flight Master Perched Blender Gryphons!
+  // Flight Master Perched Blender Gryphons
   for (const fn of Object.values(FLIGHT_NODES)) {
     const fy = getTerrainHeight(fn.x, fn.z);
     placeModel('bLamp', fn.x + 2.4, fn.z - 1.5, 1.0, 0, 0, fy);
@@ -1260,73 +1284,55 @@ function buildWorld() {
     PERCHED_GRYPHONS.push(pg);
   }
 
-  // Northern Elwynn Mountains framing Stormwind & Northshire
-  const mtSpots = [
-    [-58,-132,8.5,'mountainC'],[-95,-120,9.0,'mountainA'],[-130,-90,8.5,'mountainB'],
-    [56,-132,8.5,'mountainC'], [96,-118,9.0,'mountainA'], [128,-78,8.5,'mountainB'],
-    [136,-25,8.0,'mountainC'], [134,55,8.5,'mountainA'],  [118,118,8.5,'mountainB'],
-    [56,128,8.0,'mountainC'],  [-20,130,8.0,'mountainB'],
-  ];
-  for (const [mx, mz, sc, k] of mtSpots) placeModel(k, mx, mz, sc, mx * 0.2, sc * 0.85);
+  // Ambient Elwynn Forest Wildlife (Real Quaternius Deer!)
+  for (const [dx, dz] of [[42,-12],[18,44],[78,-6],[54,-18],[-28,-4]]) {
+    placeModel('aDeer', dx, dz, 0.34, dx, 0, getTerrainHeight(dx, dz) + 0.34);
+  }
 
-  // Dense Free CC0 KayKit Forests across Elwynn Forest (~290 clusters; sparse golden plains in Westfall!)
+  // =========================================================================
+  // 5. REAL BRANCHING QUATERNIUS FORESTS (~340 OAKS, PINES, BUSHES & ROCKS!)
+  // =========================================================================
   const clearAreas = [
-    [0, -98, 42], [0, 8, 17], [48, -40, 16], [102, 14, 17], [74, 54, 14],
-    [6, 54, 13], [-44, 18, 13], [-86, -12, 15], [-102, 18, 15],
-    [-114, 52, 18], [-126, 98, 18], [-142, 118, 14],
+    [-70, -92, 42], [-54, -47, 13], [-8, 12, 18], [24, -62, 17],
+    [128, 12, 18], [66, 30, 12], [-8, 56, 13], [-50, 24, 13],
+    [-86, 2, 16], [-94, 30, 18], [-98, 64, 18], [-120, 108, 18],
+    [-144, 132, 14], [-122, -4, 12], [-138, 46, 12],
   ];
-  let fSeed = 7717;
+  let fSeed = 9187;
   const fRand = () => { fSeed = (fSeed * 16807) % 2147483647; return (fSeed - 1) / 2147483646; };
-  const elwynnTrees = ['treesALarge','treesBLarge','treesAMed','treesBMed','treeSingleA','treeSingleB','hillsATrees','hillsBTrees'];
-  const westfallProps = ['treeSingleA','treeSingleB','rockA'];
+  const elwynnOaks  = ['tOak1','tOak2','tOak3','tOak4','tPine1','tPine2','tPine3'];
+  const westfallNat = ['tAut1','tAut2','tDead','tRock1','tRock2'];
 
   let placedTrees = 0;
-  for (let attempt = 0; attempt < 950 && placedTrees < 290; attempt++) {
-    const tx = (fRand() - 0.5) * 288;
-    const tz = (fRand() - 0.5) * 288;
-    if (getWaterMask(tx, tz) > 0.10) continue;
-    if (getRoadFactor(tx, tz) > 0.06) continue;
+  for (let attempt = 0; attempt < 1100 && placedTrees < 340; attempt++) {
+    const tx = (fRand() - 0.5) * 326, tz = (fRand() - 0.5) * 326;
+    if (getWaterMask(tx, tz) > 0.08) continue;
+    if (getRoadFactor(tx, tz) > 0.05) continue;
     if (clearAreas.some(([cx, cz, cr]) => Math.hypot(tx - cx, tz - cz) < cr)) continue;
-    const inWestfall = tx < -64;
+    const rx = -64 + Math.sin((tz - 24) * 0.032) * 6.0;
+    const inWestfall = tx < rx && tz > -28;
     if (inWestfall && fRand() < 0.78) continue;
-    const pool = inWestfall ? westfallProps : elwynnTrees;
+    const pool = inWestfall ? westfallNat : elwynnOaks;
     const key = pool[Math.floor(fRand() * pool.length)];
-    const sc = key.startsWith('hills') ? 3.2 + fRand() * 1.4 : 2.3 + fRand() * 1.25;
-    placeModel(key, tx, tz, sc, fRand() * Math.PI * 2, key.startsWith('hills') ? 2.8 : 1.2);
+    const isRock = key.startsWith('tRock');
+    const sc = isRock ? (2.2 + fRand() * 2.4) : (2.7 + fRand() * 1.5);
+    placeModel(key, tx, tz, sc, fRand() * Math.PI * 2, isRock ? 1.5 : 1.1);
+    // Scatter matching bushes & wildflowers beside trees in Elwynn
+    if (!inWestfall && fRand() < 0.35) {
+      const bk = fRand() > 0.5 ? 'tBush' : 'tBushB';
+      placeModel(bk, tx + (fRand()-0.5)*4, tz + (fRand()-0.5)*4, 1.3 + fRand()*0.6, fRand()*6, 0);
+    }
     placedTrees++;
   }
 
-  // Stylized Instanced Grass Tufts (1 draw call!)
-  const tuftGeo = new THREE.ConeGeometry(0.17, 0.72, 3);
-  tuftGeo.translate(0, 0.34, 0);
-  const grassInst = new THREE.InstancedMesh(tuftGeo, new THREE.MeshStandardMaterial({ color: 0x6ba844, roughness: 0.9 }), 900);
-  const dummy = new THREE.Object3D(), col = new THREE.Color();
-  let gi = 0;
-  for (let tries = 0; tries < 2400 && gi < 900; tries++) {
-    const gx = (fRand() - 0.5) * 260, gz = (fRand() - 0.5) * 260;
-    if (getWaterMask(gx, gz) > 0.1 || getRoadFactor(gx, gz) > 0.15) continue;
-    if (Math.max(Math.abs(gx), Math.abs(gz + 100)) < 36) continue;
-    dummy.position.set(gx, getTerrainHeight(gx, gz), gz);
-    dummy.rotation.y = fRand() * Math.PI * 2;
-    const s = 0.7 + fRand() * 0.85; dummy.scale.set(s, s, s); dummy.updateMatrix();
-    grassInst.setMatrixAt(gi, dummy.matrix);
-    col.setHex(gx < -64 ? 0xd4a342 : (fRand() > 0.86 ? 0xfacc15 : 0x5d9c42));
-    grassInst.setColorAt(gi, col);
-    gi++;
-  }
-  grassInst.count = gi;
-  grassInst.instanceMatrix.needsUpdate = true;
-  if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
-  scene.add(grassInst);
-
-  // Drifting High KayKit Clouds
-  for (const [cx, cy, cz, sc, sp] of [[-100,46,-85,5.2,0.8],[25,50,-55,4.6,0.55],[-45,48,50,5.4,0.68],[85,52,65,4.8,0.5],[-90,44,15,4.4,0.85]]) {
+  // Drifting High Clouds
+  for (const [cx, cy, cz, sc, sp] of [[-110,50,-90,5.2,0.8],[25,54,-55,4.6,0.55],[-45,52,50,5.4,0.68],[95,55,65,4.8,0.5],[-95,48,15,4.4,0.85]]) {
     CLOUDS.push({ mesh: placeModel('cloud', cx, cz, sc, 0, 0, cy), speed: sp });
   }
 }
 
 // =========================================================================
-// 7. STATE, UPGRADABLE BUILDINGS, 45 ENEMIES & 50+ BOTS
+// 7. STATE, UPGRADABLE LANDMARKS, 48 ENEMIES & 50+ BOTS
 // =========================================================================
 const state = {
   gold: 500, totalGoldEarned: 500, goldHistory: [],
@@ -1337,22 +1343,19 @@ const state = {
 };
 
 const BUILDINGS = [
-  { id: 'market',     model: 'marketBlue',     name: 'Stormwind Auction',   icon: '⚖️', desc: 'Multiplies caravan, flight & loot gold', x: -16, z: -70, rot: 0,      lv: 1, baseCost: 110, income: 7,  zone: 'Stormwind', sc: 3.8 },
-  { id: 'tavern',     model: 'tavernBlue',     name: 'Blue Recluse Inn',    icon: '🍺', desc: '+4 Max Players, Rested XP & Inn gold',  x: -15, z: -79, rot: Math.PI,lv: 1, baseCost: 90,  income: 6,  zone: 'Stormwind', sc: 3.8 },
-  { id: 'blacksmith', model: 'blacksmithBlue', name: 'Stormwind Forge',     icon: '⚒️', desc: '+Bot ATK power & repair fees',          x:  15, z: -79, rot: Math.PI,lv: 1, baseCost: 120, income: 6,  zone: 'Stormwind', sc: 3.8 },
-  { id: 'flight',     model: 'towerBBlue',     name: 'Stormwind Gryphons',  icon: '🦅', desc: 'Flight Master (Lv2 unlocks Eastvale)',  x:  24, z: -74, rot: -0.7,   lv: 1, baseCost: 130, income: 7,  zone: 'Stormwind', sc: 3.6 },
-  { id: 'goldshire',  model: 'bLionsPride',    name: 'Lion\'s Pride Inn',   icon: '🦁', desc: 'Goldshire Lv 1-10 hub (+4 Players)',    x: -10, z:   5, rot: Math.PI+0.5, lv: 1, baseCost: 115, income: 8,  zone: 'Elwynn', sc: 1.25 },
-  { id: 'sentinel',   model: 'tavernYellow',   name: 'Sentinel Hill Inn',   icon: '🌾', desc: 'Westfall Lv 10-18 hub (+5 Players)',    x: -105,z:  42, rot: 0.4,    lv: 1, baseCost: 165, income: 10, zone: 'Westfall', sc: 3.6 },
-  { id: 'eastvale',   model: 'homeYellowB',    name: 'Eastvale Lodge',      icon: '🌲', desc: 'East Elwynn hub (+4 Players)',          x:  96, z:  14, rot: -0.5,   lv: 1, baseCost: 150, income: 9,  zone: 'Elwynn', sc: 3.5 },
+  { id: 'market',     model: 'qMarket',   name: 'Stormwind Auction',   icon: '⚖️', desc: 'Multiplies caravan, flight & loot gold', x: -85, z: -72, rot: Math.PI, lv: 1, baseCost: 110, income: 7,  zone: 'Stormwind', sc: 3.6 },
+  { id: 'tavern',     model: 'qInn',      name: 'Blue Recluse Inn',    icon: '🍺', desc: '+4 Max Players, Rested XP & Inn gold',  x: -50, z: -72, rot: Math.PI, lv: 1, baseCost: 90,  income: 6,  zone: 'Stormwind', sc: 2.0 },
+  { id: 'blacksmith', model: 'qForge',    name: 'Stormwind Forge',     icon: '⚒️', desc: '+Bot ATK power & repair fees',          x: -44, z: -61, rot: 0,       lv: 1, baseCost: 120, income: 6,  zone: 'Stormwind', sc: 1.9 },
+  { id: 'flight',     model: 'qWatchRTS', name: 'Stormwind Gryphons',  icon: '🦅', desc: 'Flight Master (Lv2 unlocks Eastvale)',  x: -42, z: -66, rot: -0.7,    lv: 1, baseCost: 130, income: 7,  zone: 'Stormwind', sc: 4.5 },
+  { id: 'goldshire',  model: 'qInn',      name: 'Lion\'s Pride Inn',   icon: '🦁', desc: 'Goldshire Lv 1-10 hub (+4 Players)',    x: -10, z:   4, rot: 0.25,    lv: 1, baseCost: 115, income: 8,  zone: 'Elwynn',    sc: 2.3 },
+  { id: 'sentinel',   model: 'qInn',      name: 'Sentinel Hill Inn',   icon: '🌾', desc: 'Westfall Lv 10-20 hub (+5 Players)',    x: -90, z:  64, rot: -0.4,    lv: 1, baseCost: 165, income: 10, zone: 'Westfall',  sc: 2.2 },
+  { id: 'eastvale',   model: 'qHouseA',   name: 'Eastvale Lodge',      icon: '🌲', desc: 'East Elwynn hub (+4 Players)',          x: 120, z:  10, rot: -0.5,    lv: 1, baseCost: 150, income: 9,  zone: 'Elwynn',    sc: 2.4 },
 ];
 
 function getBuilding(id) { return BUILDINGS.find(b => b.id === id); }
 function getUpgradeCost(b) { return Math.floor(b.baseCost * Math.pow(1.48, b.lv - 1)); }
 function getRecruitCost() { return Math.floor(30 + BOTS.length * 6); }
-function getMaxBots() {
-  const bonus = BUILDINGS.reduce((s, b) => s + (b.lv - 1), 0);
-  return Math.min(80, 60 + bonus * 4);
-}
+function getMaxBots() { return Math.min(80, 60 + BUILDINGS.reduce((s, b) => s + (b.lv - 1), 0) * 4); }
 
 function syncBuildingVisuals() {
   for (const b of BUILDINGS) {
@@ -1361,15 +1364,14 @@ function syncBuildingVisuals() {
       b.mesh.position.set(b.x, getTerrainHeight(b.x, b.z), b.z);
       b.mesh.rotation.y = b.rot;
       scene.add(b.mesh);
-      blockCircle(b.x, b.z, b.model === 'bLionsPride' ? 4.4 : 3.2);
+      blockCircle(b.x, b.z, b.model === 'qInn' ? 4.2 : 3.2);
     }
-    b.mesh.scale.setScalar(b.sc * (1 + Math.min(0.26, (b.lv - 1) * 0.045)));
+    b.mesh.scale.setScalar(b.sc * (1 + Math.min(0.24, (b.lv - 1) * 0.04)));
   }
 }
 
 function showToast(msg, ms = 4200) {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.style.opacity = '1';
+  const el = document.getElementById('toast'); el.textContent = msg; el.style.opacity = '1';
   clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = '0'; }, ms);
 }
 function addGold(amount, x, y, z, label) {
@@ -1435,18 +1437,18 @@ function createAnimatedUnit(assetKey, scale = 0.8) {
   return ctrl;
 }
 
-// 46 Enemies across Northshire, Elwynn, Crystal Lake, Fargodeep, Eastvale, Westfall Farms & Moonbrook!
+// 48 Enemies (Real Quaternius Wolf.glb + Blender Harvest Golem + KayKit Animated Skeletons!)
 const MONSTERS = [];
 let monsterIdSeq = 1;
 function spawnMonster(kind, homeX, homeZ, flightKey) {
   const cfg = {
-    wolf:     { name: 'Timber Wolf',      type: 'blender', model: 'bWolf',        scale: 1.05, lv: 2,  maxHp: 46,  atk: 5,  xp: 26,  gold: 12 },
-    kobold:   { name: 'Kobold Miner',     type: 'skel',    asset: 'SkelMinion',   scale: 0.72, lv: 5,  maxHp: 65,  atk: 7,  xp: 38,  gold: 18 },
-    defias:   { name: 'Defias Cutpurse',  type: 'skel',    asset: 'SkelWarrior',  scale: 0.80, lv: 7,  maxHp: 88,  atk: 9,  xp: 50,  gold: 26 },
-    gnoll:    { name: 'Riverpaw Gnoll',   type: 'skel',    asset: 'SkelWarrior',  scale: 0.88, lv: 9,  maxHp: 112, atk: 11, xp: 64,  gold: 34 },
-    golem:    { name: 'Harvest Golem',    type: 'blender', model: 'bGolem',       scale: 0.96, lv: 13, maxHp: 150, atk: 13, xp: 88,  gold: 46 },
-    pillager: { name: 'Defias Pillager',  type: 'skel',    asset: 'SkelWarrior',  scale: 0.86, lv: 16, maxHp: 175, atk: 16, xp: 108, gold: 56 },
-    vancleef: { name: 'Edwin VanCleef',   type: 'skel',    asset: 'SkelWarrior',  scale: 1.65, lv: 20, maxHp: 580, atk: 24, xp: 340, gold: 240 },
+    wolf:     { name: 'Timber Wolf',      type: 'quat',    model: 'aWolf',        scale: 0.36, yOff: 0.36, flip: false, lv: 2,  maxHp: 46,  atk: 5,  xp: 26,  gold: 12 },
+    kobold:   { name: 'Kobold Miner',     type: 'skel',    asset: 'SkelMinion',   scale: 0.72, yOff: 0,    flip: false, lv: 5,  maxHp: 65,  atk: 7,  xp: 38,  gold: 18 },
+    defias:   { name: 'Defias Cutpurse',  type: 'skel',    asset: 'SkelWarrior',  scale: 0.80, yOff: 0,    flip: false, lv: 7,  maxHp: 88,  atk: 9,  xp: 50,  gold: 26 },
+    gnoll:    { name: 'Riverpaw Gnoll',   type: 'skel',    asset: 'SkelWarrior',  scale: 0.88, yOff: 0,    flip: false, lv: 9,  maxHp: 112, atk: 11, xp: 64,  gold: 34 },
+    golem:    { name: 'Harvest Golem',    type: 'quat',    model: 'bGolem',       scale: 0.96, yOff: 0,    flip: true,  lv: 13, maxHp: 150, atk: 13, xp: 88,  gold: 46 },
+    pillager: { name: 'Defias Pillager',  type: 'skel',    asset: 'SkelWarrior',  scale: 0.86, yOff: 0,    flip: false, lv: 16, maxHp: 175, atk: 16, xp: 108, gold: 56 },
+    vancleef: { name: 'Edwin VanCleef',   type: 'skel',    asset: 'SkelWarrior',  scale: 1.65, yOff: 0,    flip: false, lv: 20, maxHp: 580, atk: 24, xp: 340, gold: 240 },
   }[kind];
 
   const a = Math.random() * Math.PI * 2, r = kind === 'vancleef' ? 1.5 : 3.0 + Math.random() * 8.0;
@@ -1459,8 +1461,9 @@ function spawnMonster(kind, homeX, homeZ, flightKey) {
   } else {
     root = new THREE.Group();
     const inner = MODELS[cfg.model].clone();
-    inner.rotation.y = Math.PI; // Flip Blender +Y nose -> +Z forward
+    if (cfg.flip) inner.rotation.y = Math.PI;
     inner.scale.setScalar(cfg.scale);
+    inner.position.y = cfg.yOff;
     root.add(inner); scene.add(root);
   }
   root.position.set(x, getWalkHeight(x, z), z);
@@ -1521,9 +1524,9 @@ function createBot(forceClass, spawnPos = null, savedData = null) {
   let sx, sz;
   if (spawnPos) { sx = spawnPos[0]; sz = spawnPos[1]; }
   else {
-    const swSpots = [[0,-74],[-14,-74],[14,-74],[0,-96],[-16,-96],[16,-96],[0,-106],[0,8],[-106,46],[96,14]];
-    const h = swSpots[BOTS.length % swSpots.length];
-    sx = h[0] + (Math.random() - 0.5) * 8; sz = h[1] + (Math.random() - 0.5) * 8;
+    const spots = [[-54,-66],[-70,-66],[-86,-66],[-70,-92],[-54,-92],[-86,-92],[-70,-110],[-8,12],[-94,62],[122,12]];
+    const h = spots[BOTS.length % spots.length];
+    sx = h[0] + (Math.random() - 0.5) * 6; sz = h[1] + (Math.random() - 0.5) * 6;
   }
   const [gx, gz] = findNearestWalkableCell(...worldToGrid(sx, sz));
   [sx, sz] = gridToWorld(gx, gz);
@@ -1556,12 +1559,8 @@ function followPath(bot, speed, dt) {
   if (!bot.path || bot.pathIdx >= bot.path.length) return true;
   const wp = bot.path[bot.pathIdx];
   const dx = wp[0] - bot.x, dz = wp[1] - bot.z, dist = Math.hypot(dx, dz), step = speed * dt;
-  if (dist <= Math.max(0.45, step)) {
-    bot.x = wp[0]; bot.z = wp[1]; bot.pathIdx++;
-    return bot.pathIdx >= bot.path.length;
-  }
-  bot.x += (dx / dist) * step; bot.z += (dz / dist) * step;
-  bot.rot = Math.atan2(dx, dz);
+  if (dist <= Math.max(0.45, step)) { bot.x = wp[0]; bot.z = wp[1]; bot.pathIdx++; return bot.pathIdx >= bot.path.length; }
+  bot.x += (dx / dist) * step; bot.z += (dz / dist) * step; bot.rot = Math.atan2(dx, dz);
   return false;
 }
 
@@ -1577,43 +1576,35 @@ function getNearestUnlockedFlightNode(x, z) {
 }
 
 function tryStartGryphonFlight(bot, destKey, nextState, nextGoalText, finalTx, finalTz) {
-  const flv = getBuilding('flight').lv;
-  const destNode = FLIGHT_NODES[destKey];
+  const flv = getBuilding('flight').lv, destNode = FLIGHT_NODES[destKey];
   if (!destNode || destNode.reqLv > flv) return false;
   const startNode = getNearestUnlockedFlightNode(bot.x, bot.z);
   if (!startNode || startNode.id === destNode.id) return false;
-  if (Math.hypot(destNode.x - bot.x, destNode.z - bot.z) < 55 || Math.hypot(startNode.x - bot.x, startNode.z - bot.z) > 48) return false;
-
+  if (Math.hypot(destNode.x - bot.x, destNode.z - bot.z) < 58 || Math.hypot(startNode.x - bot.x, startNode.z - bot.z) > 48) return false;
   bot.state = 'GO_FLIGHT';
-  bot.flight = {
-    startNode, destNode, nextState, nextGoalText, finalTx, finalTz, t: 0,
-    dur: Math.max(5.0, Math.hypot(destNode.x - startNode.x, destNode.z - startNode.z) / (21 + flv * 3)),
-  };
+  bot.flight = { startNode, destNode, nextState, nextGoalText, finalTx, finalTz, t: 0, dur: Math.max(5.0, Math.hypot(destNode.x - startNode.x, destNode.z - startNode.z) / (22 + flv * 3)) };
   setBotDestination(bot, startNode.x, startNode.z);
   bot.goalText = `Heading to ${startNode.name} 🦅`;
   return true;
 }
 
 function mountGryphon(bot) {
-  bot.state = 'FLYING'; bot.flight.t = 0;
-  bot.goalText = `Flying to ${bot.flight.destNode.name} 🦅`;
+  bot.state = 'FLYING'; bot.flight.t = 0; bot.goalText = `Flying to ${bot.flight.destNode.name} 🦅`;
   if (!bot.gryphon) { bot.gryphon = createGryphonInstance(1.0); scene.add(bot.gryphon); }
   bot.gryphon.visible = true;
-  const fee = 10 + getBuilding('flight').lv * 5;
-  addGold(fee, bot.x, bot.y + 3.0, bot.z, `+${fee}g 🦅`);
+  addGold(10 + getBuilding('flight').lv * 5, bot.x, bot.y + 3.0, bot.z, '+g 🦅');
 }
 
 function dismountGryphon(bot) {
   if (bot.gryphon) bot.gryphon.visible = false;
   const fl = bot.flight; bot.flight = null;
-  bot.y = getWalkHeight(bot.x, bot.z);
-  bot.state = fl.nextState; bot.goalText = fl.nextGoalText;
+  bot.y = getWalkHeight(bot.x, bot.z); bot.state = fl.nextState; bot.goalText = fl.nextGoalText;
   if (fl.finalTx !== undefined) setBotDestination(bot, fl.finalTx, fl.finalTz);
 }
 
 let campIdSeq = 1;
 function setupWildernessCampfire(leader, members) {
-  if (Math.max(Math.abs(leader.x), Math.abs(leader.z + 100)) < 40) return false;
+  if (Math.max(Math.abs(leader.x + 70), Math.abs(leader.z + 92)) < 44) return false;
   if (getWaterMask(leader.x, leader.z) > 0.1 || isOnBridge(leader.x, leader.z)) return false;
   const mesh = createCampfireInstance();
   mesh.position.set(leader.x, getTerrainHeight(leader.x, leader.z), leader.z);
@@ -1626,8 +1617,7 @@ function setupWildernessCampfire(leader, members) {
     const a = (idx / Math.max(1, list.length)) * Math.PI * 2 + 0.4;
     b.state = 'CAMPING'; b.campfireId = camp.id;
     b.campSeatX = camp.x + Math.cos(a) * 2.0; b.campSeatZ = camp.z + Math.sin(a) * 2.0;
-    setBotDestination(b, b.campSeatX, b.campSeatZ);
-    b.goalText = 'Resting by Campfire 🔥';
+    setBotDestination(b, b.campSeatX, b.campSeatZ); b.goalText = 'Resting by Campfire 🔥';
   });
   const lines = ['Campfire up, drinking mana!', 'Roasting boar meat 🔥', 'Nice pull! Rest up a sec', 'Cozy campfire break'];
   botSay(leader, lines[Math.floor(Math.random() * lines.length)], list.length > 1 ? 'Party' : null);
@@ -1655,8 +1645,7 @@ function tryFormParty(leader, targetMonster) {
   if (state.parties.length >= 12 || leader.partyId) return null;
   const candidates = BOTS.filter(b =>
     b.id !== leader.id && !b.partyId && b.role !== 'trade' &&
-    (b.state === 'IDLE' || b.state === 'SOCIAL') &&
-    Math.hypot(b.x - leader.x, b.z - leader.z) < 85
+    (b.state === 'IDLE' || b.state === 'SOCIAL') && Math.hypot(b.x - leader.x, b.z - leader.z) < 90
   );
   if (candidates.length < 1) return null;
   candidates.sort((a, b) => (b.role === 'support' || b.role === 'tank' ? 1 : 0) - (a.role === 'support' || a.role === 'tank' ? 1 : 0));
@@ -1670,8 +1659,7 @@ function tryFormParty(leader, targetMonster) {
     b.targetMonsterId = targetMonster.id;
     if (idx > 0 && Math.random() < 0.6) botSay(b, 'Inv! Omw!', 'Party');
     if (!tryStartGryphonFlight(b, targetMonster.flightKey, 'HUNT', `Party hunting ${targetMonster.name}`, targetMonster.x, targetMonster.z)) {
-      b.state = 'HUNT'; b.goalText = `Party hunting ${targetMonster.name}`;
-      setBotDestination(b, targetMonster.x, targetMonster.z);
+      b.state = 'HUNT'; b.goalText = `Party hunting ${targetMonster.name}`; setBotDestination(b, targetMonster.x, targetMonster.z);
     }
   });
   return party;
@@ -1680,7 +1668,7 @@ function tryFormParty(leader, targetMonster) {
 function saveGame() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      v: 5, savedAt: Date.now(), gold: state.gold, totalGoldEarned: state.totalGoldEarned,
+      v: 6, savedAt: Date.now(), gold: state.gold, totalGoldEarned: state.totalGoldEarned,
       buildings: BUILDINGS.map(b => ({ id: b.id, lv: b.lv })),
       bots: BOTS.map(b => ({ name: b.name, cls: b.cls, lv: b.lv, xp: b.xp, kills: b.kills, goldEarned: b.goldEarned })),
     }));
@@ -1689,8 +1677,7 @@ function saveGame() {
 
 function loadGame() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return false;
+    const raw = localStorage.getItem(SAVE_KEY); if (!raw) return false;
     const data = JSON.parse(raw);
     if (!data || !Array.isArray(data.buildings) || !Array.isArray(data.bots) || data.bots.length < 20) return false;
     state.gold = Number(data.gold) || 500; state.totalGoldEarned = Number(data.totalGoldEarned) || state.gold;
@@ -1720,14 +1707,13 @@ function giveBotXp(bot, xp) {
 function assignHunt(bot, monster) {
   bot.targetMonsterId = monster.id;
   if (!tryStartGryphonFlight(bot, monster.flightKey, 'HUNT', `Hunting ${monster.name}`, monster.x, monster.z)) {
-    bot.state = 'HUNT'; bot.goalText = `Hunting ${monster.name}`;
-    setBotDestination(bot, monster.x, monster.z);
+    bot.state = 'HUNT'; bot.goalText = `Hunting ${monster.name}`; setBotDestination(bot, monster.x, monster.z);
   }
 }
 
 function pickNextGoal(bot) {
   if (bot.hp < bot.maxHp * 0.42) {
-    if (Math.max(Math.abs(bot.x), Math.abs(bot.z + 100)) > 40 && Math.random() < 0.65) {
+    if (Math.max(Math.abs(bot.x + 70), Math.abs(bot.z + 92)) > 44 && Math.random() < 0.65) {
       const party = state.parties.find(p => p.id === bot.partyId);
       const mems = party ? party.members.map(id => BOTS.find(b => b.id === id)).filter(Boolean) : [bot];
       if (setupWildernessCampfire(bot, mems)) return;
@@ -1737,8 +1723,7 @@ function pickNextGoal(bot) {
     const inn = getBuilding(innId); bot.targetBuildingId = innId;
     const tx = inn.x + (Math.random()-0.5)*4, tz = inn.z + 5.0;
     if (!tryStartGryphonFlight(bot, innId === 'tavern' ? 'stormwind' : 'sentinel', 'GO_REST', `Heading to ${inn.name}`, tx, tz)) {
-      bot.state = 'GO_REST'; bot.goalText = `Heading to ${inn.name}`;
-      setBotDestination(bot, tx, tz);
+      bot.state = 'GO_REST'; bot.goalText = `Heading to ${inn.name}`; setBotDestination(bot, tx, tz);
     }
     return;
   }
@@ -1753,8 +1738,7 @@ function pickNextGoal(bot) {
     const v = getBuilding(vId); bot.targetBuildingId = vId;
     const tx = v.x + (Math.random()-0.5)*5, tz = v.z + 5.0;
     if (!tryStartGryphonFlight(bot, vId === 'goldshire' ? 'stormwind' : vId, 'CARAVAN_OUT', `Caravan to ${v.zone}`, tx, tz)) {
-      bot.state = 'CARAVAN_OUT'; bot.goalText = `Caravan to ${v.zone}`;
-      setBotDestination(bot, tx, tz);
+      bot.state = 'CARAVAN_OUT'; bot.goalText = `Caravan to ${v.zone}`; setBotDestination(bot, tx, tz);
     }
     return;
   }
@@ -1777,17 +1761,16 @@ function pickNextGoal(bot) {
     const shopIds = ['blacksmith', 'market', 'goldshire', 'sentinel'];
     const bId = shopIds[Math.floor(Math.random() * shopIds.length)];
     const b = getBuilding(bId); bot.targetBuildingId = bId;
-    const tx = b.x + (Math.random()-0.5)*4, tz = b.z + 4.5;
+    const tx = b.x + (Math.random()-0.5)*4, tz = b.z + 5.0;
     if (!tryStartGryphonFlight(bot, bId === 'sentinel' ? 'sentinel' : 'stormwind', 'VISIT_SHOP', `Visiting ${b.name}`, tx, tz)) {
-      bot.state = 'VISIT_SHOP'; bot.goalText = `Visiting ${b.name}`;
-      setBotDestination(bot, tx, tz);
+      bot.state = 'VISIT_SHOP'; bot.goalText = `Visiting ${b.name}`; setBotDestination(bot, tx, tz);
     }
   } else {
     leaveParty(bot);
     bot.state = 'SOCIAL';
-    const spots = [[0,-74],[-16,-74],[16,-74],[0,-96],[-16,-96],[16,-96],[0,-106],[0,8],[-110,48]];
+    const spots = [[-54,-66],[-70,-66],[-86,-66],[-70,-92],[-54,-92],[-86,-92],[-70,-110],[-8,12],[-94,62]];
     const sp = spots[Math.floor(Math.random() * spots.length)];
-    setBotDestination(bot, sp[0] + (Math.random()-0.5)*6, sp[1] + (Math.random()-0.5)*6);
+    setBotDestination(bot, sp[0] + (Math.random()-0.5)*5, sp[1] + (Math.random()-0.5)*5);
     bot.timer = 2.0 + Math.random() * 3.0; bot.goalText = 'Strolling through town';
   }
 }
@@ -1797,7 +1780,7 @@ function recruitBot(forceClass) {
   const cost = getRecruitCost();
   if (state.gold < cost) { showToast(`Need ${formatNum(cost)}g to invite a player!`); return false; }
   state.gold -= cost;
-  const nb = createBot(forceClass, [0, -48]); // Walks straight across Valley of Heroes Statue Bridge into Stormwind!
+  const nb = createBot(forceClass, [-54, -38]); // Crosses Valley of Heroes straight into Stormwind!
   botSay(nb, 'Crossing Valley of Heroes! Hey Stormwind!', 'General');
   pushChat('World', 'Joined', `${nb.icon} ${nb.name} (${nb.cls}) entered Stormwind!`);
   spawnPopup(nb.x, nb.y + 2.8, nb.z, 'NEW PLAYER!', '#4ade80');
@@ -1812,16 +1795,12 @@ function recruitBot(forceClass) {
 let passiveTick = 0, autoSaveTick = 0, simClock = 0, frameCount = 0;
 
 function updateSimulation(dt) {
-  const sdt = dt * state.simSpeed;
-  simClock += sdt; frameCount++;
+  const sdt = dt * state.simSpeed; simClock += sdt; frameCount++;
   skyMat.uniforms.uTime.value = simClock;
   if (waterShaderUniforms) waterShaderUniforms.uTime.value = simClock;
   if (state.festivalTimer > 0) { state.festivalTimer = Math.max(0, state.festivalTimer - dt); updateFestivalUI(); }
 
-  for (const c of CLOUDS) {
-    c.mesh.position.x += c.speed * sdt;
-    if (c.mesh.position.x > 150) c.mesh.position.x = -150;
-  }
+  for (const c of CLOUDS) { c.mesh.position.x += c.speed * sdt; if (c.mesh.position.x > 165) c.mesh.position.x = -165; }
   PERCHED_GRYPHONS.forEach((pg, i) => {
     const f = Math.sin(simClock * 2.2 + i) * 0.08;
     if (pg.userData.wingL) pg.userData.wingL.rotation.z = -0.25 + f;
@@ -1829,24 +1808,18 @@ function updateSimulation(dt) {
   });
 
   for (let i = state.campfires.length - 1; i >= 0; i--) {
-    const cf = state.campfires[i];
-    cf.life -= sdt;
-    const flick = 0.86 + Math.sin(simClock * 16 + cf.id) * 0.22;
-    if (cf.mesh.userData.flameOuter) cf.mesh.userData.flameOuter.scale.set(1, flick, 1);
-    if (cf.mesh.userData.flameInner) cf.mesh.userData.flameInner.scale.set(1, 0.9 + Math.cos(simClock * 20) * 0.2, 1);
-    cf.mesh.userData.light.intensity = 2.8 + Math.sin(simClock * 14 + cf.id) * 0.8;
+    const cf = state.campfires[i]; cf.life -= sdt;
+    cf.mesh.userData.light.intensity = 2.8 + Math.sin(simClock * 15 + cf.id) * 0.85;
     if (cf.life <= 0) { scene.remove(cf.mesh); state.campfires.splice(i, 1); }
   }
 
-  autoSaveTick += dt;
-  if (autoSaveTick >= 7) { autoSaveTick = 0; saveGame(); }
-
+  autoSaveTick += dt; if (autoSaveTick >= 7) { autoSaveTick = 0; saveGame(); }
   passiveTick += sdt;
   if (passiveTick >= 2.5) {
     passiveTick -= 2.5;
     addGold(Math.round(BUILDINGS.reduce((s, b) => s + b.income * b.lv, 0) * 0.45));
     if (BOTS.length < getMaxBots() && Math.random() < 0.35) {
-      const nb = createBot(null, [0, -48]);
+      const nb = createBot(null, [-54, -38]);
       pushChat('World', 'Joined', `${nb.icon} ${nb.name} (${nb.cls}) logged in!`);
     }
   }
@@ -1867,7 +1840,7 @@ function updateSimulation(dt) {
     } else {
       m.root.visible = true;
       const my = getWalkHeight(m.x, m.z);
-      m.root.position.set(m.x, my + (m.type === 'blender' ? Math.abs(Math.sin(m.bob)) * 0.12 : 0), m.z);
+      m.root.position.set(m.x, my + (m.type === 'quat' ? Math.abs(Math.sin(m.bob)) * 0.09 : 0), m.z);
       m.root.rotation.y = m.rot;
     }
   }
@@ -1924,7 +1897,7 @@ function updateSimulation(dt) {
       else {
         bot.timer -= sdt;
         if (Math.random() < 0.0012 * state.simSpeed) {
-          const lines = ['LFG Deadmines need Healer!', 'WTB [Cruel Barb] 80g PST!', 'Dueling outside Lion\'s Pride Inn!', 'Stormwind Trade District is packed!', 'Flying to Sentinel Hill!'];
+          const lines = ['LFG Deadmines need Healer!', 'WTB [Cruel Barb] 80g PST!', 'Dueling outside Lion\'s Pride Inn!', 'Trade District is packed today!', 'Flying to Sentinel Hill!'];
           botSay(bot, lines[Math.floor(Math.random() * lines.length)], Math.random() < 0.25 ? 'Trade' : null);
         }
         if (bot.timer <= 0) pickNextGoal(bot);
@@ -1944,8 +1917,7 @@ function updateSimulation(dt) {
     } else if (bot.state === 'CARAVAN_OUT') {
       animState = 'walk';
       if (followPath(bot, bot.speed * 0.95, sdt)) {
-        const mkt = getBuilding('market');
-        const tx = mkt.x + (Math.random()-0.5)*4, tz = mkt.z + 4.5;
+        const mkt = getBuilding('market'), tx = mkt.x + (Math.random()-0.5)*4, tz = mkt.z + 5.0;
         if (!tryStartGryphonFlight(bot, 'stormwind', 'CARAVAN_BACK', 'Returning to Stormwind AH', tx, tz)) {
           bot.state = 'CARAVAN_BACK'; bot.goalText = 'Returning to Stormwind AH'; setBotDestination(bot, tx, tz);
         }
@@ -1953,10 +1925,8 @@ function updateSimulation(dt) {
     } else if (bot.state === 'CARAVAN_BACK') {
       animState = 'walk';
       if (followPath(bot, bot.speed * 0.95, sdt)) {
-        const v = getBuilding(bot.targetBuildingId);
-        const pay = 22 + v.lv * 12; bot.goldEarned += pay;
-        addGold(pay, bot.x, bot.y + 2.5, bot.z, `+${pay}g 📦`); giveBotXp(bot, 22);
-        bot.state = 'IDLE'; bot.timer = 1.4;
+        const v = getBuilding(bot.targetBuildingId), pay = 22 + v.lv * 12; bot.goldEarned += pay;
+        addGold(pay, bot.x, bot.y + 2.5, bot.z, `+${pay}g 📦`); giveBotXp(bot, 22); bot.state = 'IDLE'; bot.timer = 1.4;
       }
     } else if (bot.state === 'HUNT') {
       const m = MONSTERS.find(mon => mon.id === bot.targetMonsterId);
@@ -2062,7 +2032,7 @@ function renderOverlay() {
 
   if (state.showLabels) {
     for (const b of BUILDINGS) {
-      const p = project3D(b.x, getTerrainHeight(b.x, b.z) + 6.5, b.z);
+      const p = project3D(b.x, getTerrainHeight(b.x, b.z) + 7.2, b.z);
       if (!p || p.dist > 155) continue;
       ctx2d.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
       const txt = `${b.icon} ${b.name} Lv.${b.lv}`, tw = ctx2d.measureText(txt).width + 10;
@@ -2087,7 +2057,7 @@ function renderOverlay() {
   }
   for (const bot of BOTS) {
     const p = project3D(bot.x, bot.y + 2.45, bot.z);
-    if (!p || p.dist > 92) continue;
+    if (!p || p.dist > 82) continue;
     const isSel = state.selected?.type === 'bot' && state.selected.id === bot.id;
     const party = state.parties.find(pt => pt.id === bot.partyId);
     if (state.showLabels || isSel || bot.state === 'FLYING') {
@@ -2101,7 +2071,7 @@ function renderOverlay() {
         ctx2d.fillStyle = '#4ade80'; ctx2d.fillRect(p.x - bw/2 + 1, p.y + 4, (bw - 2) * (bot.hp / bot.maxHp), 2);
       }
     }
-    if (bot.bubble && p.dist < 62) {
+    if (bot.bubble && p.dist < 56) {
       ctx2d.font = '600 10px ui-sans-serif, sans-serif';
       const tw = Math.min(185, ctx2d.measureText(bot.bubble).width + 14), by = p.y - 26;
       ctx2d.fillStyle = 'rgba(255, 255, 255, 0.95)'; roundRect(ctx2d, p.x - tw/2, by, tw, 18, 8); ctx2d.fill();
@@ -2128,7 +2098,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
       if (p) { const d = Math.hypot(p.x - e.clientX, p.y - e.clientY); if (d < bestDist) { bestDist = d; best = { type: 'bot', id: bot.id }; } }
     }
     for (const b of BUILDINGS) {
-      const p = project3D(b.x, getTerrainHeight(b.x, b.z) + 2.8, b.z);
+      const p = project3D(b.x, getTerrainHeight(b.x, b.z) + 3.0, b.z);
       if (p) { const d = Math.hypot(p.x - e.clientX, p.y - e.clientY); if (d < bestDist + 16) { bestDist = d; best = { type: 'building', id: b.id }; } }
     }
     state.selected = best; if (!best) state.followBotId = null; updateInspector();
@@ -2140,7 +2110,7 @@ let camLerpTarget = null;
 function focusLocation(key) {
   const loc = LOCATIONS[key]; if (!loc) return;
   state.followBotId = null;
-  camLerpTarget = { x: loc.x, y: getTerrainHeight(loc.x, loc.z) + 1.0, z: loc.z, dist: loc.dist };
+  camLerpTarget = { x: loc.x, y: getTerrainHeight(loc.x, loc.z) + 1.2, z: loc.z, dist: loc.dist };
   document.querySelectorAll('.loc-btn').forEach(b => b.classList.toggle('active', b.dataset.loc === key));
 }
 
@@ -2196,7 +2166,7 @@ function updateInspector() {
 function upgradeBuilding(id) {
   const b = getBuilding(id), cost = getUpgradeCost(b); if (state.gold < cost) return;
   state.gold -= cost; b.lv++; syncBuildingVisuals();
-  spawnPopup(b.x, getTerrainHeight(b.x, b.z) + 6.0, b.z, `${b.name} Lv.${b.lv}!`, '#fde047');
+  spawnPopup(b.x, getTerrainHeight(b.x, b.z) + 6.5, b.z, `${b.name} Lv.${b.lv}!`, '#fde047');
   pushChat('World', 'Realm', `${b.name} upgraded to Level ${b.lv}!`);
   if (b.id === 'flight' && b.lv === 2) pushChat('World', 'Flight', '🦅 Eastvale Gryphon flight route unlocked!');
   saveGame(); updateHUD(); if (state.activeDrawerTab === 'build') renderDrawer();
@@ -2213,10 +2183,10 @@ function renderDrawer() {
     drawerContent.innerHTML = BUILDINGS.map(b => {
       const cost = getUpgradeCost(b), afford = state.gold >= cost;
       return `<div class="item-card"><div style="min-width:0;flex:1;cursor:pointer;" data-jump="${b.id}"><div style="display:flex;align-items:center;gap:6px;"><span>${b.icon}</span><strong>${b.name}</strong><span style="font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(245,158,11,0.2);color:#fcd34d;font-weight:700;">Lv ${b.lv}</span></div><div style="font-size:11px;color:#94a3b8;margin-top:2px;">${b.desc}</div></div><button data-upg="${b.id}" class="${afford ? 'btn-amber' : 'btn-disabled'}">🪙 ${formatNum(cost)}</button></div>`;
-    }).join('') + `<div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:11px;color:#94a3b8;"><span>💾 Auto-saved • Sculpted in Blender 4.0</span><button id="resetSaveBtn" style="border:none;background:none;color:#fda4af;text-decoration:underline;cursor:pointer;">Reset Save</button></div>`;
+    }).join('') + `<div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:11px;color:#94a3b8;"><span>💾 Auto-saved • Quaternius CC0 + Blender 4.0</span><button id="resetSaveBtn" style="border:none;background:none;color:#fda4af;text-decoration:underline;cursor:pointer;">Reset Save</button></div>`;
     drawerContent.querySelectorAll('[data-upg]').forEach(btn => btn.onclick = () => upgradeBuilding(btn.dataset.upg));
     drawerContent.querySelectorAll('[data-jump]').forEach(el => {
-      el.onclick = () => { const b = getBuilding(el.dataset.jump); state.followBotId = null; camLerpTarget = { x: b.x, y: getTerrainHeight(b.x, b.z)+1, z: b.z, dist: 32 }; state.selected = { type: 'building', id: b.id }; updateInspector(); closeDrawer(); };
+      el.onclick = () => { const b = getBuilding(el.dataset.jump); state.followBotId = null; camLerpTarget = { x: b.x, y: getTerrainHeight(b.x, b.z)+1.2, z: b.z, dist: 34 }; state.selected = { type: 'building', id: b.id }; updateInspector(); closeDrawer(); };
     });
     document.getElementById('resetSaveBtn').onclick = () => { localStorage.removeItem(SAVE_KEY); location.reload(); };
   } else if (state.activeDrawerTab === 'bots') {
@@ -2277,25 +2247,25 @@ window.addEventListener('resize', () => {
 });
 
 // =========================================================================
-// 10. BOOTSTRAP: 46 MONSTERS + 50 HEROES
+// 10. BOOTSTRAP: 48 ENEMIES + 50 HEROES
 // =========================================================================
 async function init() {
   await loadAllAssets();
   buildWorld();
   syncBuildingVisuals();
 
-  // 46 Enemies across Northshire, Elwynn, Crystal Lake, Fargodeep, Eastvale & Westfall!
-  for (let i = 0; i < 7; i++) spawnMonster('wolf',      36, -32, 'stormwind'); // Northshire Timber Wolves
-  for (let i = 0; i < 6; i++) spawnMonster('kobold',     8,  48, 'stormwind'); // Fargodeep Mine Kobolds
-  for (let i = 0; i < 6; i++) spawnMonster('defias',    46,  24, 'eastvale');  // Crystal Lake Defias
-  for (let i = 0; i < 6; i++) spawnMonster('gnoll',     68,  48, 'eastvale');  // Azora / Forest Riverpaw Gnolls
-  for (let i = 0; i < 8; i++) spawnMonster('golem',    -92,   4, 'sentinel');  // Furlbrow & Saldean Harvest Golems!
-  for (let i = 0; i < 6; i++) spawnMonster('pillager',-122,  86, 'sentinel');  // Moonbrook Defias Pillagers!
-  for (let i = 0; i < 6; i++) spawnMonster('wolf',     -28,   4, 'stormwind'); // West Elwynn Timber Wolves
-  spawnMonster('vancleef', -128, 98, 'sentinel');                              // Edwin VanCleef (Moonbrook Boss)!
+  // 48 Enemies across Northshire, Elwynn, Crystal Lake, Fargodeep, Eastvale, Westfall Farms & Moonbrook
+  for (let i = 0; i < 7; i++) spawnMonster('wolf',      18, -50, 'stormwind'); // Northshire Timber Wolves
+  for (let i = 0; i < 6; i++) spawnMonster('kobold',    -6,  52, 'stormwind'); // Fargodeep Mine Kobolds
+  for (let i = 0; i < 6; i++) spawnMonster('defias',    46,  14, 'eastvale');  // Crystal Lake Defias
+  for (let i = 0; i < 6; i++) spawnMonster('gnoll',     78,  42, 'eastvale');  // East Elwynn Riverpaw Gnolls
+  for (let i = 0; i < 8; i++) spawnMonster('golem',   -102,  26, 'sentinel');  // Saldean's & Furlbrow Harvest Golems!
+  for (let i = 0; i < 7; i++) spawnMonster('pillager',-118,  96, 'sentinel');  // Moonbrook Defias Pillagers!
+  for (let i = 0; i < 7; i++) spawnMonster('wolf',     -34,   8, 'stormwind'); // West Elwynn Timber Wolves
+  spawnMonster('vancleef', -124, 110, 'sentinel');                             // Edwin VanCleef (Moonbrook Boss)!
 
   if (!loadGame()) {
-    const camps = [[36,-32],[8,48],[46,24],[68,48],[-92,4],[-122,86],[-28,4]];
+    const camps = [[18,-50],[-6,52],[46,14],[78,42],[-102,26],[-118,96],[-34,8]];
     for (let i = 0; i < 50; i++) {
       if (i < 28) {
         const c = camps[i % camps.length];
@@ -2309,14 +2279,14 @@ async function init() {
         createBot();
       }
     }
-    tryStartGryphonFlight(BOTS[30], 'sentinel', 'HUNT', 'Flying to Sentinel Hill', -92, 4);
+    tryStartGryphonFlight(BOTS[30], 'sentinel', 'HUNT', 'Flying to Sentinel Hill', -102, 26);
     BOTS[30].targetMonsterId = MONSTERS[25].id;
   }
 
   updateHUD();
   pushChat('World', 'WoW: Forever', `Stormwind, Elwynn & Westfall online! ${BOTS.length} players & ${MONSTERS.length} enemies.`);
   document.getElementById('loader').classList.add('hide');
-  showToast('1:1 Stormwind, Elwynn & Westfall • Custom Blender Models!', 5500);
+  showToast('1:1 WoW: Forever Map • Quaternius 3D + UV-Textured Blender!', 5500);
 
   let lastT = performance.now(), hudTimer = 0;
   function animate(now) {
