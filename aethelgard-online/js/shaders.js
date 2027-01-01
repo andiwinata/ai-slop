@@ -5,11 +5,11 @@
 // =========================================================================
 import * as THREE from 'three';
 import {
-  WORLD_SIZE, HALF_WORLD, WATER_Y,
-  getTerrainHeight, getWaterMask, getRoadFactor, getStormwindAvenueFactor,
-  getStormwindParkMask, getBiomeWeights, getFloraZones,
+  WORLD_SIZE, HALF_WORLD, WATER_Y, TERRAIN_SEG,
+  getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor, getStormwindAvenueFactor,
+  getStormwindParkMask, getBiomeWeights, getFloraZones, isPointBlocked,
   smoothstep, vnoise
-} from './world.js?v=15';
+} from './world.js?v=16';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.56, 0.54).normalize();
 
@@ -229,30 +229,52 @@ function createHDDetailTex(mode) {
   const r = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
   if (mode === 'cobble' || mode === 'avenue') {
-    // Warm sunlit Stormwind cream-sandstone flagstones & slate-trimmed boulevards!
-    const base = mode === 'cobble' ? '#6d6558' : '#4a5364';
-    const stA  = mode === 'cobble' ? '#d4cab6' : '#9ca5b4';
-    const stB  = mode === 'cobble' ? '#c8bea8' : '#b2b8c2';
-    const stC  = mode === 'cobble' ? '#dfd5c2' : '#8d96a6';
-    ctx.fillStyle = base; ctx.fillRect(0, 0, S, S);
-    const rows = mode === 'avenue' ? 16 : 12, cols = rows;
-    const rw = S / cols, rh = S / rows;
+    // Rich non-repetitive Stormwind irregular flagstones & slate-trimmed royal boulevards!
+    const isAve = mode === 'avenue';
+    ctx.fillStyle = isAve ? '#3d4552' : '#585146';
+    ctx.fillRect(0, 0, S, S);
+    const pal = isAve
+      ? ['#97a2b2', '#aeb7c4', '#8691a2', '#b9bfca', '#7e8898', '#c2c5cb']
+      : ['#cfc3ac', '#c2b59c', '#dcd0ba', '#b6a78d', '#cabca4', '#d5c9b3'];
+    const rows = isAve ? 14 : 11;
+    const rh = S / rows;
     for (let y = 0; y < rows; y++) {
-      const off = (y % 2) * (rw * 0.5);
-      for (let x = -1; x <= cols; x++) {
-        const pick = r();
-        ctx.fillStyle = pick < 0.38 ? stA : pick < 0.72 ? stB : stC;
+      let x = -((y * 37) % 90);
+      while (x < S + 20) {
+        const w = (isAve ? 54 : 68) + Math.floor(r() * (isAve ? 42 : 56));
+        const h = rh - 5 - r() * 2.5;
+        const py = y * rh + 2.5 + (r() - 0.5) * 2.2;
+        const col = pal[Math.floor(r() * pal.length)];
+        ctx.fillStyle = col;
         ctx.beginPath();
-        ctx.roundRect(x * rw + off + 3.5, y * rh + 3.5, rw - 7, rh - 7, 7);
+        ctx.roundRect(x + 2.5, py, w - 5, h, 5 + r() * 4);
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255,250,238,0.28)'; ctx.lineWidth = 2.2; ctx.stroke();
-        ctx.strokeStyle = 'rgba(35,30,24,0.26)'; ctx.lineWidth = 1.6;
-        ctx.strokeRect(x * rw + off + 6, y * rh + 6, rw - 12, rh - 12);
+        // Subtle directional bevel highlight + inner shadow
+        ctx.strokeStyle = 'rgba(255,250,236,0.28)'; ctx.lineWidth = 2.0; ctx.stroke();
+        ctx.strokeStyle = 'rgba(32,28,22,0.28)'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 5, py + 2.5, w - 10, h - 5);
+        // Occasional hairline crack or moss speck inside stone
+        if (r() < 0.28) {
+          ctx.strokeStyle = 'rgba(42,36,28,0.26)'; ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(x + w * 0.25, py + h * 0.2);
+          ctx.lineTo(x + w * (0.45 + r() * 0.25), py + h * (0.55 + r() * 0.3));
+          ctx.stroke();
+        }
+        x += w;
       }
     }
-    for (let i = 0; i < 4500; i++) {
-      ctx.fillStyle = r() > 0.5 ? 'rgba(255,248,234,0.09)' : 'rgba(28,24,20,0.09)';
-      ctx.fillRect(r() * S, r() * S, 3, 3);
+    // Organic weathering blotches & mossy crevice dust to eliminate grid regularity
+    for (let i = 0; i < 110; i++) {
+      const gx = r() * S, gy = r() * S, rad = 24 + r() * 88;
+      const g = ctx.createRadialGradient(gx, gy, 3, gx, gy, rad);
+      g.addColorStop(0, i % 3 === 0 ? 'rgba(72,62,48,0.16)' : i % 3 === 1 ? 'rgba(94,114,68,0.11)' : 'rgba(244,236,216,0.12)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(gx, gy, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 5500; i++) {
+      ctx.fillStyle = r() > 0.5 ? 'rgba(255,248,234,0.09)' : 'rgba(24,20,16,0.10)';
+      ctx.fillRect(r() * S, r() * S, 2.5, 2.5);
     }
   } else if (mode === 'rock') {
     // Hand-painted stratified WoW mountain cliff granite!
@@ -384,8 +406,54 @@ function createWorldDataTextures() {
 export function buildTerrainAndWater(scene, renderer, camera) {
   const { splatA, splatB, depthTex } = createWorldDataTextures();
 
-  // Sculpted 720x720 terrain mesh (180x180 grid -> crisp cliffs & Stormwind canals!)
-  const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 180, 180);
+  // Dynamic Building Footprint Splat (R=Rural Dirt Apron, G=City Wear, B=Wall-Base AO)
+  const FP_N = 512;
+  const fpData = new Uint8Array(FP_N * FP_N * 4);
+  const footprintTex = new THREE.DataTexture(fpData, FP_N, FP_N, THREE.RGBAFormat);
+  footprintTex.flipY = false;
+  footprintTex.minFilter = footprintTex.magFilter = THREE.LinearFilter;
+  footprintTex.generateMipmaps = false;
+  footprintTex.needsUpdate = true;
+
+  function updateFootprints(footprints) {
+    fpData.fill(0);
+    const invW = (FP_N - 1) / WORLD_SIZE;
+    for (let i = 0; i < footprints.length; i++) {
+      const f = footprints[i];
+      const pad = f.isCity ? 1.8 : 3.4;
+      const ex = Math.abs(f.cos) * (f.hx + pad) + Math.abs(f.sin) * (f.hz + pad);
+      const ez = Math.abs(f.sin) * (f.hx + pad) + Math.abs(f.cos) * (f.hz + pad);
+      const px0 = Math.max(0, Math.floor((f.cx - ex + HALF_WORLD) * invW));
+      const px1 = Math.min(FP_N - 1, Math.ceil((f.cx + ex + HALF_WORLD) * invW));
+      const py0 = Math.max(0, Math.floor((f.cz - ez + HALF_WORLD) * invW));
+      const py1 = Math.min(FP_N - 1, Math.ceil((f.cz + ez + HALF_WORLD) * invW));
+      for (let py = py0; py <= py1; py++) {
+        const wz = (py / (FP_N - 1) - 0.5) * WORLD_SIZE;
+        for (let px = px0; px <= px1; px++) {
+          const wx = (px / (FP_N - 1) - 0.5) * WORLD_SIZE;
+          const dx = wx - f.cx, dz = wz - f.cz;
+          const lx = Math.abs(dx * f.cos - dz * f.sin) - f.hx;
+          const lz = Math.abs(dx * f.sin + dz * f.cos) - f.hz;
+          const sd = Math.max(lx, lz);
+          if (sd > pad) continue;
+          const idx = (py * FP_N + px) * 4;
+          const ao = Math.round((1 - smoothstep(-0.3, 1.45, sd)) * 255);
+          if (ao > fpData[idx + 2]) fpData[idx + 2] = ao;
+          if (!f.isCity) {
+            const dirt = Math.round((1 - smoothstep(0.2, pad, sd)) * 235);
+            if (dirt > fpData[idx + 0]) fpData[idx + 0] = dirt;
+          } else {
+            const wear = Math.round((1 - smoothstep(0.0, pad, sd)) * 210);
+            if (wear > fpData[idx + 1]) fpData[idx + 1] = wear;
+          }
+        }
+      }
+    }
+    footprintTex.needsUpdate = true;
+  }
+
+  // Sculpted 720x720 terrain mesh matching world.js TERRAIN_SEG 1:1 -> zero floating/sinking!
+  const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, TERRAIN_SEG, TERRAIN_SEG);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, getTerrainHeight(pos.getX(i), pos.getZ(i)));
@@ -400,15 +468,16 @@ export function buildTerrainAndWater(scene, renderer, camera) {
 
   const terrainMat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.02 });
   terrainMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uSplatA   = { value: splatA };
-    shader.uniforms.uSplatB   = { value: splatB };
-    shader.uniforms.uDepthTex = { value: depthTex };
-    shader.uniforms.uGrass    = { value: texGrass };
-    shader.uniforms.uDirt     = { value: texDirt };
-    shader.uniforms.uSnow     = { value: texSnow };
-    shader.uniforms.uCobble   = { value: texCobble };
-    shader.uniforms.uAvenue   = { value: texAvenue };
-    shader.uniforms.uRock     = { value: texRock };
+    shader.uniforms.uSplatA    = { value: splatA };
+    shader.uniforms.uSplatB    = { value: splatB };
+    shader.uniforms.uDepthTex  = { value: depthTex };
+    shader.uniforms.uFootprint = { value: footprintTex };
+    shader.uniforms.uGrass     = { value: texGrass };
+    shader.uniforms.uDirt      = { value: texDirt };
+    shader.uniforms.uSnow      = { value: texSnow };
+    shader.uniforms.uCobble    = { value: texCobble };
+    shader.uniforms.uAvenue    = { value: texAvenue };
+    shader.uniforms.uRock      = { value: texRock };
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNorm;`)
@@ -417,7 +486,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `
         #include <common>
-        uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uDepthTex;
+        uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uDepthTex; uniform sampler2D uFootprint;
         uniform sampler2D uGrass; uniform sampler2D uDirt; uniform sampler2D uSnow;
         uniform sampler2D uCobble; uniform sampler2D uAvenue; uniform sampler2D uRock;
         varying vec3 vWorldPos; varying vec3 vWorldNorm;
@@ -438,6 +507,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         vec4 spA = texture2D(uSplatA, mapUV);
         vec4 spB = texture2D(uSplatB, mapUV);
         vec4 spF = texture2D(uDepthTex, mapUV);
+        vec4 fp  = texture2D(uFootprint, mapUV);
         float denseFor = spF.g;
         float meadowW  = spF.b;
         float parkW    = spF.a;
@@ -469,6 +539,14 @@ export function buildTerrainAndWater(scene, renderer, camera) {
           col = mix(col, snowCol * vec3(0.98, 1.00, 1.04), spB.r);
         }
 
+        // 1b. Matched Packed-Dirt Apron right under rural houses, inns, farms & watchtowers!
+        if (fp.r > 0.02 && spA.b < 0.5) {
+          float nEdge = vnoise2(vWorldPos.xz * 0.42);
+          float apron = smoothstep(0.08, 0.78, fp.r + (nEdge - 0.5) * 0.28);
+          vec3 yardCol = mix(dirtCol * vec3(1.06, 0.95, 0.76), snowCol * vec3(0.84, 0.88, 0.94), spB.r * 0.70);
+          col = mix(col, yardCol, apron * 0.82);
+        }
+
         // 2. Painterly Stratified Cliff Rock on steep hillsides & mountain passes!
         float slope = 1.0 - clamp(vWorldNorm.y, 0.0, 1.0);
         if (slope > 0.12) {
@@ -495,25 +573,36 @@ export function buildTerrainAndWater(scene, renderer, camera) {
           col = mix(col, roadCol, roadMask * 0.96);
         }
 
-        // 5. Ironforge Plaza & Warm Sandstone Stormwind Flagstones + Cathedral Sunburst Medallion!
+        // 5. Ironforge Plaza & Non-Repeating Stormwind Flagstones, Slate Curbs & Plaza Mosaics!
         if (spB.b > 0.01) {
-          vec3 aveCol = texture2D(uAvenue, vWorldPos.xz * 0.19).rgb;
+          vec3 aveCol = sampleNoTile(uAvenue, vWorldPos.xz * 0.14);
           col = mix(col, aveCol * vec3(0.88, 0.92, 0.98), spB.b * 0.92);
         }
         if (spA.b > 0.01) {
-          vec3 cobbleCol = texture2D(uCobble, vWorldPos.xz * 0.16).rgb;
-          vec3 aveCol    = texture2D(uAvenue, vWorldPos.xz * 0.20).rgb;
-          vec3 swFloor   = mix(cobbleCol, aveCol, spA.a * 0.82);
-          // Cathedral Square (-108, 36) & Trade Plaza (-90, 96) warm royal gold/blue mosaic inlay!
+          vec3 cobbleCol = sampleNoTile(uCobble, vWorldPos.xz * 0.115);
+          vec3 aveCol    = sampleNoTile(uAvenue, vWorldPos.xz * 0.155);
+          float cityWear = vnoise2(vWorldPos.xz * 0.055 + vec2(9.1, 3.4));
+          cobbleCol = mix(cobbleCol * vec3(0.95, 0.93, 0.89), cobbleCol * vec3(1.06, 1.03, 0.97), cityWear);
+          // Slate curb trim right along boulevard edges
+          float curb = smoothstep(0.18, 0.42, spA.a) * (1.0 - smoothstep(0.42, 0.74, spA.a));
+          vec3 swFloor = mix(cobbleCol, aveCol, smoothstep(0.32, 0.78, spA.a) * 0.86);
+          swFloor = mix(swFloor, vec3(0.36, 0.40, 0.48), curb * 0.52);
+          // Subtle warm dirt/moss dust near building bases
+          if (fp.g > 0.02) swFloor = mix(swFloor, dirtCol * vec3(0.76, 0.70, 0.58), fp.g * 0.24);
+          // Cathedral Square (-108, 36) & Trade Plaza (-90, 96) royal sunburst mosaic inlay!
           float dCath  = length(vWorldPos.xz - vec2(-108.0, 36.0));
           float dTrade = length(vWorldPos.xz - vec2(-90.0,  96.0));
-          float ringC = smoothstep(10.8, 10.2, dCath) * smoothstep(8.2, 8.8, dCath);
-          float ringT = smoothstep(9.6, 9.0, dTrade) * smoothstep(7.2, 7.8, dTrade);
-          swFloor = mix(swFloor, vec3(0.24, 0.42, 0.72), (ringC + ringT) * 0.42);
+          float ringC = smoothstep(11.2, 10.6, dCath) * smoothstep(8.2, 8.8, dCath);
+          float ringT = smoothstep(9.8, 9.2, dTrade) * smoothstep(7.0, 7.6, dTrade);
+          float goldC = smoothstep(8.3, 7.8, dCath) * smoothstep(6.9, 7.3, dCath);
+          swFloor = mix(swFloor, vec3(0.24, 0.42, 0.72), (ringC + ringT) * 0.44);
+          swFloor = mix(swFloor, vec3(0.84, 0.70, 0.36), goldC * 0.40);
           col = mix(col, swFloor, spA.b);
         }
 
-        diffuseColor.rgb = col * macro * micro;
+        // 6. Grounding contact shadow (AO) right at building wall bases!
+        float wallAO = mix(1.0, 0.72, smoothstep(0.05, 0.85, fp.b));
+        diffuseColor.rgb = col * macro * micro * wallAO;
       `);
   };
 
@@ -733,7 +822,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
     for (let i = 0; i < skipObjects.length; i++) skipObjects[i].visible = prevVis[i];
   }
 
-  return { terrainMesh, waterMesh, waterUniforms, updatePlanarReflection };
+  return { terrainMesh, waterMesh, waterUniforms, updatePlanarReflection, updateFootprints };
 }
 
 // -------------------------------------------------------------------------
@@ -823,29 +912,75 @@ export function createDayNightController(scene, skyMat, waterSys, horizonSys, su
 }
 
 // -------------------------------------------------------------------------
-// 7. 16,000 INSTANCED WIND-SWAYING MEADOW & WOODLAND GRASS TUFTS (12x12 TILES!)
+// 7. 22,000 ALPHA-CUTOUT 2D GRASS CARDS (LUSH PAINTED BLADES + WIND SWAY!)
 // -------------------------------------------------------------------------
+function createGrassCardTex() {
+  const S = 256;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, S, S);
+  let s = 314159;
+  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+
+  // Draw 18 overlapping tapered curved grass blades with warm sunlit tips & dark roots
+  for (let i = 0; i < 18; i++) {
+    const bx = S * (0.14 + (i / 17) * 0.72 + (rnd() - 0.5) * 0.06);
+    const bw = 9 + rnd() * 9;
+    const bh = S * (0.48 + rnd() * 0.46);
+    const bend = (rnd() - 0.5) * 68;
+    const tx = bx + bend;
+    const ty = S - bh;
+    const g = ctx.createLinearGradient(bx, S, tx, ty);
+    const shade = 0.84 + rnd() * 0.28;
+    g.addColorStop(0.0, `rgb(${Math.round(78 * shade)},${Math.round(118 * shade)},${Math.round(52 * shade)})`);
+    g.addColorStop(0.55, `rgb(${Math.round(146 * shade)},${Math.round(196 * shade)},${Math.round(92 * shade)})`);
+    g.addColorStop(1.0, `rgb(${Math.round(212 * shade)},${Math.round(238 * shade)},${Math.round(142 * shade)})`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(bx - bw * 0.5, S);
+    ctx.quadraticCurveTo(bx + bend * 0.35 - bw * 0.28, S - bh * 0.55, tx, ty);
+    ctx.quadraticCurveTo(bx + bend * 0.35 + bw * 0.28, S - bh * 0.55, bx + bw * 0.5, S);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export function buildInstancedGrass(scene) {
-  const positions = [], uvs = [], normals = [];
-  const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
-  for (let b = 0; b < 3; b++) {
-    const a = angles[b], ca = Math.cos(a), sa = Math.sin(a);
-    const w0 = 0.20, h2 = 0.96, lean = 0.14;
-    const ox = (b - 1) * 0.08, oz = ((b % 2) - 0.5) * 0.08;
-    const p0 = [ox - ca * w0, 0, oz - sa * w0];
-    const p1 = [ox + ca * w0, 0, oz + sa * w0];
-    const tip = [ox + sa * lean, h2, oz - ca * lean];
-    positions.push(...p0, ...p1, ...tip);
-    uvs.push(0, 0, 1, 0, 0.5, 1);
-    normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+  // Two crossed 2D alpha-cutout planes (4 triangles) for rich, natural grass from every angle
+  const positions = [], uvs = [], normals = [], indices = [];
+  const halfW = 0.52, h = 0.88;
+  const angles = [0, Math.PI * 0.5];
+  for (let p = 0; p < 2; p++) {
+    const a = angles[p], ca = Math.cos(a), sa = Math.sin(a);
+    const base = p * 4;
+    positions.push(
+      -ca * halfW, 0, -sa * halfW,
+       ca * halfW, 0,  sa * halfW,
+       ca * halfW, h,  sa * halfW,
+      -ca * halfW, h, -sa * halfW
+    );
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+    normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
   const grassGeo = new THREE.BufferGeometry();
   grassGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   grassGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   grassGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  grassGeo.setIndex(indices);
 
-  const grassUniforms = { uTime: { value: 0 }, uMaxDist: { value: 98.0 } };
-  const grassMat = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  const grassTex = createGrassCardTex();
+  const grassUniforms = { uTime: { value: 0 }, uMaxDist: { value: 94.0 } };
+  const grassMat = new THREE.MeshLambertMaterial({
+    map: grassTex,
+    color: 0xffffff,
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
+  });
   grassMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = grassUniforms.uTime;
     shader.uniforms.uMaxDist = grassUniforms.uMaxDist;
@@ -856,17 +991,17 @@ export function buildInstancedGrass(scene) {
         vBladeH = uv.y;
         vec3 instPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
         float camD = distance(cameraPosition, instPos);
-        float distFade = 1.0 - smoothstep(uMaxDist * 0.65, uMaxDist, camD);
+        float distFade = 1.0 - smoothstep(uMaxDist * 0.62, uMaxDist, camD);
         transformed *= distFade;
-        float sway = sin(uTime * 2.3 + instPos.x * 0.24 + instPos.z * 0.19) * 0.20;
-        transformed.x += sway * uv.y;
-        transformed.z += sway * 0.55 * uv.y;
+        float sway = sin(uTime * 2.2 + instPos.x * 0.22 + instPos.z * 0.18) * 0.18;
+        transformed.x += sway * uv.y * uv.y;
+        transformed.z += sway * 0.55 * uv.y * uv.y;
       `);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vBladeH;`)
       .replace('#include <color_fragment>', `
         #include <color_fragment>
-        diffuseColor.rgb *= mix(0.62, 1.28, vBladeH);
+        diffuseColor.rgb *= mix(0.76, 1.18, vBladeH);
       `);
   };
 
@@ -877,7 +1012,7 @@ export function buildInstancedGrass(scene) {
   let gs = 918273;
   const grand = () => { gs = (gs * 16807) % 2147483647; return (gs - 1) / 2147483646; };
 
-  for (let i = 0; i < 18500; i++) {
+  for (let i = 0; i < 24000; i++) {
     const gx = (grand() - 0.5) * (WORLD_SIZE - 26);
     const gz = (grand() - 0.5) * (WORLD_SIZE - 26);
     if (getWaterMask(gx, gz) > 0.06) continue;
@@ -886,21 +1021,21 @@ export function buildInstancedGrass(scene) {
     const park = getStormwindParkMask(gx, gz);
     if ((bw.inSW > 0.06 && park < 0.35) || bw.ironforgePlaza > 0.15 || bw.snow > 0.55) continue;
     const gy = getTerrainHeight(gx, gz);
-    if (gy < 1.05 || Math.abs(getTerrainHeight(gx + 1.5, gz) - gy) > 1.1) continue;
+    if (gy < 1.05 || getTerrainSlope(gx, gz) > 0.55) continue;
+    if (isPointBlocked(gx, gz, 0.85)) continue;
 
     const fl = getFloraZones(gx, gz);
-    // Extra lush tall grass inside sunlit meadows & Stormwind Park!
-    if (fl.meadow < 0.3 && park < 0.3 && grand() < 0.25) continue;
+    if (fl.meadow < 0.3 && park < 0.3 && grand() < 0.22) continue;
 
     const cx = Math.max(0, Math.min(CHUNKS - 1, Math.floor((gx + HALF_WORLD) / chunkSize)));
     const cz = Math.max(0, Math.min(CHUNKS - 1, Math.floor((gz + HALF_WORLD) / chunkSize)));
-    buckets[cz * CHUNKS + cx].push([gx, gy - 0.04, gz, bw.westfall, bw.marsh, bw.loch, fl.meadow, grand()]);
+    buckets[cz * CHUNKS + cx].push([gx, gy - 0.05, gz, bw.westfall, bw.marsh, bw.loch, fl.meadow, grand()]);
   }
 
   const grassChunks = [];
   const dummy = new THREE.Object3D();
-  const cElwynn = new THREE.Color(0x5aa83c), cMeadow = new THREE.Color(0x78be44), cWest = new THREE.Color(0xd2aa4a);
-  const cMarsh  = new THREE.Color(0x3a7c5e), cLoch = new THREE.Color(0x639844);
+  const cElwynn = new THREE.Color(0x63ae42), cMeadow = new THREE.Color(0x82c44a), cWest = new THREE.Color(0xd8b252);
+  const cMarsh  = new THREE.Color(0x428464), cLoch = new THREE.Color(0x6da04a);
   const col = new THREE.Color();
 
   for (let ci = 0; ci < buckets.length; ci++) {
@@ -908,19 +1043,18 @@ export function buildInstancedGrass(scene) {
     if (!list.length) continue;
     const cx = ci % CHUNKS, cz = (ci / CHUNKS) | 0;
     const im = new THREE.InstancedMesh(grassGeo, grassMat, list.length);
+    im.userData.fullCount = list.length;
     im.frustumCulled = false;
-    im.userData = {
-      cx: -HALF_WORLD + (cx + 0.5) * chunkSize,
-      cz: -HALF_WORLD + (cz + 0.5) * chunkSize,
-      radius: chunkSize * 0.85,
-    };
+    im.userData.cx = -HALF_WORLD + (cx + 0.5) * chunkSize;
+    im.userData.cz = -HALF_WORLD + (cz + 0.5) * chunkSize;
+    im.userData.radius = chunkSize * 0.85;
 
     for (let k = 0; k < list.length; k++) {
       const [x, y, z, wf, ma, lo, md, rnd] = list[k];
       dummy.position.set(x, y, z);
       dummy.rotation.set(0, rnd * Math.PI * 2, 0);
-      const tall = (0.85 + rnd * 0.80) * (1 + wf * 0.35 + ma * 0.25 + md * 0.28);
-      const wide = 0.92 + rnd * 0.55;
+      const tall = (0.78 + rnd * 0.72) * (1 + wf * 0.30 + ma * 0.22 + md * 0.26);
+      const wide = 0.85 + rnd * 0.55;
       dummy.scale.set(wide, tall, wide);
       dummy.updateMatrix();
       im.setMatrixAt(k, dummy.matrix);

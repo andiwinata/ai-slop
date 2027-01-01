@@ -212,10 +212,41 @@
     }
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-    @media (max-width: 640px) {
-      .stat-val { font-size: 12px; }
-      .ctrl-btn { padding: 5px 8px; font-size: 11px; }
-      .hide-sm { display: none; }
+    #inspectorCard.collapsed { padding: 8px 11px; }
+    #inspectorCard.collapsed #inspBody,
+    #inspectorCard.collapsed #inspActions { display: none; }
+    #inspectorCard.collapsed .insp-head { margin-bottom: 0 !important; }
+    .insp-head { cursor: pointer; }
+
+    @media (max-width: 720px), (pointer: coarse) {
+      .stats-bar { gap: 5px; padding: 4px 8px; }
+      .stat-val { font-size: 11.5px; }
+      .stat-sub { display: none; }
+      .stat-div { height: 14px; }
+      .ctrl-btn { padding: 4px 7px; font-size: 10.5px; }
+      .loc-btn { padding: 4px 8px; font-size: 10.5px; }
+      .hide-sm { display: none !important; }
+      #miniChatBox { width: min(215px, calc(100vw - 20px)); bottom: calc(56px + var(--safe-bottom)); }
+      .chat-pill { font-size: 9.5px; padding: 2px 6px; }
+      .nav-btn { padding: 5px 8px; font-size: 10.5px; }
+
+      /* Unobstructed 1st/3rd person POV on mobile */
+      body.pov-mode .loc-strip,
+      body.pov-mode #miniChatBox { display: none !important; }
+      body.pov-mode #fpvBanner {
+        top: calc(44px + var(--safe-top));
+        padding: 4px 8px; gap: 5px;
+        background: rgba(11, 18, 32, 0.72);
+      }
+      body.pov-mode .fpv-tag { font-size: 11px; }
+      body.pov-mode .fpv-btn { padding: 3px 7px; font-size: 10.5px; }
+      body.pov-mode #inspectorCard {
+        left: 8px; right: 8px; width: auto;
+        bottom: calc(52px + var(--safe-bottom));
+        border-radius: 12px;
+      }
+      body.pov-mode .bottom-nav { padding: 3px 4px; gap: 3px; }
+      body.pov-mode .nav-btn { padding: 4px 7px; font-size: 10px; }
     }
   </style>
 </head>
@@ -313,15 +344,18 @@
 <div id="miniChatBox"></div>
 
 <div id="inspectorCard" class="wf-panel hidden">
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+  <div id="inspHead" class="insp-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
     <div style="min-width:0;">
       <div style="display:flex;align-items:center;gap:6px;">
         <span id="inspBadge">⚔️</span>
         <strong id="inspName" style="font-size:14px;color:#fde68a;">SirBramble</strong>
       </div>
-      <div id="inspSub" style="font-size:11px;color:#cbd5e1;">Lv 1 Paladin</div>
+      <div id="inspSub" style="font-size:11px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Lv 1 Paladin</div>
     </div>
-    <button id="inspClose" style="border:none;background:rgba(255,255,255,0.08);color:#cbd5e1;border-radius:8px;padding:3px 7px;cursor:pointer;">✕</button>
+    <div style="display:flex;gap:4px;flex-shrink:0;">
+      <button id="inspCollapseBtn" title="Expand/Collapse" style="border:none;background:rgba(255,255,255,0.08);color:#cbd5e1;border-radius:8px;padding:3px 7px;cursor:pointer;">▾</button>
+      <button id="inspClose" style="border:none;background:rgba(255,255,255,0.08);color:#cbd5e1;border-radius:8px;padding:3px 7px;cursor:pointer;">✕</button>
+    </div>
   </div>
   <div id="inspBody" style="display:flex;flex-direction:column;gap:8px;font-size:12px;"></div>
   <div id="inspActions" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;"></div>
@@ -360,14 +394,14 @@ import {
   getTerrainHeight, getWalkHeight, getWaterMask, isOnBridge, getZoneNameAt,
   initNavGrid, worldToGrid, gridToWorld, navGet, blockCircle,
   isPointBlocked, resolveCollision, clampWalkablePos, findNearestWalkableCell, findPath
-} from './js/world.js?v=15';
+} from './js/world.js?v=16';
 import {
   SUN_DIR, createSkyDome, buildHorizonBackdrop, buildTerrainAndWater,
   createDayNightController, buildInstancedGrass, buildAtmosphereParticles
-} from './js/shaders.js?v=15';
+} from './js/shaders.js?v=16';
 import {
-  STATIC_MANIFEST, createGryphonInstance, registerBuildingOBB, buildEasternKingdomsWorld
-} from './js/worldBuilder.js?v=15';
+  STATIC_MANIFEST, BUILDING_FOOTPRINTS, createGryphonInstance, registerBuildingOBB, buildEasternKingdomsWorld
+} from './js/worldBuilder.js?v=16';
 
 // =========================================================================
 // 1. THREE.JS RENDERER, SCENE, LIGHTING & CAMERA
@@ -2419,6 +2453,7 @@ function enterFirstPerson(type, ent) {
   if (!ent) return;
   camAnim = null;
   state.camMode = 'fpv';
+  document.body.classList.add('pov-mode');
   state.focusTarget = { type, ref: ent };
   state.followBotId = (type === 'bot') ? ent.id : null;
   state.gryphonCam = false;
@@ -2429,7 +2464,7 @@ function enterFirstPerson(type, ent) {
   state.fpvBobPhase = 0;
   controls.enabled = false;
   setCameraProjection(62, 0.18);
-  openInspector({ type, ref: ent });
+  openInspector({ type, ref: ent }, window.innerWidth <= 720);
   updateFpvBanner();
   showToast(`👁️ First-Person POV: ${ent.name} (Drag to look · Scroll out or V for WoW 3rd Person)`, 3400);
 }
@@ -2438,6 +2473,7 @@ function enterThirdPerson(type, ent) {
   if (!ent) return;
   camAnim = null;
   state.camMode = 'third';
+  document.body.classList.add('pov-mode');
   state.focusTarget = { type, ref: ent };
   state.followBotId = (type === 'bot') ? ent.id : null;
   controls.enabled = true;
@@ -2449,7 +2485,7 @@ function enterThirdPerson(type, ent) {
   const desired = new THREE.Vector3(tx - Math.sin(yaw) * 8.2, ty + 2.1, tz - Math.cos(yaw) * 8.2);
   resolveCameraSpringArm(tx, ty, tz, desired);
   camera.position.copy(desired);
-  openInspector({ type, ref: ent });
+  openInspector({ type, ref: ent }, window.innerWidth <= 720);
   updateFpvBanner();
 }
 
@@ -2457,6 +2493,7 @@ function exitCameraFollow(pullBack = true) {
   const prevEnt = state.focusTarget ? state.focusTarget.ref : null;
   const wasFpv = state.camMode === 'fpv';
   state.camMode = 'free';
+  document.body.classList.remove('pov-mode');
   state.focusTarget = null;
   state.followBotId = null;
   state.gryphonCam = false;
@@ -2573,7 +2610,18 @@ function renderMiniChat() {
   ).join('');
 }
 
-function openInspector(sel) { state.selected = sel; document.getElementById('inspectorCard').classList.remove('hidden'); refreshInspector(); }
+function setInspectorCollapsed(collapsed) {
+  const card = document.getElementById('inspectorCard');
+  const btn = document.getElementById('inspCollapseBtn');
+  card.classList.toggle('collapsed', collapsed);
+  if (btn) btn.textContent = collapsed ? '▴' : '▾';
+}
+function openInspector(sel, collapsed = false) {
+  state.selected = sel;
+  document.getElementById('inspectorCard').classList.remove('hidden');
+  setInspectorCollapsed(collapsed);
+  refreshInspector();
+}
 function closeInspector() {
   state.selected = null;
   document.getElementById('inspectorCard').classList.add('hidden');
@@ -2932,7 +2980,16 @@ document.getElementById('raidBtn').onclick = () => {
 };
 document.getElementById('drawerClose').onclick = closeDrawer;
 document.getElementById('drawerBackdrop').onclick = closeDrawer;
-document.getElementById('inspClose').onclick = closeInspector;
+document.getElementById('inspClose').onclick = (e) => { e.stopPropagation(); closeInspector(); };
+document.getElementById('inspCollapseBtn').onclick = (e) => {
+  e.stopPropagation();
+  const card = document.getElementById('inspectorCard');
+  setInspectorCollapsed(!card.classList.contains('collapsed'));
+};
+document.getElementById('inspHead').onclick = () => {
+  const card = document.getElementById('inspectorCard');
+  setInspectorCollapsed(!card.classList.contains('collapsed'));
+};
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -2946,7 +3003,6 @@ window.addEventListener('resize', () => {
 async function boot() {
   initNavGrid();
   waterSys = buildTerrainAndWater(scene, renderer, camera);
-  grassSys = buildInstancedGrass(scene);
   particleSys = buildAtmosphereParticles(scene);
   dayNight = createDayNightController(scene, skyMat, waterSys, horizonSys, sunLight, hemiLight);
   setTimeMode('day');
@@ -2966,6 +3022,8 @@ async function boot() {
   setEcoFloraDensityRef = built.setEcoFloraDensity;
 
   buildHubMeshes(built.dressHouse);
+  waterSys.updateFootprints(BUILDING_FOOTPRINTS);
+  grassSys = buildInstancedGrass(scene);
   spawnAllMonsters();
   spawnAllNPCs();
   questNpcsCache = NPCS.filter(n => n.role === 'quest');

@@ -5,9 +5,11 @@
 import * as THREE from 'three';
 import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ, BRIDGES, FLIGHT_NODES,
-  getTerrainHeight, getWaterMask, getRoadFactor, getBiomeWeights,
+  getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor, getBiomeWeights,
   getStormwindParkMask, getFloraZones, blockCircle, blockBox, blockOBB
-} from './world.js?v=15';
+} from './world.js?v=16';
+
+export const BUILDING_FOOTPRINTS = [];
 
 const OBB_BUILDING_KEYS = new Set([
   'swBlue','swPurple','swOrange','swOchre','swTower','swFountain',
@@ -43,6 +45,8 @@ export function registerBuildingOBB(tpl, x, z, scale = 1, rotY = 0, tightness = 
   const hx = Math.max(0.85, b.hx * scale * tightness);
   const hz = Math.max(0.85, b.hz * scale * tightness);
   blockOBB(wx, wz, hx, hz, rotY);
+  const isCity = Math.abs(wx - SW_CX) < 76 && Math.abs(wz - SW_CZ) < 69;
+  BUILDING_FOOTPRINTS.push({ cx: wx, cz: wz, hx, hz, cos, sin, isCity });
 }
 
 export const STATIC_MANIFEST = {
@@ -319,15 +323,22 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
       placeLamp(x + 5.8, z + 5.8, 0);
       placeLamp(x - 5.8, z + 5.8, Math.PI);
     }
+    // Tight base-skirt rocks/foliage so cottages nestle organically into sloped ground
+    for (let i = 0; i < 2; i++) {
+      const a = dr() * Math.PI * 2;
+      const sx = x + Math.cos(a) * (3.1 + dr() * 1.4), sz = z + Math.sin(a) * (3.1 + dr() * 1.4);
+      if (getRoadFactor(sx, sz) > 0.22 || getWaterMask(sx, sz) > 0.1) continue;
+      place(i === 0 ? 'tRock1' : (biome === 'snow' ? 'tBushSnow' : 'fFern'), sx, sz, i === 0 ? (0.85 + dr() * 0.45) : (0.95 + dr() * 0.35), dr() * 6.28, 0, null, true);
+    }
   }
 
   // =========================================================================
   // 1. BRIDGES & MONUMENTAL 6-DISTRICT STORMWIND WALLS (148m x 134m!)
   // =========================================================================
   for (const br of BRIDGES) {
-    if (br.type === 'valley') place('bValleyBr', br.x, br.z, 1.12, Math.PI, 0, 0.0);
-    else if (br.type === 'canal') place('bCanalBr', br.x, br.z, 1.08, br.rotY, 0, 0.12);
-    else place('bRiverBr', br.x, br.z, 1.10, br.rotY, 0, br.y - 1.55);
+    if (br.type === 'valley') place('bValleyBr', br.x, br.z, 1.12, Math.PI, 0, br.y);
+    else if (br.type === 'canal') place('bCanalBr', br.x, br.z, 1.08, br.rotY, 0, br.y);
+    else place('bRiverBr', br.x, br.z, 1.10, br.rotY, 0, br.y);
   }
 
   const swY = 2.4;
@@ -803,6 +814,8 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
         radius: F_SZ * 0.85,
         maxDist,
       };
+      const tintArch = modelKey === 'swBlue' || modelKey === 'swPurple' || modelKey === 'swOrange' || modelKey === 'swOchre' || modelKey === 'swWall' || modelKey === 'swTower';
+      const tintCol = new THREE.Color();
       for (const part of meshes) {
         const im = new THREE.InstancedMesh(part.geo, part.mat, list.length);
         im.userData.fullCount = list.length;
@@ -817,8 +830,17 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
           dummy.updateMatrix();
           mFinal.multiplyMatrices(dummy.matrix, part.localMat);
           im.setMatrixAt(k, mFinal);
+          if (tintArch) {
+            const h = Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453;
+            const t = h - Math.floor(h);
+            const warm = 0.94 + t * 0.12;
+            const cool = 0.94 + (1 - t) * 0.10;
+            tintCol.setRGB(warm, 0.96 + (t - 0.5) * 0.08, cool);
+            im.setColorAt(k, tintCol);
+          }
         }
         im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
         grp.add(im);
       }
       scene.add(grp);
@@ -887,7 +909,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     if (bw.inSW > 0.05 && park < 0.45) continue;
     if (bw.ironforgePlaza > 0.25) continue;
     const y = getTerrainHeight(x, z);
-    if (y < 1.05) continue;
+    if (y < 1.05 || getTerrainSlope(x, z) > 0.55) continue;
     const fl = getFloraZones(x, z);
 
     if (bw.snow > 0.5) {

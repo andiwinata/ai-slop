@@ -103,28 +103,49 @@ export const ROAD_SEGMENTS = [
 
 // =========================================================================
 // WALKABLE STONE BRIDGES (7 Stormwind Canal Bridges + Valley of Heroes + Rivers!)
+// All three bridge GLBs have their walkable deck at local y = 0 (measured via
+// Blender raycasts), so the placed mesh Y == deck Y == walk height. No floating!
+// w/d are WORLD-axis extents for axis-aligned bridges; lw/ld are LOCAL extents.
 // =========================================================================
+export const SW_STREET_Y = 2.4;
 export const BRIDGES = [
   // 4 Stormwind Main E-W Canal Bridges (z = 74)
-  { type: 'canal',  x: -156, z:   74, w: 6.2, d: 9.2, y: 2.45, rotY: 0 },
-  { type: 'canal',  x: -108, z:   74, w: 6.6, d: 9.2, y: 2.45, rotY: 0 },
-  { type: 'canal',  x:  -90, z:   74, w: 7.0, d: 9.2, y: 2.45, rotY: 0 },
-  { type: 'canal',  x:  -50, z:   74, w: 6.2, d: 9.2, y: 2.45, rotY: 0 },
+  { type: 'canal',  x: -156, z:   74, w: 6.2, d: 9.2, y: SW_STREET_Y + 0.02, rotY: 0 },
+  { type: 'canal',  x: -108, z:   74, w: 6.6, d: 9.2, y: SW_STREET_Y + 0.02, rotY: 0 },
+  { type: 'canal',  x:  -90, z:   74, w: 7.0, d: 9.2, y: SW_STREET_Y + 0.02, rotY: 0 },
+  { type: 'canal',  x:  -50, z:   74, w: 6.2, d: 9.2, y: SW_STREET_Y + 0.02, rotY: 0 },
   // 2 Stormwind West Canal Bridges (x = -132, connecting Park/Mage <-> Cathedral/Trade)
-  { type: 'canal',  x: -132, z:   46, w: 9.2, d: 6.2, y: 2.45, rotY: Math.PI * 0.5 },
-  { type: 'canal',  x: -132, z:   96, w: 9.2, d: 6.2, y: 2.45, rotY: Math.PI * 0.5 },
+  { type: 'canal',  x: -132, z:   46, w: 9.2, d: 6.2, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
+  { type: 'canal',  x: -132, z:   96, w: 9.2, d: 6.2, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
   // 2 Stormwind East Canal Bridges (x = -66, connecting Cathedral/Trade <-> Dwarven/Old Town)
-  { type: 'canal',  x:  -66, z:   46, w: 9.2, d: 6.2, y: 2.45, rotY: Math.PI * 0.5 },
-  { type: 'canal',  x:  -66, z:   96, w: 9.2, d: 6.2, y: 2.45, rotY: Math.PI * 0.5 },
+  { type: 'canal',  x:  -66, z:   46, w: 9.2, d: 6.2, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
+  { type: 'canal',  x:  -66, z:   96, w: 9.2, d: 6.2, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
   // Valley of Heroes Grand Statue Causeway outside Stormwind Main Gate!
-  { type: 'valley', x:  -90, z:  126, w: 9.4, d: 20.0, y: 2.30, rotY: 0 },
-  // Westfall Border River Bridge (-102, 206)
-  { type: 'river',  x: -102, z:  206, w: 14.2, d: 7.4, y: 1.55, rotY: 0 },
+  { type: 'valley', x:  -90, z:  126, w: 9.4, d: 20.0, y: SW_STREET_Y + 0.02, rotY: 0 },
+  // Westfall Border River Bridge (-102, 206)  (y auto-fitted to banks below)
+  { type: 'river',  x: -102, z:  206, w: 14.2, d: 7.4, y: 1.55, rotY: 0, auto: true },
   // Wetlands Marsh Bridges
-  { type: 'river',  x: -126, z: -264, w: 14.2, d: 7.4, y: 1.35, rotY: 0 },
-  { type: 'river',  x:  -14, z: -264, w: 14.2, d: 7.4, y: 1.35, rotY: 0 },
-  { type: 'river',  x:   82, z: -248, w: 14.2, d: 7.4, y: 1.45, rotY: Math.PI * 0.25 },
+  { type: 'river',  x: -126, z: -264, w: 14.2, d: 7.4, y: 1.35, rotY: 0, auto: true },
+  { type: 'river',  x:   -4, z: -264, w: 14.2, d: 7.4, y: 1.35, rotY: 0, auto: true },
+  { type: 'river',  x:   82, z: -248, w: 14.2, d: 7.4, y: 1.45, rotY: 0.42, auto: true },
 ];
+for (const b of BRIDGES) {
+  const swap = Math.abs(Math.sin(b.rotY)) > 0.92;
+  const diag = !swap && Math.abs(Math.cos(b.rotY)) < 0.92;
+  b.lw = (swap ? b.d : b.w) * 0.5;      // local half-width  (local X)
+  b.ld = (swap ? b.w : b.d) * 0.5;      // local half-depth  (local Z)
+  if (diag) { b.lw = b.w * 0.5; b.ld = b.d * 0.5; }
+  b.cos = Math.cos(b.rotY); b.sin = Math.sin(b.rotY);
+  b.alongX = b.lw >= b.ld;              // span axis in local space
+}
+
+// -------------------------------------------------------------------------
+// Road segment spatial hash (16m buckets) -> getRoadFactor is O(1) instead of
+// looping ~440 spline segments for every height / splat / placement query.
+// -------------------------------------------------------------------------
+const ROAD_BUCKET = 16;
+const roadBuckets = new Map();
+function _roadKey(bx, bz) { return (bx + 512) * 1024 + (bz + 512); }
 
 export function distToSeg(px, pz, x1, z1, x2, z2) {
   const dx = x2 - x1, dz = z2 - z1;
@@ -134,9 +155,25 @@ export function distToSeg(px, pz, x1, z1, x2, z2) {
 }
 
 export function getRoadFactor(x, z) {
+  if (!roadBuckets.size) {
+    for (let i = 0; i < ROAD_SEGMENTS.length; i++) {
+      const s = ROAD_SEGMENTS[i];
+      const pad = s[4] * 0.52 + 3.2;
+      const bx0 = Math.floor((Math.min(s[0], s[2]) - pad) / ROAD_BUCKET), bx1 = Math.floor((Math.max(s[0], s[2]) + pad) / ROAD_BUCKET);
+      const bz0 = Math.floor((Math.min(s[1], s[3]) - pad) / ROAD_BUCKET), bz1 = Math.floor((Math.max(s[1], s[3]) + pad) / ROAD_BUCKET);
+      for (let bz = bz0; bz <= bz1; bz++) for (let bx = bx0; bx <= bx1; bx++) {
+        const k = _roadKey(bx, bz);
+        let arr = roadBuckets.get(k);
+        if (!arr) { arr = []; roadBuckets.set(k, arr); }
+        arr.push(i);
+      }
+    }
+  }
+  const bucket = roadBuckets.get(_roadKey(Math.floor(x / ROAD_BUCKET), Math.floor(z / ROAD_BUCKET)));
+  if (!bucket) return 0;
   let minD = 999;
-  for (let i = 0; i < ROAD_SEGMENTS.length; i++) {
-    const s = ROAD_SEGMENTS[i];
+  for (let i = 0; i < bucket.length; i++) {
+    const s = ROAD_SEGMENTS[bucket[i]];
     const d = distToSeg(x, z, s[0], s[1], s[2], s[3]) - s[4] * 0.52;
     if (d < minD) minD = d;
   }
@@ -273,15 +310,86 @@ export function getWaterMask(x, z) {
 export function isOnBridge(x, z) {
   for (let i = 0; i < BRIDGES.length; i++) {
     const b = BRIDGES[i];
-    if (Math.abs(x - b.x) <= b.w * 0.54 && Math.abs(z - b.z) <= b.d * 0.54) return b;
+    const dx = x - b.x, dz = z - b.z;
+    if (dx > 16 || dx < -16 || dz > 16 || dz < -16) continue;
+    const lx = dx * b.cos - dz * b.sin;
+    const lz = dx * b.sin + dz * b.cos;
+    if (Math.abs(lx) <= b.lw * 1.08 && Math.abs(lz) <= b.ld * 1.08) return b;
   }
   return null;
 }
 
+// Bank / abutment levelling weight so both ends of every bridge meet the deck flush.
+const _abut = { w: 0, y: 0 };
+function bridgeAbutment(x, z) {
+  _abut.w = 0; _abut.y = 0;
+  for (let i = 0; i < BRIDGES.length; i++) {
+    const b = BRIDGES[i];
+    const dx = x - b.x, dz = z - b.z;
+    if (dx > 26 || dx < -26 || dz > 26 || dz < -26) continue;
+    const lx = dx * b.cos - dz * b.sin;
+    const lz = dx * b.sin + dz * b.cos;
+    const along = b.alongX ? Math.abs(lx) : Math.abs(lz);
+    const across = b.alongX ? Math.abs(lz) : Math.abs(lx);
+    const half = b.alongX ? b.lw : b.ld, halfA = b.alongX ? b.ld : b.lw;
+    // Raised stone abutments under both deck ends (keeps open water under the span centre)
+    const w = smoothstep(half - 1.9, half - 0.4, along) * (1 - smoothstep(half + 3.0, half + 10.0, along))
+            * (1 - smoothstep(halfA + 1.0, halfA + 4.5, across));
+    if (w > _abut.w) { _abut.w = w; _abut.y = b.y; }
+  }
+  return _abut;
+}
+
+// Level Settlement Pads so EVERY town, inn, farm & fortress sits 100% flush!
+export const PADS = [
+  [-10,  192, 20, 1.65], // Goldshire
+  [236,  186, 20, 1.85], // Eastvale Logging Camp
+  [118,  214, 13, 2.75], // Tower of Azora
+  [-10,  264, 14, 1.65], // Fargodeep Mine
+  [-78,  206, 13, 1.60], // Westbrook Garrison
+  [-142, 168, 18, 1.80], // Furlbrow's Farm
+  [-152, 208, 18, 1.75], // Saldean's Farm
+  [-204, 288, 18, 1.70], // Moonbrook / Deadmines
+  [-252, 304, 13, 3.10], // Westfall Lighthouse cliff
+  [-206, 158, 13, 1.95], // Jangolode Mine
+  [-232, 224, 13, 1.95], // Gold Coast Quarry
+  [-28, -190, 28, 6.20], // Ironforge Great Gate & Plaza!
+  [-28, -112, 22, 5.20], // Kharanos Tavern Hub
+  [-112, -74, 16, 4.80], // Anvilmar
+  [146, -104, 22, 5.60], // Thelsamar (Loch Modan)
+  [192, -194, 18, 5.20], // Stonewrought Dam Overlook
+  [-182,-264, 24, 1.50], // Menethil Harbor
+  [-64, -268, 16, 1.38], // Whelgar's Excavation
+  [56,  -270, 16, 1.38], // Greenwarden's Marsh
+  [-216,  46, 16, 1.25], // Stormwind Harbor Dock
+];
+
+// Rolling Elwynn hills, ridged spines, stepped Westfall mesas & craggy Dun Morogh.
+// Added on top of the base heightfield, faded out around towns, water, roads-in-passes & bridges.
+function hillField(x, z, bw) {
+  const n1 = fbm(x * 0.0048 + 31.7, z * 0.0048 - 12.3);
+  const rolling = smoothstep(0.26, 0.80, n1) * 12.5;
+  const r = fbm(x * 0.0085 - 5.1, z * 0.0085 + 8.8);
+  const ridged = Math.max(0, 1 - Math.abs(r * 2 - 0.94) * 1.6);
+  const spines = ridged * ridged * ridged * 6.5;
+  const knolls = Math.max(0, fbm(x * 0.021 + 2.2, z * 0.021 + 9.9) - 0.48) * 9.0;
+  let hh = rolling + spines + knolls;
+  if (bw.westfall > 0.01) {
+    const m = fbm(x * 0.011 + 70.3, z * 0.011 - 40.6);
+    const mesa = smoothstep(0.50, 0.545, m) * 6.0 + smoothstep(0.62, 0.655, m) * 4.5;
+    hh = hh * (1 - bw.westfall * 0.65) + mesa * bw.westfall;
+  }
+  hh += bw.snow * (spines * 1.4 + knolls * 0.8);
+  hh *= (1 - bw.marsh * 0.88) * (1 - bw.inSW);
+  return hh;
+}
+
 // =========================================================================
 // SCULPTED 720x720 EASTERN KINGDOMS HEIGHTFIELD (DRAMATIC CLIFFS & VALLEYS!)
+// Base analytic field (no hills). Final heights are baked into a 2.5m grid that
+// EXACTLY matches the rendered terrain mesh triangles -> nobody floats or sinks.
 // =========================================================================
-export function getTerrainHeight(x, z) {
+function computeBaseHeight(x, z, withAbut = true, out = null) {
   const water = getWaterMask(x, z);
   const bw = getBiomeWeights(x, z);
   let h = 2.0 + (fbm(x * 0.010 + 10, z * 0.010 + 10) - 0.45) * 6.2;
@@ -328,33 +436,14 @@ export function getTerrainHeight(x, z) {
   h += smoothstep(295, 355, z) * 15.0 * smoothstep(-210, -120, x);
   h += smoothstep(285, 355, x) * 14.0;
 
-  // Level Settlement Pads so EVERY town, inn, farm & fortress sits 100% flush!
-  const pads = [
-    [-10,  192, 20, 1.65], // Goldshire
-    [236,  186, 20, 1.85], // Eastvale Logging Camp
-    [118,  214, 13, 2.75], // Tower of Azora
-    [-10,  264, 14, 1.65], // Fargodeep Mine
-    [-78,  206, 13, 1.60], // Westbrook Garrison
-    [-142, 168, 18, 1.80], // Furlbrow's Farm
-    [-152, 208, 18, 1.75], // Saldean's Farm
-    [-204, 288, 18, 1.70], // Moonbrook / Deadmines
-    [-252, 304, 13, 3.10], // Westfall Lighthouse cliff
-    [-206, 158, 13, 1.95], // Jangolode Mine
-    [-232, 224, 13, 1.95], // Gold Coast Quarry
-    [-28, -190, 28, 6.20], // Ironforge Great Gate & Plaza!
-    [-28, -112, 22, 5.20], // Kharanos Tavern Hub
-    [-112, -74, 16, 4.80], // Anvilmar
-    [146, -104, 22, 5.60], // Thelsamar (Loch Modan)
-    [192, -194, 18, 5.20], // Stonewrought Dam Overlook
-    [-182,-264, 24, 1.50], // Menethil Harbor
-    [-64, -268, 16, 1.38], // Whelgar's Excavation
-    [56,  -270, 16, 1.38], // Greenwarden's Marsh
-    [-216,  46, 16, 1.25], // Stormwind Harbor Dock
-  ];
-  for (let i = 0; i < pads.length; i++) {
-    const [tx, tz, tr, th] = pads[i];
-    const f = 1 - smoothstep(tr, tr + 14, Math.hypot(x - tx, z - tz));
+  let flat = Math.max(swFlat, nsFlat, sentHill);
+  for (let i = 0; i < PADS.length; i++) {
+    const [tx, tz, tr, th] = PADS[i];
+    const dx = x - tx, dz = z - tz;
+    if (dx * dx + dz * dz > (tr + 14) * (tr + 14)) continue;
+    const f = 1 - smoothstep(tr, tr + 14, Math.hypot(dx, dz));
     h = h * (1 - f) + th * f;
+    if (f > flat) flat = f;
   }
 
   // Smooth Mountain Pass corridor so heroes walk effortlessly from Stormwind -> Ironforge
@@ -363,11 +452,106 @@ export function getTerrainHeight(x, z) {
     const tPass = smoothstep(20, -94, z);
     const passH = 2.3 * (1 - tPass) + 5.15 * tPass;
     h = h * (1 - rd * 0.80) + passH * (rd * 0.80);
+    flat = Math.max(flat, rd);
   }
 
   h = Math.max(0.95, h);
   if (water > 0.01) h = h * (1 - water) + (-2.6) * water;
+  if (withAbut) {
+    const ab = bridgeAbutment(x, z);
+    if (ab.w > 0.001) { h = h * (1 - ab.w) + (ab.y - 0.03) * ab.w; flat = Math.max(flat, Math.min(1, ab.w * 1.6)); }
+  }
+  if (out) { out.flat = Math.max(flat, water); out.bw = bw; out.water = water; }
   return h;
+}
+
+// -------------------------------------------------------------------------
+// Baked heightfield (grid == terrain mesh vertices; triangle-exact sampling)
+// -------------------------------------------------------------------------
+export const TERRAIN_SEG = 220;
+const T_N = TERRAIN_SEG + 1;
+const T_STEP = WORLD_SIZE / TERRAIN_SEG;
+let heightCache = null;
+
+function buildHeightCache() {
+  // 1. Auto-fit river bridge decks to the average height of their two banks.
+  for (const b of BRIDGES) {
+    if (!b.auto) continue;
+    const half = b.alongX ? b.lw : b.ld;
+    let sum = 0;
+    for (const s of [-1, 1]) {
+      const lx = b.alongX ? s * (half + 6) : 0, lz = b.alongX ? 0 : s * (half + 6);
+      sum += computeBaseHeight(b.x + lx * b.cos + lz * b.sin, b.z - lx * b.sin + lz * b.cos, false);
+    }
+    b.y = Math.max(1.25, sum * 0.5 + 0.05);
+  }
+  const base = new Float32Array(T_N * T_N);
+  const hills = new Float32Array(T_N * T_N);
+  let mask = new Float32Array(T_N * T_N);
+  const o = { flat: 0, bw: null, water: 0 };
+  for (let iz = 0; iz < T_N; iz++) {
+    const z = -HALF_WORLD + iz * T_STEP;
+    for (let ix = 0; ix < T_N; ix++) {
+      const x = -HALF_WORLD + ix * T_STEP;
+      const i = iz * T_N + ix;
+      base[i] = computeBaseHeight(x, z, true, o);
+      hills[i] = hillField(x, z, o.bw);
+      mask[i] = o.flat;
+    }
+  }
+  // 2. Separable box blur (r = 7 cells ≈ 17m, 2 passes) -> soft hill fade-out halo.
+  const tmp = new Float32Array(T_N * T_N);
+  const R = 7;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let iz = 0; iz < T_N; iz++) {
+      let acc = 0;
+      for (let k = -R; k <= R; k++) acc += mask[iz * T_N + Math.max(0, Math.min(T_N - 1, k))];
+      for (let ix = 0; ix < T_N; ix++) {
+        tmp[iz * T_N + ix] = acc / (2 * R + 1);
+        acc += mask[iz * T_N + Math.min(T_N - 1, ix + R + 1)] - mask[iz * T_N + Math.max(0, ix - R)];
+      }
+    }
+    const out = new Float32Array(T_N * T_N);
+    for (let ix = 0; ix < T_N; ix++) {
+      let acc = 0;
+      for (let k = -R; k <= R; k++) acc += tmp[Math.max(0, Math.min(T_N - 1, k)) * T_N + ix];
+      for (let iz = 0; iz < T_N; iz++) {
+        out[iz * T_N + ix] = acc / (2 * R + 1);
+        acc += tmp[Math.min(T_N - 1, iz + R + 1) * T_N + ix] - tmp[Math.max(0, iz - R) * T_N + ix];
+      }
+    }
+    if (pass === 0) {
+      // keep hard core of the original mask so towns stay perfectly flat
+      for (let i = 0; i < out.length; i++) out[i] = Math.max(out[i], mask[i]);
+    }
+    mask = out;
+  }
+  heightCache = new Float32Array(T_N * T_N);
+  for (let i = 0; i < heightCache.length; i++) {
+    const supp = Math.min(1, mask[i] * 1.55);
+    heightCache[i] = base[i] + hills[i] * (1 - supp);
+  }
+}
+
+export function getTerrainHeight(x, z) {
+  if (!heightCache) buildHeightCache();
+  const fx = (x + HALF_WORLD) / T_STEP, fz = (z + HALF_WORLD) / T_STEP;
+  if (fx < 0 || fz < 0 || fx > TERRAIN_SEG || fz > TERRAIN_SEG) return computeBaseHeight(x, z);
+  let ix = Math.floor(fx), iz = Math.floor(fz);
+  if (ix >= TERRAIN_SEG) ix = TERRAIN_SEG - 1;
+  if (iz >= TERRAIN_SEG) iz = TERRAIN_SEG - 1;
+  const u = fx - ix, v = fz - iz;
+  const i = iz * T_N + ix;
+  const ha = heightCache[i], hd = heightCache[i + 1], hb = heightCache[i + T_N], hc = heightCache[i + T_N + 1];
+  // PlaneGeometry split: triangles (a,b,d) and (b,c,d) with diagonal b(0,1)-d(1,0)
+  if (u + v <= 1) return ha + (hd - ha) * u + (hb - ha) * v;
+  return hc + (hb - hc) * (1 - u) + (hd - hc) * (1 - v);
+}
+
+// Analytic slope helper (rise per metre) for placement / grass / nav decisions
+export function getTerrainSlope(x, z) {
+  const h = getTerrainHeight(x, z);
+  return Math.max(Math.abs(getTerrainHeight(x + 1.25, z) - h), Math.abs(getTerrainHeight(x, z + 1.25) - h)) / 1.25;
 }
 
 export function getWalkHeight(x, z) {
