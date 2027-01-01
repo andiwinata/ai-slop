@@ -52,34 +52,69 @@ function buildSplineSegments(pts, width, stepsPerSeg = 8) {
 }
 
 // =========================================================================
-// MONUMENTAL 6-DISTRICT STORMWIND CITY (148m x 134m! x:-182..-34, z:-20..114)
+// MONUMENTAL NON-SQUARE OCTAGONAL 6-DISTRICT STORMWIND CITY (~170m x 142m)
 // Districts: Trade, Cathedral Square, Mage Quarter, Dwarven, Old Town, The Park
 // =========================================================================
-export const SW_CX = -108;
+export const SW_CX = -107;
 export const SW_CZ = 47;
 
+export const SW_WALL_POLY = [
+  [-156, 118], // SW-south corner
+  [ -46, 118], // SE-south corner
+  [ -22,  86], // East-south corner
+  [ -22,  12], // East-north corner
+  [ -54, -24], // NE corner (behind Stormwind Keep)
+  [-148, -24], // NW corner (behind Cathedral)
+  [-192,  18], // West-north corner (Harbor side)
+  [-192,  84], // West-south corner (Mage Quarter)
+];
+
+// Exact 2D signed distance to SW_WALL_POLY (negative = inside city, 0 = wall, positive = outside)
+export function getStormwindPolygonSDF(x, z) {
+  const n = SW_WALL_POLY.length;
+  let minD2 = Infinity;
+  let inside = false;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const ax = SW_WALL_POLY[j][0], az = SW_WALL_POLY[j][1];
+    const bx = SW_WALL_POLY[i][0], bz = SW_WALL_POLY[i][1];
+    const ex = bx - ax, ez = bz - az;
+    const len2 = ex * ex + ez * ez || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / len2));
+    const dx = x - (ax + t * ex), dz = z - (az + t * ez);
+    const d2 = dx * dx + dz * dz;
+    if (d2 < minD2) minD2 = d2;
+    if (((az > z) !== (bz > z)) && (x < (bx - ax) * (z - az) / (bz - az + 1e-12) + ax)) {
+      inside = !inside;
+    }
+  }
+  const d = Math.sqrt(minD2);
+  return inside ? -d : d;
+}
+
+// Spacious WoW-scale Stormwind Boulevards (11m–14m wide!)
 export const SW_AVENUES = [
   // N-S Boulevards
-  [-90,  16, -90, 114, 7.6], // Grand Lion Gate -> Trade Plaza -> Cathedral Ave
-  [-108, 16, -108, 108, 7.2], // Cathedral Square Grand Avenue
-  [-156, 22, -156, 108, 6.4], // The Park <-> Mage Quarter Avenue
-  [-50,  16, -50, 108, 6.4],  // Dwarven District <-> Old Town Avenue
+  [ -96,   8,  -96, 118, 14.0], // Grand Lion Gate -> Trade Plaza -> Cathedral/Keep Ave
+  [-108,   8, -108,  70, 14.0], // Cathedral Square Grand Avenue
+  [-158,  20, -158, 100, 12.0], // The Park <-> Mage Quarter Avenue
+  [ -48,  16,  -48, 100, 12.0], // Dwarven District <-> Old Town Avenue
   // E-W Promenades
-  [-176, 96, -40,  96, 7.4],  // Trade / Mage / Old Town South Boulevard
-  [-178, 46, -40,  46, 7.0],  // Harbor Gate -> Park -> Cathedral -> Dwarven Boulevard
-  [-174, 20, -34,  20, 6.2],  // Cathedral Square -> Keep -> East Gate Avenue
+  [-172,  94,  -38,  94, 13.0], // Mage -> Trade -> Old Town South Promenade
+  [-192,  48,  -22,  48, 13.0], // Harbor Gate -> Park -> Cathedral -> Dwarven Central Promenade
+  [-162,  22,  -32,  22, 11.0], // North Promenade (Cathedral -> Keep ramp -> East Gate spur)
+  [ -22,  34,  -48,  48, 10.0], // East Gate diagonal connector
 ];
 
 // =========================================================================
 // ORGANIC CURVED EASTERN KINGDOMS SPLINE ROADS (720x720 WORLD!)
 // =========================================================================
 export const ROAD_SEGMENTS = [
-  // 1. Stormwind Main Gate (-90, 114) -> Valley of Heroes (-90, 126) -> Goldshire (-10, 192)
-  ...buildSplineSegments([[-90,114],[-90,136],[-64,158],[-32,174],[-10,192]], 5.4, 8),
-  // 2. Stormwind Harbor Dock Road (-182, 46 -> -220, 46)
-  ...buildSplineSegments([[-180,46],[-200,46],[-220,46]], 4.8, 5),
+  // 1. Stormwind Main Gate (-96, 118) -> Valley of Heroes (-96, 130) -> Goldshire (-10, 192)
+  ...buildSplineSegments([[-96,118],[-96,140],[-64,160],[-32,176],[-10,192]], 5.4, 8),
+  // 2. Stormwind Harbor Dock Road (-192, 48 -> -226, 48)
+  ...buildSplineSegments([[-190,48],[-208,48],[-226,48]], 4.8, 5),
   // 3. Northshire Valley Road branching North to Northshire Abbey (66, 98)
-  ...buildSplineSegments([[-32,174],[10,152],[44,124],[66,98]], 4.2, 8),
+  ...buildSplineSegments([[-32,176],[10,152],[44,124],[66,98]], 4.2, 8),
   // 4. Goldshire (-10, 192) -> East past Crystal Lake -> Tower of Azora -> Eastvale Logging Camp (236, 186)
   ...buildSplineSegments([[-10,192],[24,208],[74,212],[134,206],[192,198],[236,186]], 4.4, 9),
   // 5. Goldshire (-10, 192) -> South to Fargodeep Mine (-10, 264)
@@ -89,8 +124,8 @@ export const ROAD_SEGMENTS = [
   // 7. Westfall Roads: Furlbrow (-142, 168) -> Saldean (-152, 208) -> Sentinel Hill (-164, 248) -> Moonbrook (-204, 288) -> Lighthouse (-252, 304)
   ...buildSplineSegments([[-128,204],[-142,168],[-174,154],[-206,164],[-228,208],[-230,248],[-204,288]], 4.0, 8),
   ...buildSplineSegments([[-128,204],[-152,216],[-164,248],[-182,272],[-204,288],[-252,304]], 4.5, 8),
-  // 8. Mountain Pass Road (Stormwind East Gate (-34, 20) -> Mountain Pass -> Kharanos (-28, -112) -> Ironforge Gate (-28, -190))
-  ...buildSplineSegments([[-34,20],[-22,-10],[-24,-54],[-28,-112],[-28,-154],[-28,-190]], 5.0, 9),
+  // 8. Mountain Pass Road (Stormwind East Gate (-22, 34) -> Mountain Pass -> Kharanos (-28, -112) -> Ironforge Gate (-28, -190))
+  ...buildSplineSegments([[-22,34],[-12,10],[-16,-48],[-28,-112],[-28,-154],[-28,-190]], 5.0, 9),
   // 9. Dun Morogh West Spur: Kharanos (-28, -112) -> Anvilmar (-112, -74)
   ...buildSplineSegments([[-28,-112],[-72,-96],[-112,-74]], 3.8, 6),
   // 10. Dun Morogh -> Loch Modan Pass: Kharanos (-28, -112) -> Thelsamar (146, -104) -> Stonewrought Dam (192, -194)
@@ -102,26 +137,26 @@ export const ROAD_SEGMENTS = [
 ];
 
 // =========================================================================
-// WALKABLE STONE BRIDGES (7 Stormwind Canal Bridges + Valley of Heroes + Rivers!)
+// WALKABLE STONE BRIDGES (8 Stormwind Canal Bridges + Valley of Heroes + Rivers!)
 // All three bridge GLBs have their walkable deck at local y = 0 (measured via
 // Blender raycasts), so the placed mesh Y == deck Y == walk height. No floating!
 // w/d are WORLD-axis extents for axis-aligned bridges; lw/ld are LOCAL extents.
 // =========================================================================
 export const SW_STREET_Y = 2.4;
 export const BRIDGES = [
-  // 4 Stormwind Main E-W Canal Bridges (z = 74)
-  { type: 'canal',  x: -156, z:   74, w: 6.2, d: 9.2, y: SW_STREET_Y + 0.02, rotY: 0 },
-  { type: 'canal',  x: -108, z:   74, w: 6.6, d: 9.2, y: SW_STREET_Y + 0.02, rotY: 0 },
-  { type: 'canal',  x:  -90, z:   74, w: 7.0, d: 9.2, y: SW_STREET_Y + 0.02, rotY: 0 },
-  { type: 'canal',  x:  -50, z:   74, w: 6.2, d: 9.2, y: SW_STREET_Y + 0.02, rotY: 0 },
-  // 2 Stormwind West Canal Bridges (x = -132, connecting Park/Mage <-> Cathedral/Trade)
-  { type: 'canal',  x: -132, z:   46, w: 9.2, d: 6.2, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
-  { type: 'canal',  x: -132, z:   96, w: 9.2, d: 6.2, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
-  // 2 Stormwind East Canal Bridges (x = -66, connecting Cathedral/Trade <-> Dwarven/Old Town)
-  { type: 'canal',  x:  -66, z:   46, w: 9.2, d: 6.2, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
-  { type: 'canal',  x:  -66, z:   96, w: 9.2, d: 6.2, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
+  // 4 Stormwind Main E-W Canal Bridges (z = 70)
+  { type: 'canal',  x: -158, z:   70, w: 7.4, d: 10.2, y: SW_STREET_Y + 0.02, rotY: 0 },
+  { type: 'canal',  x: -108, z:   70, w: 7.4, d: 10.2, y: SW_STREET_Y + 0.02, rotY: 0 },
+  { type: 'canal',  x:  -96, z:   70, w: 7.4, d: 10.2, y: SW_STREET_Y + 0.02, rotY: 0 },
+  { type: 'canal',  x:  -48, z:   70, w: 7.4, d: 10.2, y: SW_STREET_Y + 0.02, rotY: 0 },
+  // 2 Stormwind West Canal Bridges (x = -134, connecting Park/Mage <-> Cathedral/Trade)
+  { type: 'canal',  x: -134, z:   48, w: 10.2, d: 7.4, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
+  { type: 'canal',  x: -134, z:   94, w: 10.2, d: 7.4, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
+  // 2 Stormwind East Canal Bridges (x = -70, connecting Cathedral/Trade <-> Dwarven/Old Town)
+  { type: 'canal',  x:  -70, z:   48, w: 10.2, d: 7.4, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
+  { type: 'canal',  x:  -70, z:   94, w: 10.2, d: 7.4, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
   // Valley of Heroes Grand Statue Causeway outside Stormwind Main Gate!
-  { type: 'valley', x:  -90, z:  126, w: 9.4, d: 20.0, y: SW_STREET_Y + 0.02, rotY: 0 },
+  { type: 'valley', x:  -96, z:  130, w: 11.0, d: 20.0, y: SW_STREET_Y + 0.02, rotY: 0 },
   // Westfall Border River Bridge (-102, 206)  (y auto-fitted to banks below)
   { type: 'river',  x: -102, z:  206, w: 14.2, d: 7.4, y: 1.55, rotY: 0, auto: true },
   // Wetlands Marsh Bridges
@@ -187,18 +222,19 @@ export function getStormwindAvenueFactor(x, z) {
     const d = distToSeg(x, z, s[0], s[1], s[2], s[3]) - s[4] * 0.50;
     if (d < minD) minD = d;
   }
-  // Circular Grand Plazas (Trade Plaza -90,96 & Cathedral Square -108,36)
-  const pTrade = Math.hypot(x + 90, z - 96) - 11.5;
-  const pCath  = Math.hypot(x + 108, z - 36) - 13.5;
+  // Enlarged Circular Grand Plazas (Trade Plaza -96,94 r=17.5 & Cathedral Square -108,28 r=20)
+  const pTrade = Math.hypot(x + 96, z - 94) - 17.5;
+  const pCath  = Math.hypot(x + 108, z - 28) - 20.0;
   minD = Math.min(minD, pTrade, pCath);
-  return 1 - smoothstep(0.0, 1.5, minD);
+  return 1 - smoothstep(0.0, 1.8, minD);
 }
 
-// Lush green Stormwind Park district mask inside the western city walls!
+// Curved lush green western Stormwind Park terrace inside the octagonal walls!
 export function getStormwindParkMask(x, z) {
-  const inX = smoothstep(-180, -174, x) * smoothstep(-134, -140, x);
-  const inZ = smoothstep(14, 22, z) * smoothstep(71, 64, z);
-  return inX * inZ;
+  const swIn = 1 - smoothstep(-3.0, 1.0, getStormwindPolygonSDF(x, z));
+  if (swIn <= 0.01) return 0;
+  const d = Math.hypot((x + 162) * 0.9, (z - 48) * 0.85);
+  return swIn * (1 - smoothstep(18, 25, d));
 }
 
 // =========================================================================
@@ -207,7 +243,8 @@ export function getStormwindParkMask(x, z) {
 export function getBiomeWeights(x, z) {
   const rx = -102 + Math.sin((z - 206) * 0.022) * 8.0;
   const westfall = smoothstep(rx + 10, rx - 14, x) * smoothstep(126, 158, z);
-  const inSW = (1 - smoothstep(72, 76, Math.abs(x - SW_CX))) * (1 - smoothstep(65, 69, Math.abs(z - SW_CZ)));
+  const swSdf = getStormwindPolygonSDF(x, z);
+  const inSW = 1 - smoothstep(-2.0, 3.0, swSdf);
   // Snow starts cleanly NORTH of the mountain barrier (z < -58) — never bleeding behind Stormwind!
   const snow = smoothstep(-48, -76, z) * smoothstep(-236, -198, z) * smoothstep(104, 68, x) * smoothstep(-182, -144, x);
   const ironforgePlaza = (1 - smoothstep(26, 36, Math.hypot(x + 28, z + 188)));
@@ -237,10 +274,10 @@ export function getZoneNameAt(x, z) {
   const b = getBiomeWeights(x, z);
   if (b.inSW > 0.4) {
     if (getStormwindParkMask(x, z) > 0.4) return 'Stormwind · The Park';
-    if (z > 74 && x < -132) return 'Stormwind · Mage Quarter';
-    if (z > 74 && x > -66) return 'Stormwind · Old Town';
-    if (z > 74) return 'Stormwind · Trade District';
-    if (x > -66) return 'Stormwind · Dwarven District';
+    if (z > 70 && x < -134) return 'Stormwind · Mage Quarter';
+    if (z > 70 && x > -70) return 'Stormwind · Old Town';
+    if (z > 70) return 'Stormwind · Trade District';
+    if (x > -70) return 'Stormwind · Dwarven District';
     return 'Stormwind · Cathedral Square';
   }
   if (b.ironforgePlaza > 0.4) return 'Ironforge';
@@ -256,17 +293,17 @@ export function getZoneNameAt(x, z) {
 // =========================================================================
 export function getWaterMask(x, z) {
   let m = 0;
-  // 1. Stormwind Grand Interior Canal Network (E-W at z=74, West at x=-132, East at x=-66)
-  if (x > -180 && x < -36) {
-    m = Math.max(m, 1 - smoothstep(2.8, 4.4, Math.abs(z - 74)));
+  // 1. Stormwind Grand Interior Canal Network (E-W at z=70, West at x=-134, East at x=-70)
+  if (x > -182 && x < -28) {
+    m = Math.max(m, 1 - smoothstep(2.6, 4.0, Math.abs(z - 70)));
   }
-  if (z > 12 && z < 112) {
-    m = Math.max(m, 1 - smoothstep(2.5, 4.0, Math.abs(x + 132)));
-    m = Math.max(m, 1 - smoothstep(2.5, 4.0, Math.abs(x + 66)));
+  if (z > 12 && z < 110) {
+    m = Math.max(m, 1 - smoothstep(2.4, 3.8, Math.abs(x + 134)));
+    m = Math.max(m, 1 - smoothstep(2.4, 3.8, Math.abs(x + 70)));
   }
-  // 2. Stormwind South Moat under Valley of Heroes Bridge (z = +126)
-  if (x > -186 && x < -30) {
-    m = Math.max(m, 1 - smoothstep(3.0, 5.4, Math.abs(z - 126)));
+  // 2. Stormwind South Moat under Valley of Heroes Bridge (z = +130)
+  if (x > -152 && x < -44) {
+    m = Math.max(m, 1 - smoothstep(3.2, 5.6, Math.abs(z - 130)));
   }
   // 3. Westfall Border River (runs N-S at x ≈ -102, under bridge (-102, 206))
   if (z > 144 && z < 348) {
@@ -300,7 +337,7 @@ export function getWaterMask(x, z) {
   const coastBase = -256 + Math.sin(z * 0.018) * 14.0 + smoothstep(110, 0, z) * 32.0 + smoothstep(-215, -265, z) * 16.0;
   let sea = smoothstep(coastBase + 8, coastBase - 16, x);
   if (Math.hypot(x + 182, z + 264) < 28) sea *= smoothstep(22, 30, Math.hypot(x + 182, z + 264));
-  if (Math.abs(z - 46) < 28 && x > -226) sea = 0;
+  if (Math.abs(z - 48) < 28 && x > -234) sea = 0;
   m = Math.max(m, sea);
   // Far North Wetlands Sea Horizon
   m = Math.max(m, smoothstep(-322, -346, z));
@@ -394,25 +431,31 @@ function computeBaseHeight(x, z, withAbut = true, out = null) {
   const bw = getBiomeWeights(x, z);
   let h = 2.0 + (fbm(x * 0.010 + 10, z * 0.010 + 10) - 0.45) * 6.2;
 
-  // Monumental Stormwind Elevated Stone Terrace (y = 2.4)
-  const swFlat = (1 - smoothstep(73, 86, Math.abs(x - SW_CX))) * (1 - smoothstep(66, 78, Math.abs(z - SW_CZ)));
-  h = h * (1 - swFlat) + 2.4 * swFlat;
+  // Monumental Non-Square Octagonal Stormwind Stone Terrace (y = 2.4)
+  const swSdf = getStormwindPolygonSDF(x, z);
+  const swFlat = 1 - smoothstep(-1.0, 10.0, swSdf);
+  h = h * (1 - swFlat) + SW_STREET_Y * swFlat;
+  // Elevated Stormwind Keep Promontory (-48, 2 -> y = 4.2) with smooth ramp down to (-60, 22)
+  const keepDist = Math.hypot(x + 48, z - 2);
+  const keepPlat = 1 - smoothstep(11, 22, keepDist);
+  const keepRamp = (1 - smoothstep(4, 9, distToSeg(x, z, -52, 8, -62, 24))) * smoothstep(26, 8, z);
+  h = Math.max(h, SW_STREET_Y + Math.max(keepPlat, keepRamp * 0.72) * 1.8);
   // Subtle lush terraced knoll inside Stormwind Park
-  h += getStormwindParkMask(x, z) * 0.45;
+  h += getStormwindParkMask(x, z) * 0.35;
 
   // Dun Morogh Snowy Alpine Elevation + Towering Ironforge Mountain Peak!
   h += bw.snow * 4.5;
   const ifMount = 1 - smoothstep(24, 68, Math.hypot(x + 28, z + 224));
   h += ifMount * 18.0;
 
-  // Majestic Mountain Barrier & Stormwind North Foothills separating Stormwind/Elwynn from Snowy Dun Morogh (carved along pass x = -24!)
-  const passGap = smoothstep(8, 22, Math.abs(x + 24));
-  const swNorthWallClear = smoothstep(-21, -30, z);
-  const midRidge = (1 - smoothstep(0, 26, Math.abs(z + 44))) * passGap * swNorthWallClear * smoothstep(-205, -155, x) * smoothstep(245, 145, x);
+  // Majestic Mountain Barrier & Stormwind North Foothills separating Stormwind/Elwynn from Snowy Dun Morogh (carved along pass x = -16!)
+  const passGap = smoothstep(9, 24, Math.abs(x + 16));
+  const swNorthWallClear = smoothstep(-25, -34, z);
+  const midRidge = (1 - smoothstep(0, 26, Math.abs(z + 48))) * passGap * swNorthWallClear * smoothstep(-205, -155, x) * smoothstep(245, 145, x);
   const ridgeDetail = 0.72 + fbm(x * 0.032 + 4.1, z * 0.032 - 2.3) * 0.65;
   h += midRidge * 21.0 * ridgeDetail;
-  // Scenic rocky bluffs directly behind Cathedral & Stormwind Keep (z = -24..-44) so city nestles against mountains!
-  const swBackBluff = (1 - smoothstep(0, 14, Math.abs(z + 34))) * smoothstep(-178, -148, x) * smoothstep(-32, -52, x) * passGap;
+  // Scenic rocky bluffs directly behind Cathedral & Stormwind Keep (z = -28..-48) so city nestles against mountains!
+  const swBackBluff = (1 - smoothstep(0, 14, Math.abs(z + 38))) * smoothstep(-178, -148, x) * smoothstep(-32, -52, x) * passGap;
   h += swBackBluff * (10.5 + fbm(x * 0.05, z * 0.05) * 8.0);
 
   // Loch Modan Highland Plateau (drops cleanly at Stonewrought Dam z = -198!)
@@ -446,12 +489,12 @@ function computeBaseHeight(x, z, withAbut = true, out = null) {
     if (f > flat) flat = f;
   }
 
-  // Smooth Mountain Pass corridor so heroes walk effortlessly from Stormwind -> Ironforge
+  // Smooth Mountain Pass corridor so heroes walk effortlessly from Stormwind East Gate -> Ironforge
   const rd = getRoadFactor(x, z);
-  if (rd > 0.05 && Math.abs(x + 24) < 20 && z < 24 && z > -98) {
-    const tPass = smoothstep(20, -94, z);
-    const passH = 2.3 * (1 - tPass) + 5.15 * tPass;
-    h = h * (1 - rd * 0.80) + passH * (rd * 0.80);
+  if (rd > 0.05 && Math.abs(x + 18) < 22 && z < 36 && z > -104) {
+    const tPass = smoothstep(32, -100, z);
+    const passH = 2.4 * (1 - tPass) + 5.2 * tPass;
+    h = h * (1 - rd * 0.85) + passH * (rd * 0.85);
     flat = Math.max(flat, rd);
   }
 
@@ -467,11 +510,23 @@ function computeBaseHeight(x, z, withAbut = true, out = null) {
 
 // -------------------------------------------------------------------------
 // Baked heightfield (grid == terrain mesh vertices; triangle-exact sampling)
+// + Auto-flattened rural building terraces so ZERO houses sink or tilt!
 // -------------------------------------------------------------------------
 export const TERRAIN_SEG = 220;
 const T_N = TERRAIN_SEG + 1;
 const T_STEP = WORLD_SIZE / TERRAIN_SEG;
 let heightCache = null;
+export const EXTRA_TERRACES = [];
+
+export function registerBuildingTerraces(terraces) {
+  EXTRA_TERRACES.length = 0;
+  for (let i = 0; i < terraces.length; i++) EXTRA_TERRACES.push(terraces[i]);
+  heightCache = null;
+}
+
+export function invalidateHeightCache() {
+  heightCache = null;
+}
 
 function buildHeightCache() {
   // 1. Auto-fit river bridge decks to the average height of their two banks.
@@ -521,7 +576,6 @@ function buildHeightCache() {
       }
     }
     if (pass === 0) {
-      // keep hard core of the original mask so towns stay perfectly flat
       for (let i = 0; i < out.length; i++) out[i] = Math.max(out[i], mask[i]);
     }
     mask = out;
@@ -530,6 +584,93 @@ function buildHeightCache() {
   for (let i = 0; i < heightCache.length; i++) {
     const supp = Math.min(1, mask[i] * 1.55);
     heightCache[i] = base[i] + hills[i] * (1 - supp);
+  }
+  // 3. Non-interfering core-priority Chebyshev rural terraces (merges clusters within 11.5m!)
+  const nT = EXTRA_TERRACES.length;
+  const targetY = new Float32Array(nT);
+  const validT = new Uint8Array(nT);
+  const uf = new Int32Array(nT);
+  for (let ti = 0; ti < nT; ti++) {
+    uf[ti] = ti;
+    const t = EXTRA_TERRACES[ti];
+    if (getStormwindPolygonSDF(t.x, t.z) < 0) continue;
+    const cix = Math.max(0, Math.min(TERRAIN_SEG, Math.round((t.x + HALF_WORLD) / T_STEP)));
+    const ciz = Math.max(0, Math.min(TERRAIN_SEG, Math.round((t.z + HALF_WORLD) / T_STEP)));
+    targetY[ti] = (t.y !== undefined && t.y !== null) ? t.y : Math.max(1.25, heightCache[ciz * T_N + cix]);
+    validT[ti] = 1;
+  }
+  const ufFind = (a) => { while (uf[a] !== a) { uf[a] = uf[uf[a]]; a = uf[a]; } return a; };
+  for (let i = 0; i < nT; i++) {
+    if (!validT[i]) continue;
+    const a = EXTRA_TERRACES[i];
+    for (let j = i + 1; j < nT; j++) {
+      if (!validT[j]) continue;
+      const b = EXTRA_TERRACES[j];
+      if (Math.hypot(a.x - b.x, a.z - b.z) < 12.5) {
+        const ra = ufFind(i), rb = ufFind(j);
+        if (ra !== rb) uf[rb] = ra;
+      }
+    }
+  }
+  const sumY = new Float64Array(nT);
+  const cntY = new Int32Array(nT);
+  for (let i = 0; i < nT; i++) {
+    if (!validT[i]) continue;
+    const r = ufFind(i);
+    sumY[r] += targetY[i];
+    cntY[r]++;
+  }
+  for (let i = 0; i < nT; i++) {
+    if (!validT[i]) continue;
+    const r = ufFind(i);
+    if (EXTRA_TERRACES[i].y === undefined || EXTRA_TERRACES[i].y === null) {
+      targetY[i] = sumY[r] / cntY[r];
+    }
+  }
+  const coreBestD = new Float32Array(T_N * T_N).fill(Infinity);
+  const coreY = new Float32Array(T_N * T_N);
+  const blendW = new Float32Array(T_N * T_N);
+  const blendWY = new Float32Array(T_N * T_N);
+  const blendMaxW = new Float32Array(T_N * T_N);
+  for (let ti = 0; ti < EXTRA_TERRACES.length; ti++) {
+    if (!validT[ti]) continue;
+    const t = EXTRA_TERRACES[ti];
+    const rad = t.r || 6.5;
+    const blend = t.blend || 5.5;
+    const outer = rad + blend;
+    const ty = targetY[ti];
+    const ix0 = Math.max(0, Math.floor((t.x - outer + HALF_WORLD) / T_STEP));
+    const ix1 = Math.min(TERRAIN_SEG, Math.ceil((t.x + outer + HALF_WORLD) / T_STEP));
+    const iz0 = Math.max(0, Math.floor((t.z - outer + HALF_WORLD) / T_STEP));
+    const iz1 = Math.min(TERRAIN_SEG, Math.ceil((t.z + outer + HALF_WORLD) / T_STEP));
+    for (let iz = iz0; iz <= iz1; iz++) {
+      const wz = -HALF_WORLD + iz * T_STEP;
+      const adz = Math.abs(wz - t.z);
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const wx = -HALF_WORLD + ix * T_STEP;
+        const cd = Math.max(Math.abs(wx - t.x), adz);
+        if (cd >= outer) continue;
+        if (getWaterMask(wx, wz) > 0.20) continue;
+        const idx = iz * T_N + ix;
+        if (cd <= rad) {
+          if (cd < coreBestD[idx]) {
+            coreBestD[idx] = cd;
+            coreY[idx] = ty;
+          }
+        } else {
+          const w = 1 - smoothstep(rad, outer, cd);
+          blendW[idx] += w;
+          blendWY[idx] += w * ty;
+          if (w > blendMaxW[idx]) blendMaxW[idx] = w;
+        }
+      }
+    }
+  }
+  for (let idx = 0; idx < heightCache.length; idx++) {
+    if (coreBestD[idx] < Infinity) heightCache[idx] = coreY[idx];
+    else if (blendW[idx] > 0) {
+      heightCache[idx] = heightCache[idx] * (1 - blendMaxW[idx]) + (blendWY[idx] / blendW[idx]) * blendMaxW[idx];
+    }
   }
 }
 
@@ -563,9 +704,9 @@ export function getWalkHeight(x, z) {
 // CAMERA LOCATIONS & FLIGHT MASTER ROOSTS (720x720 EASTERN KINGDOMS!)
 // =========================================================================
 export const LOCATIONS = {
-  stormwind:  { name: 'Stormwind Trade',    x:  -90, z:   96, dist: 56 },
-  cathedral:  { name: 'Cathedral Square',   x: -108, z:   36, dist: 52 },
-  gate:       { name: 'Valley of Heroes',   x:  -90, z:  126, dist: 42 },
+  stormwind:  { name: 'Stormwind Trade',    x:  -96, z:   94, dist: 62 },
+  cathedral:  { name: 'Cathedral Square',   x: -108, z:   28, dist: 58 },
+  gate:       { name: 'Valley of Heroes',   x:  -96, z:  130, dist: 46 },
   goldshire:  { name: 'Goldshire',          x:  -10, z:  192, dist: 42 },
   northshire: { name: 'Northshire Abbey',   x:   66, z:   98, dist: 40 },
   eastvale:   { name: 'Eastvale Woods',     x:  230, z:  186, dist: 46 },
@@ -578,7 +719,7 @@ export const LOCATIONS = {
 };
 
 export const FLIGHT_NODES = {
-  stormwind: { id: 'stormwind', name: 'Stormwind Roost', x:  -76, z:   88, reqLv: 1 },
+  stormwind: { id: 'stormwind', name: 'Stormwind Roost', x:  -82, z:   34, reqLv: 1 },
   sentinel:  { id: 'sentinel',  name: 'Sentinel Perch',  x: -150, z:  242, reqLv: 1 },
   eastvale:  { id: 'eastvale',  name: 'Eastvale Perch',  x:  224, z:  188, reqLv: 1 },
   ironforge: { id: 'ironforge', name: 'Ironforge Roost', x:  -10, z: -178, reqLv: 1 },
@@ -721,7 +862,7 @@ export function resolveCollision(x, z, charR = 0.56) {
   let cz = Math.max(-HALF_WORLD + 10, Math.min(HALF_WORLD - 10, z));
   let hit = false;
 
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 4; pass++) {
     let passHit = false;
     const bx0 = Math.floor((cx - charR - 1.2) / COL_CELL), bx1 = Math.floor((cx + charR + 1.2) / COL_CELL);
     const bz0 = Math.floor((cz - charR - 1.2) / COL_CELL), bz1 = Math.floor((cz + charR + 1.2) / COL_CELL);
@@ -801,7 +942,13 @@ export function initNavGrid() {
       if (gx < 4 || gz < 4 || gx >= GRID_N - 4 || gz >= GRID_N - 4) { navGrid[gz * GRID_N + gx] = 0; continue; }
       if (isOnBridge(wx, wz)) { navGrid[gz * GRID_N + gx] = 2; continue; }
       const wm = getWaterMask(wx, wz);
-      if (wm > 0.28) { navGrid[gz * GRID_N + gx] = 0; continue; }
+      if (wm > 0.25) { navGrid[gz * GRID_N + gx] = 0; continue; }
+      // 1.4m safety buffer along canal/river edges so A* never grazes the water lip
+      if (getWaterMask(wx + 1.4, wz) > 0.25 || getWaterMask(wx - 1.4, wz) > 0.25 ||
+          getWaterMask(wx, wz + 1.4) > 0.25 || getWaterMask(wx, wz - 1.4) > 0.25) {
+        navGrid[gz * GRID_N + gx] = 0;
+        continue;
+      }
       const h = getTerrainHeight(wx, wz);
       const sx = Math.abs(getTerrainHeight(wx + 2.4, wz) - h);
       const sz = Math.abs(getTerrainHeight(wx, wz + 2.4) - h);
@@ -827,7 +974,7 @@ export function findNearestWalkableCell(gx, gz) {
       }
     }
   }
-  return worldToGrid(-90, 96);
+  return worldToGrid(-96, 94);
 }
 
 const gScoreBuf = new Float32Array(GRID_N * GRID_N);
@@ -877,7 +1024,7 @@ export function findPath(sx, sz, tx, tz) {
   push(startIdx, Math.hypot(tgx - sgx, tgz - sgz));
   let bestIdx = startIdx, bestH = Math.hypot(tgx - sgx, tgz - sgz), steps = 0;
 
-  while (openIdx.length && steps++ < 3600) {
+  while (openIdx.length && steps++ < 12000) {
     const cur = pop();
     if (cur === goalIdx) { bestIdx = cur; break; }
     const cx = cur % GRID_N, cz = (cur / GRID_N) | 0, cg = gScoreBuf[cur];

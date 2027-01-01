@@ -7,27 +7,27 @@ import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ,
   getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor,
   getBiomeWeights, getZoneNameAt, isPointBlocked, clampWalkablePos
-} from './world.js?v=17';
+} from './world.js?v=18';
 
 // -------------------------------------------------------------------------
 // 1. PROFESSION NODES: HERBS, ORE VEINS, FISHING SPOTS & CRAFTING STATIONS
 // -------------------------------------------------------------------------
 export const CRAFT_STATIONS = [
-  { id: 'sw_anvil1', type: 'blacksmith', label: 'Stormwind Forge Anvil', x: -45, z: 44, items: ['Copper Shortsword', 'Bronze Battleaxe', 'Rough Sharpening Stone', 'Iron Buckler'] },
-  { id: 'sw_anvil2', type: 'blacksmith', label: 'Dwarven District Anvil', x: -55, z: 52, items: ['Silvered Bronze Mace', 'Runed Copper Breastplate', 'Heavy Grinding Stone'] },
-  { id: 'sw_anvil3', type: 'blacksmith', label: 'Royal Armory Anvil', x: -44, z: 56, items: ['Stormwind Guard Shield', 'Tempered Steel Blade'] },
+  { id: 'sw_anvil1', type: 'blacksmith', label: 'Stormwind Forge Anvil', x: -56, z: 32, items: ['Copper Shortsword', 'Bronze Battleaxe', 'Rough Sharpening Stone', 'Iron Buckler'] },
+  { id: 'sw_anvil2', type: 'blacksmith', label: 'Dwarven District Anvil', x: -36, z: 32, items: ['Silvered Bronze Mace', 'Runed Copper Breastplate', 'Heavy Grinding Stone'] },
+  { id: 'sw_anvil3', type: 'blacksmith', label: 'Royal Armory Anvil', x: -56, z: 38, items: ['Stormwind Guard Shield', 'Tempered Steel Blade'] },
   { id: 'gs_anvil',  type: 'blacksmith', label: 'Goldshire Smithy', x: 4, z: 189, items: ['Copper Dagger', 'Rough Weightstone'] },
   { id: 'if_anvil',  type: 'blacksmith', label: 'Ironforge Great Anvil', x: -34, z: -174, items: ['Dwarven Waraxe', 'Mithril Coif', 'Truesilver Champion'] },
-  { id: 'sw_alch1',  type: 'alchemy',    label: 'Mage Quarter Alchemy', x: -160, z: 92, items: ['Minor Healing Potion', 'Elixir of Lion\'s Strength', 'Swiftness Potion'] },
-  { id: 'sw_alch2',  type: 'alchemy',    label: 'Arcane Apothecary', x: -152, z: 102, items: ['Minor Mana Potion', 'Elixir of Wisdom', 'Frost Oil'] },
-  { id: 'sw_alch3',  type: 'alchemy',    label: 'Cathedral Herb Table', x: -164, z: 100, items: ['Lesser Healing Potion', 'Troll\'s Blood Potion'] },
+  { id: 'sw_alch1',  type: 'alchemy',    label: 'Mage Quarter Alchemy', x: -172, z: 85, items: ['Minor Healing Potion', 'Elixir of Lion\'s Strength', 'Swiftness Potion'] },
+  { id: 'sw_alch2',  type: 'alchemy',    label: 'Arcane Apothecary', x: -150, z: 102, items: ['Minor Mana Potion', 'Elixir of Wisdom', 'Frost Oil'] },
+  { id: 'sw_alch3',  type: 'alchemy',    label: 'Cathedral Herb Table', x: -166, z: 102, items: ['Lesser Healing Potion', 'Troll\'s Blood Potion'] },
 ];
 
 export const FISHING_SPOTS = [
-  { x: -214, z: 42, wx: -222, wz: 40, name: 'Stormwind Harbor' },
-  { x: -214, z: 50, wx: -222, wz: 52, name: 'Stormwind Harbor' },
-  { x:  -98, z: 70, wx:  -98, wz: 74, name: 'Stormwind Canal' },
-  { x: -118, z: 70, wx: -118, wz: 74, name: 'Stormwind Canal' },
+  { x: -220, z: 42, wx: -230, wz: 40, name: 'Stormwind Harbor' },
+  { x: -220, z: 54, wx: -230, wz: 56, name: 'Stormwind Harbor' },
+  { x:  -84, z: 76.2, wx: -84, wz: 70, name: 'Stormwind Canal' },
+  { x: -119, z: 63.8, wx: -119, wz: 70, name: 'Stormwind Canal' },
   { x:   45, z: 192, wx:  54, wz: 192, name: 'Crystal Lake' },
   { x:   62, z: 173, wx:  62, wz: 182, name: 'Crystal Lake' },
   { x:   78, z: 195, wx:  70, wz: 195, name: 'Crystal Lake' },
@@ -148,7 +148,7 @@ export function buildCritters(scene, MODELS) {
   // 12 Lake Ducks gliding on Crystal Lake, Stone Cairn Lake & Stormwind Canals
   const duckGeo = new THREE.SphereGeometry(0.24, 7, 5); duckGeo.scale(1.0, 0.65, 1.45);
   const duckMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
-  const lakeCenters = [[62, 192, 9], [184, 124, 15], [214, -124, 18], [-108, 74, 3]];
+  const lakeCenters = [[62, 192, 9], [184, 124, 15], [214, -124, 18], [-118, 70, 2.0]];
   for (let i = 0; i < 12; i++) {
     const [lx, lz, lr] = lakeCenters[i % lakeCenters.length];
     const m = new THREE.Mesh(duckGeo, duckMat);

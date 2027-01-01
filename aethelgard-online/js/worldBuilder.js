@@ -4,24 +4,27 @@
 // =========================================================================
 import * as THREE from 'three';
 import {
-  WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ, BRIDGES, FLIGHT_NODES,
-  getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor, getBiomeWeights,
-  getStormwindParkMask, getFloraZones, blockCircle, blockBox, blockOBB
-} from './world.js?v=17';
+  WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ, SW_WALL_POLY, SW_STREET_Y, BRIDGES, FLIGHT_NODES,
+  getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor, getStormwindAvenueFactor,
+  getStormwindPolygonSDF, getBiomeWeights, getStormwindParkMask, getFloraZones,
+  blockCircle, blockBox, blockOBB
+} from './world.js?v=18';
 
 export const BUILDING_FOOTPRINTS = [];
 
 const OBB_BUILDING_KEYS = new Set([
-  'swBlue','swPurple','swOrange','swOchre','swTower','swFountain',
+  'swWall','swBlue','swPurple','swOrange','swOchre','swTower','swFountain',
   'qHouseA','qHouseB','qHouseC','qHouseD',
   'qRtsH1','qRtsH2','qRtsH3',
   'qInn','qForge','qMarket','qStall1','qStall2',
   'qBarracks','qArchery','qTemple','qMill','qSawmill','qStable','qBellTower','qMine',
   'qTowerSq','qTowerPt','qWatchRoof','qWatchRTS','qGazebo',
+  'qWell','qBonfire','qCart','qPort',
+  'pAnvil','pAlchemy','pTent',
   'bCathedral','bKeep','bIronforge','bDam','bLighthouse','bCaravan',
 ]);
 
-export function registerBuildingOBB(tpl, x, z, scale = 1, rotY = 0, tightness = 0.85) {
+export function registerBuildingOBB(tpl, x, z, scale = 1, rotY = 0, tightness = 0.98) {
   if (!tpl) return;
   if (!tpl.userData._obbBase) {
     tpl.updateMatrixWorld(true);
@@ -42,17 +45,18 @@ export function registerBuildingOBB(tpl, x, z, scale = 1, rotY = 0, tightness = 
   const lx = b.cx * scale, lz = b.cz * scale;
   const wx = x + lx * cos + lz * sin;
   const wz = z - lx * sin + lz * cos;
-  const hx = Math.max(0.85, b.hx * scale * tightness);
-  const hz = Math.max(0.85, b.hz * scale * tightness);
+  const hx = Math.max(0.65, b.hx * scale * tightness);
+  const hz = Math.max(0.65, b.hz * scale * tightness);
   blockOBB(wx, wz, hx, hz, rotY);
-  const isCity = Math.abs(wx - SW_CX) < 76 && Math.abs(wz - SW_CZ) < 69;
+  const isCity = getStormwindPolygonSDF(wx, wz) < 2.0;
   BUILDING_FOOTPRINTS.push({ cx: wx, cz: wz, hx, hz, cos, sin, isCity });
 }
 
 export const STATIC_MANIFEST = {
-  // Custom Blender 4.0.2 Stormwind District Architecture, Walls, Towers, Fountain & Glowing Lamp!
+  // Custom Blender 4.0.2 Stormwind District Architecture, Walls, Towers, Railings, Fountain & Glowing Lamp!
   swWall:      './assets/blender/city/sw_wall_stone.glb',
   swTower:     './assets/blender/city/sw_tower_stone.glb',
+  swRailing:   './assets/blender/city/sw_canal_railing.glb',
   swBlue:      './assets/blender/city/sw_rowhouse_blue.glb',
   swPurple:    './assets/blender/city/sw_rowhouse_purple.glb',
   swOrange:    './assets/blender/city/sw_rowhouse_orange.glb',
@@ -187,6 +191,185 @@ function createLampGlowTex() {
   return t;
 }
 
+// Relocated rural landmark arrays — EVERY structure sits cleanly off roads & water!
+const ELWYNN_HUBS = [
+  // Goldshire (-10, 192) — road runs W-E near z=192..204, N-S to Fargodeep at x=-10..-12
+  ['qForge',    10, 184, 2.2, -1.1, 0, 'village'],
+  ['qStable',  -30, 214, 2.2,  0.6, 0, 'farm'],
+  ['qHouseA',   12, 218, 2.2, -0.8, 0, 'village'],
+  ['qHouseC',  -26, 162, 2.2,  0.4, 0, 'farm'],
+  ['qGazebo',    4, 174, 1.9,  0.2, 0, null],
+  ['qWell',     -2, 206, 2.5,  0,   1.8, null],
+  ['bCaravan',  -2, 174, 1.15,-0.45, 0, null],
+  ['qFarmDirt', 20, 222, 4.4,  0.2, 0, null],
+  ['qWheat',    22, 172, 5.8,  0.3, 0, null],
+  ['wOrchard', -22, 152, 0.96, 0.5, 1.1, null],
+  ['wCherry',   18, 226, 0.98, 1.8, 1.1, null],
+  ['aHorse',   -26, 222, 0.32, 0.8, 0, null],
+  ['aHorseW',  -20, 222, 0.32, 0.2, 0, null],
+  ['aCow',      26, 190, 0.34, 1.1, 0, null],
+
+  // Northshire Abbey Valley (66, 98) — road ends at (66, 98)
+  ['qTemple',   66,  86, 5.2, 0, 0, 'village'],
+  ['qBellTower',78,  88, 2.4, -0.3, 0, null],
+  ['qHouseB',   50,  96, 2.2,  0.7, 0, 'farm'],
+  ['qHouseD',   82, 102, 2.2, -0.9, 0, 'farm'],
+  ['qWheat',    86, 118, 6.2,  0.2, 0, null],
+  ['qCorn',     74, 118, 2.4,  0.4, 0, null],
+  ['qFarmDirt', 58, 116, 4.4,  0.1, 0, null],
+  ['wCherry',   54,  82, 0.98, 0.8, 1.1, null],
+  ['wOrchard',  78,  76, 0.94, 2.1, 1.1, null],
+  ['bCaravan',  78, 108, 1.08, 0.7, 0, null],
+
+  // Crystal Lake Dock (46, 192)
+  ['qDock',     46, 192, 3.4, 0.4, 0, null, 0.05],
+  // Fargodeep Mine (-10, 264)
+  ['qMine',    -10, 274, 4.8, Math.PI, 0, 'village'],
+  ['qCart',      0, 262, 2.2, -0.5, 0, null],
+  // Tower of Azora (118, 224)
+  ['swTower',  118, 226, 0.88, 0.2, 0, null],
+  ['qHouseA',  104, 228, 2.1,  0.8, 0, 'village'],
+  // Stone Cairn Lake Central Island Ruins (184, 124)
+  ['qWatchRoof',184,124, 2.6,  0.5, 0, null],
+  ['wOakA',    188, 126, 1.05, 0.4, 1.1, null],
+  // Eastvale Logging Camp (236, 186) — road ends near (236, 186)
+  ['qSawmill', 244, 178, 2.4, -0.7, 0, 'village'],
+  ['qHouseB',  228, 202, 2.2,  0.5, 0, 'farm'],
+  ['qHouseC',  248, 200, 2.2, -1.1, 0, 'village'],
+  ['bCaravan', 220, 172, 1.12, 0.3, 0, null],
+  ['aHorse',   224, 198, 0.32,-0.6, 0, null],
+  ['aCow',     234, 212, 0.34, 0.4, 0, null],
+  // Westbrook Garrison (-78, 206) — road runs z≈206
+  ['qWatchRTS',-78, 192, 4.6,  0.4, 0, null],
+  ['qBarracks',-74, 222, 4.2, -0.6, 0, 'village'],
+  ['qDummy',   -86, 216, 2.2,  0.6, 0, null],
+  ['qTarget',  -86, 196, 2.2, -0.4, 0, null],
+  ['qBonfire', -64, 218, 3.2,  0,   1.0, null],
+];
+
+const WESTFALL_HUBS = [
+  ['qMill',   -144, 156, 2.5,  0.4, 0, 'farm'],
+  ['qHouseB', -128, 168, 2.2, -0.7, 0, 'farm'],
+  ['qWheat',  -156, 174, 7.2,  0.2, 0, null],
+  ['qWheat',  -132, 148, 6.8, -0.1, 0, null],
+  ['qFarmDirt',-146,184, 4.8,  0.1, 0, null],
+  ['qCorn',   -136, 180, 2.5,  0.5, 0, null],
+  ['aCow',    -148, 170, 0.34, 0.7, 0, null],
+  ['bCaravan',-126, 180, 1.15, 0.6, 0, null],
+
+  ['qMill',   -164, 200, 2.5, -0.3, 0, 'farm'],
+  ['qHouseD', -138, 218, 2.2,  0.6, 0, 'farm'],
+  ['qWheat',  -176, 212, 7.4,  0.1, 0, null],
+  ['qWheat',  -170, 190, 6.8, -0.2, 0, null],
+  ['qCorn',   -156, 224, 2.5, -0.3, 0, null],
+  ['qFarmDirt',-148,194, 4.8,  0.3, 0, null],
+  ['aCow',    -168, 206, 0.34, 1.2, 0, null],
+
+  ['qMine',   -208, 150, 4.8,  0.3, 0, 'village'],
+  ['qMine',   -240, 224, 4.8,  1.4, 0, 'village'],
+  ['qWheat',  -202, 246, 7.0,  0.4, 0, null],
+
+  ['qWatchRTS',-176,244, 5.4,  0.3, 0, null],
+  ['qWatchRoof',-182,256,2.7,  0.6, 0, 'village'],
+  ['qHouseA', -178, 234, 2.2,  0.8, 0, 'farm'],
+  ['bCaravan',-152, 260, 1.15,-0.5, 0, null],
+  ['qDummy',  -160, 238, 2.2,  0.4, 0, null],
+  ['qBonfire',-156, 258, 3.4,  0,   1.2, null],
+
+  ['qMine',   -214, 304, 5.0,  0.5, 0, null],
+  ['qHouseC', -188, 262, 2.2, -0.9, 0, 'village'],
+  ['qHouseD', -208, 274, 2.2,  0.2, 0, 'village'],
+  ['qHouseA', -192, 302, 2.2, -1.4, 0, 'village'],
+  ['bLighthouse',-256,312,1.45,0,   0, null],
+];
+
+const IRONFORGE_HUBS = [
+  ['qWatchRTS', -50, -186, 5.0,  0.3, 0, null],
+  ['qWatchRTS',  -6, -186, 5.0, -0.3, 0, null],
+  ['qForge',    -56, -170, 2.3,  0.8, 0, 'village'],
+  ['qBarracks',  -4, -166, 4.4, -0.9, 0, 'village'],
+  ['swOrange',  -54, -156, 0.96, 0.5, 0, 'village'],
+  ['bCaravan',  -14, -160, 1.15, 0.4, 0, null],
+  ['qBonfire',  -38, -180, 3.4,  0,   1.2, null],
+  ['qBonfire',  -16, -180, 3.4,  0,   1.2, null],
+  ['qDummy',    -12, -172, 2.2,  0.3, 0, null],
+  ['qBanner',   -37, -190, 3.0,  0,   0, null],
+  ['qBanner',   -19, -190, 3.0,  0,   0, null],
+
+  // Kharanos Snowy Village (-28, -112) — roads N-S at x=-28, E at z=-112, WSW to Anvilmar
+  ['qForge',     -8, -124, 2.2, -0.9, 0, 'village'],
+  ['swOrange',  -48, -116, 0.96, 0.7, 0, 'village'],
+  ['qHouseC',   -46, -128, 2.2,  0.3, 0, 'village'],
+  ['qHouseD',   -10, -100, 2.2, -0.6, 0, 'village'],
+  ['bCaravan',  -14,  -92, 1.12,-0.3, 0, null],
+  ['qBonfire',  -42,  -96, 3.4,  0,   1.2, null],
+  ['aHorseW',   -38,  -94, 0.32, 0.6, 0, null],
+
+  // Anvilmar Dwarven Outpost (-112, -74)
+  ['qHouseB',  -114,  -62, 2.2,  0.4, 0, 'village'],
+  ['qHouseD',  -126,  -78, 2.2,  0.9, 0, 'village'],
+  ['qWatchRoof',-104, -92, 2.6, -0.4, 0, null],
+  ['qBonfire', -116,  -84, 3.2,  0,   1.1, null],
+];
+
+const LOCH_HUBS = [
+  ['qForge',    132, -116, 2.2,  0.5, 0, 'village'],
+  ['swOrange',  162,  -96, 0.96,-0.7, 0, 'farm'],
+  ['qHouseB',   162, -116, 2.2, -0.4, 0, 'village'],
+  ['qHouseC',   132,  -88, 2.2,  0.8, 0, 'farm'],
+  ['qWatchRoof',160,  -82, 2.6, -0.2, 0, null],
+  ['qDock',     182, -120, 3.4, -0.4, 0, null, 0.05],
+  ['bCaravan',  142,  -86, 1.12, 0.2, 0, null],
+  ['qWheat',    122,  -94, 5.8,  0.3, 0, null],
+  ['wCherry',   140, -124, 0.95, 0.4, 1.1, null],
+  ['aCow',      126, -112, 0.34, 0.5, 0, null],
+];
+
+const WETLANDS_HUBS = [
+  ['qPort',    -206, -264, 5.6, Math.PI * 0.5, 4.8, null, 0.25],
+  ['bGalleon', -236, -268, 1.55,-0.25, 0, null, WATER_Y - 0.15],
+  ['swTower',  -164, -248, 0.95, 0, 0, null],
+  ['swTower',  -164, -280, 0.95, 0, 0, null],
+  ['swWall',   -164, -254, 0.9,  Math.PI/2, 0, null],
+  ['swWall',   -164, -274, 0.9,  Math.PI/2, 0, null],
+  ['qForge',   -192, -250, 2.2,  0.6, 0, 'village'],
+  ['swOchre',  -192, -280, 0.95, 0.4, 0, 'village'],
+  ['swOchre',  -176, -280, 0.95,-0.5, 0, 'village'],
+  ['qMarket',  -174, -248, 3.6,  0.2, 0, null],
+  ['bCaravan', -154, -252, 1.12, 0.2, 0, null],
+  ['qDummy',   -158, -252, 2.2,  0.4, 0, null],
+
+  ['qMine',     -68, -282, 4.8,  0.2, 0, 'village'],
+  ['qHouseD',   -52, -256, 2.2, -0.6, 0, 'village'],
+  ['qBonfire',  -60, -256, 3.4,  0,   1.1, null],
+  ['qWatchRoof', 44, -278, 2.6,  0.3, 0, 'village'],
+  ['qHouseB',    46, -252, 2.2, -0.8, 0, 'village'],
+  ['qBonfire',   56, -252, 3.2,  0,   1.1, null],
+  // Dun Algaz watchtower moved cleanly off road & marsh channel to dry overlook!
+  ['qWatchRTS', 118, -200, 4.6,  0.5, 0, null],
+];
+
+const CAMP_SPOTS = [
+  [130, 145, 0.6], [190, 228, -0.5], [-172, 182, 0.8], [-222, 255, 0.2],
+  [-82, -104, 1.1], [95, -138, -0.7], [-88, -242, 0.4], [24, -252, -0.9],
+];
+
+export function getRuralTerraces(extraHubs = []) {
+  const out = [];
+  const skip = (k) => k.startsWith('a') || k.startsWith('w') || k === 'qBanner' || k === 'qDummy' || k === 'qTarget' || k === 'qDock' || k === 'qPort' || k === 'bGalleon' || k === 'qWheat' || k === 'qFarmDirt' || k === 'qCorn' || k === 'qBonfire' || k === 'qWell' || k === 'qCart';
+  for (const arr of [ELWYNN_HUBS, WESTFALL_HUBS, IRONFORGE_HUBS, LOCH_HUBS, WETLANDS_HUBS]) {
+    for (const row of arr) {
+      const [k, x, z] = row;
+      if (skip(k)) continue;
+      out.push({ x, z, r: 6.5, blend: 5.5 });
+    }
+  }
+  for (const [cx, cz] of CAMP_SPOTS) out.push({ x: cx, z: cz, r: 6.5, blend: 5.5 });
+  out.push({ x: -28, z: -206, r: 9.0, blend: 7.0 }); // Ironforge Great Gate
+  for (const h of extraHubs) out.push({ x: h.x, z: h.z, r: 6.5, blend: 5.5 });
+  return out;
+}
+
 export function buildEasternKingdomsWorld(scene, MODELS) {
   // Spatial Chunk Buckets (10x10 grid across 720m!) for crisp Frustum + Distance Culling
   const CHUNK_N = 10;
@@ -237,7 +420,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   });
 
   const INSTANCED_BATCH_KEYS = new Set([
-    'swWall','swTower','swBlue','swPurple','swOrange','swOchre','swLamp',
+    'swWall','swTower','swRailing','swBlue','swPurple','swOrange','swOchre','swLamp',
     'wOakA','wOakB','wPine','wAutumnOak','wOrchard','wSnowPine','wCherry','tDead',
   ]);
   const instBatches = {};
@@ -254,14 +437,15 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     if (!MODELS.swLamp) return;
     const y = yOverride !== null ? yOverride : getTerrainHeight(x, z);
     addBatch('swLamp', x, y, z, rotY, 1.0);
+    blockCircle(x, z, 0.52);
 
     // Warm radial lantern halo right around the glass bulb + warm light pool on pavement below!
     const lx = x + Math.cos(rotY) * 0.78;
     const lz = z - Math.sin(rotY) * 0.78;
     const ly = y + 3.85;
-    lampHaloPts.push({ x: lx, y: ly, z: lz, sc: 2.5 });
-    lampPoolPts.push({ x: lx, y: y + 0.08, z: lz, sc: 7.4 });
-    lightSources.push({ x: lx, y: ly, z: lz, color: 0xffb347, baseInt: 7.2, isFire: false });
+    lampHaloPts.push({ x: lx, y: ly, z: lz, sc: 2.8 });
+    lampPoolPts.push({ x: lx, y: y + 0.08, z: lz, sc: 8.6 });
+    lightSources.push({ x: lx, y: ly, z: lz, color: 0xffb347, baseInt: 5.5, isFire: false });
   }
 
   function place(key, x, z, scale = 1, rotY = 0, blockR = 0, yOverride = null, isClutter = false) {
@@ -280,15 +464,14 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     }
 
     if (key === 'qBonfire') {
-      lampHaloPts.push({ x, y: y + 1.4, z, sc: 3.4 });
-      lampPoolPts.push({ x, y: y + 0.09, z, sc: 8.6 });
-      lightSources.push({ x, y: y + 1.8, z, color: 0xff7b29, baseInt: 9.5, isFire: true });
+      lampHaloPts.push({ x, y: y + 1.4, z, sc: 3.6 });
+      lampPoolPts.push({ x, y: y + 0.09, z, sc: 10.0 });
+      lightSources.push({ x, y: y + 1.8, z, color: 0xff7b29, baseInt: 7.0, isFire: true });
     }
 
-    if (OBB_BUILDING_KEYS.has(key)) {
-      const tight = (key === 'bIronforge' || key === 'bDam') ? 0.72
-                  : (key === 'bCathedral' || key === 'bKeep') ? 0.88
-                  : (key === 'swFountain') ? 0.88 : 0.84;
+    if (OBB_BUILDING_KEYS.has(key) && key !== 'swWall') {
+      const tight = (key === 'bIronforge' || key === 'bDam') ? 0.76
+                  : (key === 'swFountain') ? 0.96 : 0.98;
       registerBuildingOBB(tpl, x, z, scale, rotY, tight);
     } else if (blockR > 0) {
       blockCircle(x, z, blockR);
@@ -344,359 +527,272 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   }
 
   // =========================================================================
-  // 1. BRIDGES & MONUMENTAL 6-DISTRICT STORMWIND WALLS (148m x 134m!)
+  // 1. BRIDGES, SIDE PARAPETS, OCTAGONAL STORMWIND WALLS & CANAL RAILINGS!
   // =========================================================================
   for (const br of BRIDGES) {
-    if (br.type === 'valley') place('bValleyBr', br.x, br.z, 1.12, Math.PI, 0, br.y);
-    else if (br.type === 'canal') place('bCanalBr', br.x, br.z, 1.08, br.rotY, 0, br.y);
-    else place('bRiverBr', br.x, br.z, 1.10, br.rotY, 0, br.y);
+    if (br.type === 'valley') place('bValleyBr', br.x, br.z, 1.08, Math.PI, 0, br.y);
+    else if (br.type === 'canal') place('bCanalBr', br.x, br.z, 1.34, br.rotY, 0, br.y);
+    else place('bRiverBr', br.x, br.z, 1.12, br.rotY, 0, br.y);
+
+    // Bridge side parapet OBBs so crowd separation can NEVER push anyone sideways off a bridge!
+    if (br.type === 'canal' || br.type === 'valley') {
+      const spanHalf = br.alongX ? br.lw : br.ld;
+      const acrossHalf = br.alongX ? br.ld : br.lw;
+      for (const side of [-1, 1]) {
+        const lx = br.alongX ? 0 : side * (acrossHalf + 0.15);
+        const lz = br.alongX ? side * (acrossHalf + 0.15) : 0;
+        const wx = br.x + lx * br.cos + lz * br.sin;
+        const wz = br.z - lx * br.sin + lz * br.cos;
+        const hx = br.alongX ? spanHalf * 0.92 : 0.38;
+        const hz = br.alongX ? 0.38 : spanHalf * 0.92;
+        blockOBB(wx, wz, hx, hz, br.rotY);
+      }
+    }
   }
 
-  const swY = 2.4;
+  const swY = SW_STREET_Y;
   const W_STEP = 8.0;
-  // South Fortified Limestone Wall (z = +114) with Grand Lion Gate Gap at x = -90 (-99..-81)
-  for (let wx = -178; wx <= -38; wx += W_STEP) {
-    if (wx > -100 && wx < -80) continue;
-    place('swWall', wx, 114, 1.0, 0, 0, swY);
+  // Gate openings along octagonal Stormwind curtain walls
+  const GATES = [
+    { x:  -96, z: 118, halfGap: 9.0 }, // Grand Lion Gate (South)
+    { x: -192, z:  48, halfGap: 7.5 }, // Harbor Gate (West)
+    { x:  -22, z:  34, halfGap: 7.0 }, // Mountain Pass Gate (East)
+  ];
+  const isGateGap = (px, pz) => GATES.some(g => Math.hypot(px - g.x, pz - g.z) < g.halfGap);
+
+  // Build 8-sided non-square octagonal Stormwind curtain walls + rotated OBBs + corner/mid bastions!
+  for (let ei = 0; ei < SW_WALL_POLY.length; ei++) {
+    const [ax, az] = SW_WALL_POLY[ei];
+    const [bx, bz] = SW_WALL_POLY[(ei + 1) % SW_WALL_POLY.length];
+    const dx = bx - ax, dz = bz - az;
+    const edgeLen = Math.hypot(dx, dz);
+    const ux = dx / edgeLen, uz = dz / edgeLen;
+    // sw_wall_stone.glb runs along local X; Three.js rotation.y = -atan2(dz, dx) aligns local +X to (dx, dz)!
+    const rotY = -Math.atan2(dz, dx);
+
+    const nSegs = Math.max(1, Math.round(edgeLen / W_STEP));
+    const stepLen = edgeLen / nSegs;
+    let runStart = -1;
+    const flushRun = (sIdx, eIdx) => {
+      if (sIdx < 0 || eIdx < sIdx) return;
+      const t0 = (sIdx / nSegs) * edgeLen;
+      const t1 = ((eIdx + 1) / nSegs) * edgeLen;
+      const tm = (t0 + t1) * 0.5;
+      const len = t1 - t0;
+      blockOBB(ax + ux * tm, az + uz * tm, len * 0.5, 1.95, rotY);
+    };
+
+    for (let si = 0; si < nSegs; si++) {
+      const tm = ((si + 0.5) / nSegs) * edgeLen;
+      const px = ax + ux * tm, pz = az + uz * tm;
+      if (isGateGap(px, pz)) {
+        flushRun(runStart, si - 1);
+        runStart = -1;
+        continue;
+      }
+      if (runStart < 0) runStart = si;
+      const sc = Math.max(1.0, stepLen / 8.0);
+      place('swWall', px, pz, sc, rotY, 0, swY);
+    }
+    flushRun(runStart, nSegs - 1);
+
+    // Bastion tower at vertex + mid-edge bastion on long curtain walls
+    place('swTower', ax, az, 1.15, rotY, 0, swY);
+    if (edgeLen > 52) {
+      const mx = ax + ux * edgeLen * 0.5, mz = az + uz * edgeLen * 0.5;
+      if (!isGateGap(mx, mz)) place('swTower', mx, mz, 1.0, rotY, 0, swY);
+    }
   }
-  blockBox(-141, 114, 41, 2.0);
-  blockBox(-57, 114, 23, 2.0);
-
-  // North Fortified Limestone Wall (z = -20)
-  for (let wx = -178; wx <= -38; wx += W_STEP) place('swWall', wx, -20, 1.0, Math.PI, 0, swY);
-  blockBox(-108, -20, 74, 2.0);
-
-  // West Wall (x = -182) with Harbor Gate Gap around z = +46 (39..53)
-  for (let wz = -16; wz <= 110; wz += W_STEP) {
-    if (wz > 38 && wz < 54) continue;
-    place('swWall', -182, wz, 1.0, -Math.PI / 2, 0, swY);
+  // Flanking Gate Bastion Towers
+  for (const [tx, tz] of [[-107, 118], [-85, 118], [-192, 39], [-192, 57], [-22, 25], [-22, 43]]) {
+    place('swTower', tx, tz, 1.06, 0, 0, swY);
   }
-  blockBox(-182, 9, 2.0, 30);
-  blockBox(-182, 84, 2.0, 30);
 
-  // East Wall (x = -34) with Mountain Pass Gate Gap around z = +20 (13..27)
-  for (let wz = -16; wz <= 110; wz += W_STEP) {
-    if (wz > 12 && wz < 28) continue;
-    place('swWall', -34, wz, 1.0, Math.PI / 2, 0, swY);
+  // Grand Stone Canal Railings (sw_canal_railing.glb, GPU-instanced) + solid OBBs!
+  const canalRuns = [
+    // E-W Canal at z = 70 (banks at z = 65.8 & 74.2)
+    { x0: -180, z0: 65.8, x1:  -30, z1: 65.8, axis: 'x' },
+    { x0: -180, z0: 74.2, x1:  -30, z1: 74.2, axis: 'x' },
+    // West N-S Canal at x = -134 (banks at x = -138.0 & -130.0)
+    { x0: -138.0, z0: 14, x1: -138.0, z1: 110, axis: 'z' },
+    { x0: -130.0, z0: 14, x1: -130.0, z1: 110, axis: 'z' },
+    // East N-S Canal at x = -70 (banks at x = -74.0 & -66.0)
+    { x0:  -74.0, z0: 14, x1:  -74.0, z1: 110, axis: 'z' },
+    { x0:  -66.0, z0: 14, x1:  -66.0, z1: 110, axis: 'z' },
+  ];
+  const isNearCanalBridge = (px, pz) => BRIDGES.some(br =>
+    br.type === 'canal' && Math.abs(px - br.x) < br.w * 0.5 + 1.2 && Math.abs(pz - br.z) < br.d * 0.5 + 1.2
+  );
+  const isCanalCross = (px, pz, axis) =>
+    axis === 'x'
+      ? (Math.abs(px + 134) < 4.5 || Math.abs(px + 70) < 4.5)
+      : (Math.abs(pz - 70) < 4.5);
+
+  for (const cr of canalRuns) {
+    const len = cr.axis === 'x' ? Math.abs(cr.x1 - cr.x0) : Math.abs(cr.z1 - cr.z0);
+    const rotY = cr.axis === 'x' ? 0 : Math.PI * 0.5;
+    const steps = Math.floor(len / 4.0);
+    let rStart = -1;
+    const flushRail = (s0, s1) => {
+      if (s0 < 0 || s1 < s0) return;
+      const a = (s0 * 4.0) / len, b = ((s1 + 1) * 4.0) / len;
+      const cx = cr.x0 + (cr.x1 - cr.x0) * (a + b) * 0.5;
+      const cz = cr.z0 + (cr.z1 - cr.z0) * (a + b) * 0.5;
+      const half = Math.max(1.5, ((s1 - s0 + 1) * 4.0) * 0.5);
+      blockOBB(cx, cz, cr.axis === 'x' ? half : 0.36, cr.axis === 'x' ? 0.36 : half, 0);
+    };
+    for (let i = 0; i < steps; i++) {
+      const t = ((i + 0.5) * 4.0) / len;
+      const px = cr.x0 + (cr.x1 - cr.x0) * t;
+      const pz = cr.z0 + (cr.z1 - cr.z0) * t;
+      if (isNearCanalBridge(px, pz) || isCanalCross(px, pz, cr.axis) || getStormwindPolygonSDF(px, pz) > -2.5) {
+        flushRail(rStart, i - 1);
+        rStart = -1;
+        continue;
+      }
+      if (rStart < 0) rStart = i;
+      place('swRailing', px, pz, 1.0, rotY, 0, swY);
+    }
+    flushRail(rStart, steps - 1);
   }
-  blockBox(-34, -4, 2.0, 16);
-  blockBox(-34, 71, 2.0, 43);
-
-  // 16 Monumental Limestone Bastion Towers with Iconic Royal Blue Spires!
-  for (const [tx, tz, sc] of [
-    [-182, 114, 1.15], [-34, 114, 1.15], [-182, -20, 1.15], [-34, -20, 1.15],
-    [-156, 114, 1.0],  [-124, 114, 1.0], [-62, 114, 1.0],
-    [-146, -20, 1.0],  [-108, -20, 1.05],[-70, -20, 1.0],
-    [-182, 36, 1.05],  [-182, 56, 1.05], [-182, 84, 0.95],
-    [-34,  10, 1.05],  [-34,  30, 1.05], [-34,  74, 0.95],
-  ]) place('swTower', tx, tz, sc, 0, 0, swY);
 
   // =========================================================================
-  // 2. MONUMENTAL 6-DISTRICT STORMWIND CITY (ZERO BLANK SLABS!)
+  // 2. SPACIOUS 6-DISTRICT OCTAGONAL STORMWIND CITY (ZERO AVENUES BLOCKED!)
   // =========================================================================
-  // Grand Lion Gate, Cathedral of Light, Stormwind Keep & 2 Marble Lion Fountains!
-  place('bGate',      -90, 114, 1.25, Math.PI, 0, swY);
-  place('bCathedral',-108,  -3, 1.42, Math.PI, 0, swY);
-  place('bKeep',      -52,   2, 1.32, Math.PI, 0, swY);
-  place('swFountain', -90,  96, 0.95, 0,       0, swY); // Trade District Central Lion Fountain!
-  place('swFountain',-108,  36, 1.12, 0,       0, swY); // Cathedral Square Grand Marble Fountain!
+  // Grand Lion Gate at (-96, 118) — TWO hollow side pillar OBBs leaving center 9.8m walkable!
+  place('bGate',      -96, 118, 1.25, Math.PI, 0, swY);
+  blockOBB(-103.5, 118, 2.6, 3.2, 0);
+  blockOBB( -88.5, 118, 2.6, 3.2, 0);
+
+  // Cathedral of Light (far North of grand 40m Cathedral Square) & Stormwind Keep (elevated NE promontory!)
+  place('bCathedral', -108, -8, 1.44, Math.PI, 0, swY);
+  place('bKeep',       -48,  2, 1.32, Math.PI, 0, getTerrainHeight(-48, 2));
+  place('swFountain',  -96, 94, 1.00, 0,       0, swY); // Trade Plaza Grand Lion Fountain!
+  place('swFountain', -108, 28, 1.18, 0,       0, swY); // Cathedral Square Grand Marble Fountain!
 
   const swBuildings = [
-    // --- DISTRICT 1: TRADE DISTRICT (Royal Blue 3-Story Rowhouses, Bank, Auction, Market Stalls!) ---
-    ['swBlue',  -122, 108, 1.05, Math.PI], ['swBlue',  -114, 108, 1.02, Math.PI], ['swBlue', -105, 108, 1.04, Math.PI],
-    ['swBlue',   -75, 108, 1.05, Math.PI], ['swBlue',  -122,  83, 1.04, 0],       ['swBlue', -114,  83, 1.02, 0],
-    ['swBlue',  -100,  83, 1.00, 0],       ['swBlue',   -76,  83, 1.05, 0],
-    ['swBlue',  -123,  96, 1.00, Math.PI/2],['swBlue',  -74,  96, 1.00, -Math.PI/2],
-    ['qStall1',  -98, 103, 2.3,  Math.PI], ['qStall2',  -82, 103, 2.3,  Math.PI],
-    ['qStall1',  -98,  89, 2.3,  0],       ['qStall2',  -82,  89, 2.3,  0],
-    ['bCaravan', -81, 106, 1.08, 0.25],    ['qBellTower',-74, 105, 2.2, 0],
+    // --- DISTRICT 1: TRADE DISTRICT (Rowhouses cleanly framing the wide 35m Trade Plaza!) ---
+    ['swBlue',  -124, 111, 1.02, Math.PI], ['swBlue',  -124,  79, 1.02, 0],
+    ['qStall1', -116,  83, 2.1,  0],       ['qStall2', -116, 106, 2.1,  Math.PI],
+    ['bCaravan', -81,  80, 1.05, 0.25],    ['qBellTower',-124,103, 2.1, Math.PI/2],
 
-    // --- DISTRICT 2: MAGE QUARTER (Arcane Purple Spire Townhouses & Towers!) ---
-    ['swPurple',-174, 108, 1.05, Math.PI], ['swPurple',-165, 108, 1.02, Math.PI], ['swPurple',-147, 108, 1.04, Math.PI],
-    ['swPurple',-139, 108, 1.00, Math.PI], ['swPurple',-174,  83, 1.05, 0],       ['swPurple',-165,  83, 1.02, 0],
-    ['swPurple',-147,  83, 1.04, 0],       ['swPurple',-139,  83, 1.00, 0],
-    ['swPurple',-174,  96, 1.02, Math.PI/2],['swTower', -156,  96, 0.72, 0],
-    ['qStall1', -149,  92, 2.2,  0.4],     ['qStall2', -163,  92, 2.2, -0.4],
+    // --- DISTRICT 2: MAGE QUARTER (Arcane Purple Spire Townhouses outside wide avenues!) ---
+    ['swPurple',-154, 111, 1.00, Math.PI],
+    ['swPurple',-178,  81, 1.00, 0],       ['swPurple',-145,  81, 1.00, 0],
+    ['swTower', -144, 106, 0.80, 0],       ['qStall1', -172,  76, 2.0,  Math.PI],
 
-    // --- DISTRICT 3: THE PARK (Lush Emerald Garden, Cherry Trees, Rose Hedges, Gazebo!) ---
-    ['qGazebo', -156,  46, 2.1,  0],
-    ['wCherry', -170,  60, 1.12, 0.4],     ['wCherry', -142,  60, 1.08, 1.6],
-    ['wCherry', -170,  32, 1.10, 2.5],     ['wCherry', -142,  32, 1.12, 0.9],
-    ['wOrchard',-168,  46, 0.92, 1.1],     ['wOrchard',-144,  46, 0.92, 2.2],
-    ['wOakA',   -164,  20, 0.88, 0.6],     ['wOakB',   -148,  20, 0.88, 1.9],
-    ['swBlue',  -174,  10, 0.98, 0],       ['swBlue',  -164,  10, 0.98, 0],       ['swBlue', -146, 10, 0.98, 0],
+    // --- DISTRICT 3: THE PARK (Curved Western Terrace, Gazebo off main avenue, Blossoming Trees!) ---
+    ['qGazebo', -170,  34, 2.1,  0],
+    ['wCherry', -176,  60, 1.12, 0.4],     ['wCherry', -145,  60, 1.08, 1.6],
+    ['wCherry', -176,  24, 1.10, 2.5],     ['wCherry', -145,  32, 1.12, 0.9],
+    ['wOrchard',-170,  46, 0.92, 1.1],     ['wOrchard',-146,  44, 0.92, 2.2],
+    ['wOakA',   -164,  10, 0.88, 0.6],     ['wOakB',   -148,   8, 0.88, 1.9],
+    ['swBlue',  -176,  10, 0.96, 0.6],
 
-    // --- DISTRICT 4: CATHEDRAL SQUARE (Royal Blue Rowhouses, Cherry Trees, Benches & Sunburst Plaza!) ---
-    ['swBlue',  -124,  64, 1.05, Math.PI], ['swBlue',  -116,  64, 1.02, Math.PI], ['swBlue',  -98,  64, 1.02, Math.PI],
-    ['swBlue',   -76,  64, 1.05, Math.PI], ['swBlue',  -124,  54, 1.02, Math.PI/2],['swBlue', -124, 36, 1.05, Math.PI/2],
-    ['swBlue',  -124,  26, 1.02, Math.PI/2],['swBlue', -124,  12, 1.04, Math.PI/2],
-    ['swBlue',   -76,  54, 1.02,-Math.PI/2],['swBlue',  -76,  36, 1.05,-Math.PI/2],
-    ['swBlue',   -76,  26, 1.02,-Math.PI/2],['swBlue',  -76,  12, 1.04,-Math.PI/2],
-    ['wCherry', -118,  44, 0.96, 0.5],     ['wCherry',  -98,  44, 0.96, 1.9],
-    ['wCherry', -118,  28, 0.96, 2.7],     ['wCherry',  -98,  28, 0.96, 0.8],
-    ['wOrchard', -96,  12, 0.90, 1.2],     ['wOrchard',-120,  12, 0.90, 2.4],
+    // --- DISTRICT 4: CATHEDRAL SQUARE (Spacious 40m Square framed cleanly along outer flanks!) ---
+    ['swBlue',  -124,  60, 1.02, Math.PI], ['swBlue',  -124,   6, 1.02, Math.PI/2],
+    ['swBlue',   -80,  60, 1.02, Math.PI], ['swBlue',   -80,   6, 1.02,-Math.PI/2],
+    ['wCherry', -123,  38, 0.96, 0.5],     ['wCherry',  -92,  38, 0.96, 1.9],
+    ['wCherry', -123,  16, 0.96, 2.7],     ['wCherry',  -92,  16, 0.96, 0.8],
 
-    // --- DISTRICT 5: DWARVEN DISTRICT (Terracotta-Orange Stone Rowhouses & Forge Plaza!) ---
-    ['swOrange', -60,  64, 1.04, Math.PI], ['swOrange', -42,  64, 1.04, Math.PI],
-    ['swOrange', -40,  54, 1.05,-Math.PI/2],['swOrange',-40,  36, 1.06,-Math.PI/2],
-    ['swOrange', -60,  54, 1.02, Math.PI/2],['swOrange',-60,  36, 1.04, Math.PI/2],
-    ['swOrange', -40,   4, 1.02,-Math.PI/2],['qBonfire',-50,  36, 3.2, 0],
-    ['qForge',   -58,  26, 2.1,  Math.PI/2],['bCaravan',-48,  56, 1.05, 0.2],
+    // --- DISTRICT 5: DWARVEN DISTRICT (Terracotta Rowhouses & Forge Plaza set off avenues!) ---
+    ['swOrange', -60,  60, 1.00, Math.PI], ['swOrange', -33,  60, 1.00, Math.PI],
+    ['swOrange', -32,  14, 1.02,-Math.PI/2],
+    ['qBonfire', -60,  34, 2.9,  0],       ['qForge',   -60,  14, 2.0, Math.PI/2],
 
-    // --- DISTRICT 6: OLD TOWN (Warm Ochre Townhouses, SI:7 Barracks & Training Grounds!) ---
-    ['swOchre',  -60, 108, 1.04, Math.PI], ['swOchre',  -42, 108, 1.04, Math.PI],
-    ['swOchre',  -60,  83, 1.02, 0],       ['swOchre',  -42,  83, 1.04, 0],
-    ['qBarracks',-42,  96, 4.4, -Math.PI/2],['qArchery',-58,  96, 4.2,  Math.PI/2],
-    ['qDummy',   -50,  90, 2.2,  0.4],     ['qTarget',  -50, 102, 2.2, -0.5],
+    // --- DISTRICT 6: OLD TOWN (Ochre Townhouses, SI:7 Barracks & Archery Grounds!) ---
+    ['swOchre',  -59, 108, 1.00, Math.PI], ['swOchre',  -48, 110, 1.00, Math.PI],
+    ['swOchre',  -59,  81, 1.00, 0],
+    ['qBarracks',-34,  81, 4.2, -Math.PI/2],['qArchery',-59, 103, 4.0, Math.PI/2],
+    ['qDummy',   -38,  82, 2.2,  0.4],     ['qTarget',  -38,  76, 2.2, -0.5],
   ];
-  for (const [k, x, z, sc, r] of swBuildings) place(k, x, z, sc, r, 0, swY);
+  for (const [k, x, z, sc, r] of swBuildings) {
+    const isTree = k.startsWith('w');
+    place(k, x, z, sc, r, isTree ? 1.15 : 0, swY);
+  }
 
   // Stormwind Flower Beds, Benches, Barrels, Crates & Royal Banners!
   for (const [k, x, z, sc, r] of [
-    ['fFlower',-101,36,1.3,0], ['fFlower',-115,36,1.3,1], ['fFlower',-108,43,1.3,2], ['fFlower',-108,29,1.3,3],
-    ['fFlower',-162,52,1.5,0], ['fFlower',-150,52,1.5,1], ['fFlower',-162,40,1.5,2], ['fFlower',-150,40,1.5,3],
-    ['fBerry', -172,46,1.4,0], ['fBerry', -140,46,1.4,2], ['fFlower',-96,96,1.2,0],  ['fFlower',-84,96,1.2,1],
-    ['qBench', -114,42,2.2,0.7],['qBench',-102,42,2.2,-0.7],['qBench',-156,54,2.2,0],['qBench',-156,38,2.2,Math.PI],
-    ['qCart',   -86,102,2.2,0.5],['qCrate',-46,42,2.2,0.2],['qBarrel',-45,40,2.2,0],['qBags',-96,102,2.2,0.6],
-    ['qBanner', -96,118,2.8,0], ['qBanner',-84,118,2.8,0], ['qBanner',-32,16,2.6,Math.PI/2],['qBanner',-32,24,2.6,Math.PI/2],
-    ['qBanner',-115, 13,2.7,0], ['qBanner',-101,13,2.7,0], ['qBanner',-59, 14,2.7,0], ['qBanner',-45, 14,2.7,0],
+    ['fFlower',-101,34,1.3,0], ['fFlower',-115,34,1.3,1], ['fFlower',-108,21,1.3,3],
+    ['fFlower',-168,54,1.4,0], ['fFlower',-148,54,1.4,1], ['fFlower',-168,40,1.4,2],
+    ['fBerry', -178,46,1.3,0], ['fBerry', -144,46,1.3,2], ['fFlower',-102,94,1.2,0], ['fFlower',-90,94,1.2,1],
+    ['qBench', -116,38,2.2,0.7],['qBench',-100,38,2.2,-0.7],['qBench',-164,54,2.2,0],['qBench',-164,38,2.2,Math.PI],
+    ['qCart',  -118,86,2.2,0.5],['qCrate',-60,40,2.2,0.2],['qBarrel',-60,38,2.2,0],['qBags',-114,102,2.2,0.6],
+    ['qBanner',-102,122,2.8,0],['qBanner',-90,122,2.8,0], ['qBanner',-20,30,2.6,Math.PI/2],['qBanner',-20,38,2.6,Math.PI/2],
+    ['qBanner',-115,  4,2.7,0],['qBanner',-101, 4,2.7,0],['qBanner',-55,14,2.7,0], ['qBanner',-41,14,2.7,0],
   ]) place(k, x, z, sc, r, 0, swY, true);
 
-  // 50 Ornate Glowing Stormwind Streetlamps lining EVERY Boulevard, Canal Bridge, Plaza, Cathedral & Keep!
+  // Ornate Glowing Stormwind Streetlamps lining ALL Wide Boulevards, Bridges, Plazas, Cathedral & Keep!
   for (const [lx, lz, lr] of [
-    // Trade District & Lion Fountain Plaza
-    [-95,109,0], [-85,109,Math.PI], [-95,99,0], [-85,99,Math.PI], [-95,88,0], [-85,88,Math.PI],
-    [-112,99,0], [-112,91,0], [-126,96,Math.PI/2], [-72,96,-Math.PI/2],
-    // Canal Bridge Lamps!
-    [-94,74,0], [-86,74,Math.PI], [-112,74,0], [-152,74,0], [-54,74,0],
-    [-132,50,Math.PI/2], [-66,50,-Math.PI/2],
-    // Cathedral Square, Cathedral Steps & Stormwind Keep Forecourt!
-    [-114,48,0], [-102,48,Math.PI], [-116,36,0], [-100,36,Math.PI], [-114,24,0], [-102,24,Math.PI],
-    [-116,14,0], [-100,14,Math.PI], [-58,15,0],  [-46,15,Math.PI],
-    [-90,48,0],  [-90,24,0], [-82,18,0], [-66,18,0],
+    // Trade Plaza & Lion Gate Boulevard
+    [-103,112,0], [-89,112,Math.PI], [-104,102,0], [-88,102,Math.PI], [-104,86,0], [-88,86,Math.PI],
+    [-118,98,0],  [-118,90,0],       [-128,94,Math.PI/2], [-76,94,-Math.PI/2],
+    // Canal Bridges
+    [-101,70,0], [-112,70,0], [-92,70,Math.PI], [-153,70,0], [-52,70,0],
+    [-134,53,Math.PI/2], [-70,53,-Math.PI/2], [-134,99,Math.PI/2], [-70,99,-Math.PI/2],
+    // Cathedral Square & Keep Forecourt
+    [-116,44,0], [-100,44,Math.PI], [-120,28,0], [-96,28,Math.PI], [-116,12,0], [-100,12,Math.PI],
+    [-116, 4,0], [-100, 4,Math.PI], [-56,14,0],  [-42,14,Math.PI],
+    [-86,44,0],  [-86,22,0],        [-78,18,0],  [-62,18,0],
     // The Park & Mage Quarter
-    [-162,46,0], [-150,46,Math.PI], [-156,60,0], [-156,32,Math.PI],
-    [-162,96,0], [-150,96,Math.PI], [-156,104,0], [-156,88,Math.PI],
+    [-166,46,0], [-150,46,Math.PI], [-158,60,0], [-158,34,Math.PI],
+    [-166,94,0], [-150,94,Math.PI], [-158,102,0],[-158,86,Math.PI],
     // Dwarven District & Old Town
-    [-54,46,0],  [-46,46,Math.PI],  [-54,28,0],  [-46,28,Math.PI],
-    [-54,96,0],  [-46,96,Math.PI],
-    // Valley of Heroes Bridge Lamps!
-    [-95,121,0], [-85,121,Math.PI], [-95,131,0], [-85,131,Math.PI],
-  ]) placeLamp(lx, lz, lr, lz <= 114 ? swY : null);
+    [-56,48,0],  [-40,48,Math.PI],  [-54,28,0],  [-42,28,Math.PI],
+    [-54,94,0],  [-42,94,Math.PI],
+    // Valley of Heroes Causeway
+    [-101,124,0], [-91,124,Math.PI], [-101,136,0], [-91,136,Math.PI],
+  ]) placeLamp(lx, lz, lr, lz <= 118 ? swY : null);
 
-  // STORMWIND HARBOR (West Coast: -216, +46) — Port + Alliance Galleon + Harbor Lamps!
-  place('qPort', -216, 46, 5.6, Math.PI * 0.5, 4.8, 0.25);
-  place('bGalleon', -246, 42, 1.55, 0.32, 0, WATER_Y - 0.15);
-  place('bCaravan', -198, 54, 1.12, 0.5, 0);
-  place('qCrate', -208, 40, 2.4, 0.3, 0, null, true);
-  place('qBarrel', -206, 38, 2.4, 0, 0, null, true);
-  placeLamp(-192, 42, 0); placeLamp(-192, 50, Math.PI); placeLamp(-210, 42, 0);
+  // STORMWIND HARBOR (West Coast: -222, +48) — Port + Alliance Galleon + Harbor Lamps!
+  place('qPort', -226, 48, 5.4, Math.PI * 0.5, 4.8, 0.25);
+  place('bGalleon', -254, 42, 1.55, 0.32, 0, WATER_Y - 0.15);
+  place('bCaravan', -204, 58, 1.12, 0.5, 0);
+  place('qCrate', -212, 40, 2.4, 0.3, 0, null, true);
+  place('qBarrel', -210, 38, 2.4, 0, 0, null, true);
+  placeLamp(-198, 43, 0); placeLamp(-198, 53, Math.PI); placeLamp(-216, 43, 0);
 
   // =========================================================================
-  // 3. ELWYNN FOREST LANDMARKS + ROADSIDE SIGNPOSTS & LAMPS
+  // 3-7. RURAL LANDMARKS & VILLAGES (ALL OFFSET CLEANLY OFF ROADS!)
   // =========================================================================
-  const elwynnHubs = [
-    // Goldshire (-10, 192)
-    ['qForge',    6, 186, 2.2, -1.1, 0, 'village'],
-    ['qStable', -26, 198, 2.2,  0.6, 0, 'farm'],
-    ['qHouseA',   4, 204, 2.2, -0.8, 0, 'village'],
-    ['qHouseC', -24, 180, 2.2,  0.4, 0, 'farm'],
-    ['qGazebo',  -2, 196, 1.9,  0.2, 0, null],
-    ['qWell',   -16, 192, 2.5,  0,   1.8, null],
-    ['bCaravan', -2, 178, 1.15,-0.45, 0, null],
-    ['qFarmDirt',14, 204, 4.4,  0.2, 0, null],
-    ['qWheat',   16, 178, 5.8,  0.3, 0, null],
-    ['wOrchard', -20,172, 0.96, 0.5, 1.1, null],
-    ['wCherry',   12,212, 0.98, 1.8, 1.1, null],
-    ['aHorse',  -22, 204, 0.32, 0.8, 0, null],
-    ['aHorseW', -18, 206, 0.32, 0.2, 0, null],
-    ['aCow',     20, 194, 0.34, 1.1, 0, null],
-
-    // Northshire Abbey Valley (66, 98)
-    ['qTemple',   66,  90, 5.2, 0, 0, 'village'],
-    ['qBellTower',76,  92, 2.4, -0.3, 0, null],
-    ['qHouseB',   54, 100, 2.2,  0.7, 0, 'farm'],
-    ['qHouseD',   78, 106, 2.2, -0.9, 0, 'farm'],
-    ['qWheat',    82, 118, 6.2,  0.2, 0, null],
-    ['qCorn',     72, 116, 2.4,  0.4, 0, null],
-    ['qFarmDirt', 58, 114, 4.4,  0.1, 0, null],
-    ['wCherry',   56,  88, 0.98, 0.8, 1.1, null],
-    ['wOrchard',  76,  82, 0.94, 2.1, 1.1, null],
-    ['bCaravan',  60, 108, 1.08, 0.7, 0, null],
-
-    // Crystal Lake Dock (48, 192)
-    ['qDock',     46, 192, 3.4, 0.4, 0, null, 0.05],
-    // Fargodeep Mine (-10, 264)
-    ['qMine',    -10, 268, 4.8, Math.PI, 0, 'village'],
-    ['qCart',     -2, 260, 2.2, -0.5, 0, null],
-    // Tower of Azora (118, 214)
-    ['swTower',  118, 222, 0.88, 0.2, 0, null],
-    ['qHouseA',  108, 226, 2.1,  0.8, 0, 'village'],
-    // Stone Cairn Lake Central Island Ruins (184, 124)
-    ['qWatchRoof',184,124, 2.6,  0.5, 0, null],
-    ['wOakA',    188, 126, 1.05, 0.4, 1.1, null],
-    // Eastvale Logging Camp (236, 186)
-    ['qSawmill', 240, 182, 2.4, -0.7, 0, 'village'],
-    ['qHouseB',  228, 196, 2.2,  0.5, 0, 'farm'],
-    ['qHouseC',  244, 196, 2.2, -1.1, 0, 'village'],
-    ['bCaravan', 220, 178, 1.12, 0.3, 0, null],
-    ['aHorse',   224, 194, 0.32,-0.6, 0, null],
-    ['aCow',     234, 206, 0.34, 0.4, 0, null],
-    // Westbrook Garrison (-78, 206)
-    ['qWatchRTS',-78, 196, 4.6,  0.4, 0, null],
-    ['qBarracks',-74, 216, 4.2, -0.6, 0, 'village'],
-    ['qDummy',   -84, 212, 2.2,  0.6, 0, null],
-    ['qTarget',  -84, 202, 2.2, -0.4, 0, null],
-    ['qBonfire', -78, 210, 3.2,  0,   1.0, null],
-  ];
-  for (const [k, x, z, sc, r, br, dress, yO] of elwynnHubs) {
+  for (const [k, x, z, sc, r, br, dress, yO] of ELWYNN_HUBS) {
     place(k, x, z, sc, r, br, yO !== undefined ? yO : null);
     if (dress) dressHouse(x, z, 'elwynn', dress);
   }
-  for (const [lx, lz] of [[-16,188],[-4,188],[-44,166],[-72,148],[34,208],[-58,202],[64,104],[232,188]]) {
+  for (const [lx, lz] of [[-16,184],[-4,184],[-44,162],[-72,144],[34,204],[-58,198],[62,106],[228,178]]) {
     placeLamp(lx, lz, 0);
   }
-  // Iconic WoW Wooden Crossroad Signposts!
-  for (const [sx, sz, sr] of [[-32,178,0.4],[-14,196,-0.5],[-94,202,1.2],[-22,-48,0.2],[28,-108,-0.4],[-122,-258,0.7]]) {
+  for (const [sx, sz, sr] of [[-32,182,0.4],[-16,198,-0.5],[-94,199,1.2],[-10,-48,0.2],[28,-104,-0.4],[-122,-256,0.7]]) {
     place('fSign', sx, sz, 1.15, sr, 0, null, true);
   }
 
-  // =========================================================================
-  // 4. WESTFALL LANDMARKS
-  // =========================================================================
-  const westfallHubs = [
-    ['qMill',   -144, 160, 2.5,  0.4, 0, 'farm'],
-    ['qHouseB', -132, 168, 2.2, -0.7, 0, 'farm'],
-    ['qWheat',  -156, 174, 7.2,  0.2, 0, null],
-    ['qWheat',  -134, 152, 6.8, -0.1, 0, null],
-    ['qFarmDirt',-146,180, 4.8,  0.1, 0, null],
-    ['qCorn',   -138, 178, 2.5,  0.5, 0, null],
-    ['aCow',    -148, 170, 0.34, 0.7, 0, null],
-    ['bCaravan',-130, 178, 1.15, 0.6, 0, null],
-
-    ['qMill',   -160, 202, 2.5, -0.3, 0, 'farm'],
-    ['qHouseD', -144, 212, 2.2,  0.6, 0, 'farm'],
-    ['qWheat',  -174, 214, 7.4,  0.1, 0, null],
-    ['qWheat',  -168, 192, 6.8, -0.2, 0, null],
-    ['qCorn',   -156, 218, 2.5, -0.3, 0, null],
-    ['qFarmDirt',-148,198, 4.8,  0.3, 0, null],
-    ['aCow',    -164, 208, 0.34, 1.2, 0, null],
-
-    ['qMine',   -208, 154, 4.8,  0.3, 0, 'village'],
-    ['qMine',   -236, 224, 4.8,  1.4, 0, 'village'],
-    ['qWheat',  -202, 246, 7.0,  0.4, 0, null],
-
-    ['qWatchRTS',-164,248, 5.4,  0.3, 0, null],
-    ['qWatchRoof',-174,254,2.7,  0.6, 0, 'village'],
-    ['qHouseA', -172, 240, 2.2,  0.8, 0, 'farm'],
-    ['bCaravan',-156, 258, 1.15,-0.5, 0, null],
-    ['qDummy',  -158, 244, 2.2,  0.4, 0, null],
-    ['qBonfire',-157, 254, 3.4,  0,   1.2, null],
-
-    ['qMine',   -214, 294, 5.0,  0.5, 0, null],
-    ['qHouseC', -194, 282, 2.2, -0.9, 0, 'village'],
-    ['qHouseD', -204, 278, 2.2,  0.2, 0, 'village'],
-    ['qHouseA', -194, 296, 2.2, -1.4, 0, 'village'],
-    ['bLighthouse',-252,304,1.45,0,   0, null],
-  ];
-  for (const [k, x, z, sc, r, br, dress] of westfallHubs) {
+  for (const [k, x, z, sc, r, br, dress] of WESTFALL_HUBS) {
     place(k, x, z, sc, r, br);
     if (dress) dressHouse(x, z, 'westfall', dress);
   }
-  for (const [lx, lz] of [[-160,242],[-152,250],[-140,174],[-198,288]]) placeLamp(lx, lz, 0);
+  for (const [lx, lz] of [[-160,238],[-150,254],[-138,174],[-196,282]]) placeLamp(lx, lz, 0);
 
-  // =========================================================================
-  // 5. DUN MOROGH & IRONFORGE (SNOWY ALPINE PEAKS, GREAT GATE & KHARANOS!)
-  // =========================================================================
   place('bIronforge', -28, -206, 1.45, Math.PI, 0, getTerrainHeight(-28, -206));
-  const ironforgeHubs = [
-    ['qWatchRTS', -48, -186, 5.0,  0.3, 0, null],
-    ['qWatchRTS',  -8, -186, 5.0, -0.3, 0, null],
-    ['qForge',    -46, -172, 2.3,  0.8, 0, 'village'],
-    ['qBarracks',  -6, -168, 4.4, -0.9, 0, 'village'],
-    ['swOrange',  -52, -160, 0.96, 0.5, 0, 'village'],
-    ['bCaravan',  -16, -164, 1.15, 0.4, 0, null],
-    ['qBonfire',  -38, -180, 3.4,  0,   1.2, null],
-    ['qBonfire',  -18, -180, 3.4,  0,   1.2, null],
-    ['qDummy',    -14, -172, 2.2,  0.3, 0, null],
-    ['qBanner',   -37, -190, 3.0,  0,   0, null],
-    ['qBanner',   -19, -190, 3.0,  0,   0, null],
-
-    // Kharanos Snowy Village (-28, -112)
-    ['qForge',    -12, -112, 2.2, -0.9, 0, 'village'],
-    ['swOrange',  -44, -104, 0.96, 0.7, 0, 'village'],
-    ['qHouseC',   -42, -122, 2.2,  0.3, 0, 'village'],
-    ['qHouseD',   -14, -124, 2.2, -0.6, 0, 'village'],
-    ['bCaravan',  -20,  -98, 1.12,-0.3, 0, null],
-    ['qBonfire',  -28, -106, 3.4,  0,   1.2, null],
-    ['aHorseW',   -36,  -98, 0.32, 0.6, 0, null],
-
-    // Anvilmar Dwarven Outpost (-112, -74)
-    ['qHouseB',  -112,  -68, 2.2,  0.4, 0, 'village'],
-    ['qHouseD',  -122,  -78, 2.2,  0.9, 0, 'village'],
-    ['qWatchRoof',-104, -82, 2.6, -0.4, 0, null],
-    ['qBonfire', -112,  -76, 3.2,  0,   1.1, null],
-  ];
-  for (const [k, x, z, sc, r, br, dress] of ironforgeHubs) {
+  for (const [k, x, z, sc, r, br, dress] of IRONFORGE_HUBS) {
     place(k, x, z, sc, r, br);
     if (dress) dressHouse(x, z, 'snow', dress);
   }
-  for (const [lx, lz] of [[-34,-136],[-22,-136],[-34,-162],[-22,-162],[-34,-94],[-22,-94],[-34,-184],[-22,-184]]) {
+  for (const [lx, lz] of [[-36,-136],[-20,-136],[-36,-162],[-20,-162],[-36,-94],[-20,-94],[-36,-184],[-20,-184]]) {
     placeLamp(lx, lz, lx < -28 ? 0 : Math.PI);
   }
 
-  // =========================================================================
-  // 6. LOCH MODAN — THELSAMAR & STONEWROUGHT DAM!
-  // =========================================================================
   place('bDam', 192, -198, 1.45, Math.PI, 0, getTerrainHeight(192, -198) - 4.5);
-  const lochHubs = [
-    ['qForge',    134, -112, 2.2,  0.5, 0, 'village'],
-    ['swOrange',  158,  -96, 0.96,-0.7, 0, 'farm'],
-    ['qHouseB',   158, -114, 2.2, -0.4, 0, 'village'],
-    ['qHouseC',   134,  -90, 2.2,  0.8, 0, 'farm'],
-    ['qWatchRoof',172, -104, 2.6, -0.2, 0, null],
-    ['qDock',     182, -120, 3.4, -0.4, 0, null, 0.05],
-    ['bCaravan',  142,  -88, 1.12, 0.2, 0, null],
-    ['qWheat',    124,  -96, 5.8,  0.3, 0, null],
-    ['wCherry',   140, -122, 0.95, 0.4, 1.1, null],
-    ['aCow',      126, -108, 0.34, 0.5, 0, null],
-  ];
-  for (const [k, x, z, sc, r, br, dress, yO] of lochHubs) {
+  for (const [k, x, z, sc, r, br, dress, yO] of LOCH_HUBS) {
     place(k, x, z, sc, r, br, yO !== undefined ? yO : null);
     if (dress) dressHouse(x, z, 'elwynn', dress);
   }
-  for (const [lx, lz] of [[142,-98],[152,-108],[188,-188]]) placeLamp(lx, lz, 0);
+  for (const [lx, lz] of [[140,-95],[154,-110],[186,-186]]) placeLamp(lx, lz, 0);
 
-  // =========================================================================
-  // 7. WETLANDS — MENETHIL HARBOR, WHELGAR'S & GREENWARDEN!
-  // =========================================================================
-  const wetlandsHubs = [
-    ['qPort',    -206, -264, 5.6, Math.PI * 0.5, 4.8, null, 0.25],
-    ['bGalleon', -236, -268, 1.55,-0.25, 0, null, WATER_Y - 0.15],
-    ['swTower',  -164, -250, 0.95, 0, 0, null],
-    ['swTower',  -164, -278, 0.95, 0, 0, null],
-    ['swWall',   -164, -258, 0.9,  Math.PI/2, 0, null],
-    ['swWall',   -164, -270, 0.9,  Math.PI/2, 0, null],
-    ['qForge',   -190, -252, 2.2,  0.6, 0, 'village'],
-    ['swOchre',  -190, -278, 0.95, 0.4, 0, 'village'],
-    ['swOchre',  -176, -278, 0.95,-0.5, 0, 'village'],
-    ['qMarket',  -174, -252, 3.6,  0.2, 0, null],
-    ['bCaravan', -154, -262, 1.12, 0.2, 0, null],
-    ['qDummy',   -158, -256, 2.2,  0.4, 0, null],
-
-    ['qMine',     -66, -278, 4.8,  0.2, 0, 'village'],
-    ['qHouseD',   -54, -264, 2.2, -0.6, 0, 'village'],
-    ['qBonfire',  -62, -268, 3.4,  0,   1.1, null],
-    ['qWatchRoof', 56, -276, 2.6,  0.3, 0, 'village'],
-    ['qHouseB',    66, -264, 2.2, -0.8, 0, 'village'],
-    ['qBonfire',   56, -264, 3.2,  0,   1.1, null],
-    ['qWatchRTS',  94, -210, 4.6,  0.5, 0, null],
-  ];
-  for (const [k, x, z, sc, r, br, dress, yO] of wetlandsHubs) {
+  for (const [k, x, z, sc, r, br, dress, yO] of WETLANDS_HUBS) {
     place(k, x, z, sc, r, br, yO !== undefined ? yO : null);
     if (dress) dressHouse(x, z, 'wetlands', dress);
   }
-  for (const [lx, lz] of [[-186,-262],[-172,-262],[-198,-262],[-60,-264],[58,-268]]) placeLamp(lx, lz, 0);
+  for (const [lx, lz] of [[-186,-256],[-172,-256],[-198,-256],[-58,-258],[58,-260]]) placeLamp(lx, lz, 0);
 
   // =========================================================================
   // 8. FLIGHT MASTER PERCHED GRYPHONS + AMBIENT WILDLIFE
@@ -728,26 +824,26 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   const lochTrees     = ['wPine', 'wPine', 'wOakA', 'wAutumnOak'];
 
   const safeHubs = [
-    [-90, 126, 18], [-10, 192, 28], [66, 98, 28], [236, 186, 26],
+    [-96, 130, 18], [-10, 192, 28], [66, 98, 28], [236, 186, 26],
     [-164, 248, 26], [-142, 168, 22], [-152, 208, 22], [-204, 288, 24], [-252, 304, 16],
     [-28, -190, 32], [-28, -112, 26], [-112, -74, 20], [146, -104, 26], [192, -198, 22],
-    [-182, -264, 30], [-64, -268, 20], [56, -270, 18], [-216, 46, 22],
+    [-182, -264, 30], [-64, -268, 20], [56, -270, 18], [-226, 48, 22],
+    [108, -206, 16],
   ];
 
   let s = 424242;
   const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 
-  // Handcrafted Stormwind North Foothill Pine & Oak Woodland Belt (z = -25..-64, x = -184..+22)!
-  // Eliminates any bare lawn behind Cathedral of Light & Stormwind Keep!
+  // Handcrafted Stormwind North Foothill Pine & Oak Woodland Belt (z = -29..-68, x = -188..+22)!
   const northRidgeRocks = [];
   for (let i = 0; i < 160; i++) {
-    const tx = -184 + rnd() * 206;
-    const tz = -25 - rnd() * 42;
-    if (getWaterMask(tx, tz) > 0.08 || getRoadFactor(tx, tz) > 0.08) continue;
+    const tx = -188 + rnd() * 210;
+    const tz = -29 - rnd() * 42;
+    if (getStormwindPolygonSDF(tx, tz) < 5.0 || getWaterMask(tx, tz) > 0.08 || getRoadFactor(tx, tz) > 0.08) continue;
     const h = getTerrainHeight(tx, tz);
     if (h < 1.4) continue;
     if (i < 82) {
-      const key = (tz < -48 && rnd() < 0.45) ? 'wSnowPine' : (rnd() < 0.62 ? 'wPine' : (rnd() < 0.5 ? 'wOakA' : 'wOakB'));
+      const key = (tz < -50 && rnd() < 0.45) ? 'wSnowPine' : (rnd() < 0.62 ? 'wPine' : (rnd() < 0.5 ? 'wOakA' : 'wOakB'));
       place(key, tx, tz, 0.92 + rnd() * 0.55, rnd() * 6.28, 1.15, h - 0.12, false);
     } else if (northRidgeRocks.length < 48) {
       northRidgeRocks.push({ x: tx, y: h - 0.3, z: tz, rot: rnd() * 6.28, sc: 2.2 + rnd() * 2.4 });
@@ -758,8 +854,8 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   for (let i = 0; i < 3400 && treesPlaced < 840; i++) {
     const tx = (rnd() - 0.5) * (WORLD_SIZE - 34);
     const tz = (rnd() - 0.5) * (WORLD_SIZE - 34);
-    // Exact rectangular Stormwind wall footprint so forests hug right outside the walls!
-    if (tx > -186 && tx < -30 && tz > -24 && tz < 118) continue;
+    // Exact octagonal Stormwind wall SDF so forests hug cleanly outside angled walls!
+    if (getStormwindPolygonSDF(tx, tz) < 5.0) continue;
     if (getWaterMask(tx, tz) > 0.08) continue;
     if (getRoadFactor(tx, tz) > 0.08) continue;
     const h = getTerrainHeight(tx, tz);
@@ -769,11 +865,9 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     const bw = getBiomeWeights(tx, tz);
     const fl = getFloraZones(tx, tz);
 
-    // Keep Sunlit Wildflower Meadows open & airy (only occasional blossoming Cherry/Orchard accents!)
     if (fl.meadow > 0.52 && bw.snow < 0.3 && rnd() < 0.86) continue;
     if (bw.westfall > 0.5 && rnd() < 0.68) continue;
     if (bw.marsh > 0.5 && rnd() < 0.38) continue;
-    // Outside dense forests, slightly sparser so dense forests visibly stand out as lush dark woods!
     if (fl.denseForest < 0.35 && bw.snow < 0.35 && rnd() < 0.42) continue;
 
     let pool = elwynnTrees;
@@ -790,23 +884,19 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   }
 
   // Crafting Stations (Dwarven District Anvils, Mage Quarter Alchemy Tables) & Outskirts Hunting Camps!
-  const anvils = [[-45, 44, 0.4], [-55, 52, -0.8], [-44, 56, 1.2], [4, 189, 0.2], [-34, -174, 0.5]];
+  const anvils = [[-57, 36, 0.4], [-35, 38, -0.8], [-57, 41, 1.2], [6, 185, 0.2], [-42, -166, 0.5]];
   for (const [ax, az, ar] of anvils) place('pAnvil', ax, az, 1.15, ar, 0.85, null, false);
-  const alchTables = [[-160, 92, 0.2], [-152, 102, 1.5], [-164, 100, -0.6]];
+  const alchTables = [[-174, 86, 0.2], [-150, 102, 1.5], [-164, 104, -0.6]];
   for (const [ax, az, ar] of alchTables) place('pAlchemy', ax, az, 1.1, ar, 1.0, null, false);
-  const camps = [
-    [130, 145, 0.6], [190, 228, -0.5], [-172, 182, 0.8], [-222, 255, 0.2],
-    [-82, -104, 1.1], [95, -138, -0.7], [-88, -242, 0.4], [24, -252, -0.9],
-  ];
-  for (const [cx, cz, cr] of camps) {
+  for (const [cx, cz, cr] of CAMP_SPOTS) {
     if (getWaterMask(cx, cz) > 0.1) continue;
     place('pTent', cx, cz, 1.15, cr, 1.4, null, false);
     place('pTent', cx + Math.cos(cr + 1.4) * 4.2, cz + Math.sin(cr + 1.4) * 4.2, 1.05, cr + 1.9, 1.3, null, false);
     place('qBonfire', cx + Math.cos(cr) * 3.0, cz + Math.sin(cr) * 3.0, 2.5, 0, 0.9, null, false);
   }
   // Iconic Duel Arena Flags outside Goldshire & Stormwind Valley of Heroes!
-  place('pDuelFlag', -24, 186, 1.0, 0.3, 0.4, null, false);
-  place('pDuelFlag', -76, 142, 1.0, -0.4, 0.4, null, false);
+  place('pDuelFlag', -26, 182, 1.0, 0.3, 0.4, null, false);
+  place('pDuelFlag', -80, 146, 1.0, -0.4, 0.4, null, false);
 
   // =========================================================================
   // 10. GPU-INSTANCED ARCHITECTURE, TREES, LAMPS & 3,400+ BOTANICAL PROPS!
@@ -879,12 +969,13 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     return outChunks;
   }
 
-  // Flush ALL repeated Stormwind architecture, streetlamps & 900+ biome trees as GPU InstancedMeshes!
+  // Flush ALL repeated Stormwind architecture, canal railings, streetlamps & 900+ biome trees as GPU InstancedMeshes!
   const instArchChunks = [];
   for (const k of ['swWall','swTower','swBlue','swPurple','swOrange','swOchre']) {
     instArchChunks.push(...buildInstancedBuckets(k, instBatches[k], 420, 2, true));
   }
-  instArchChunks.push(...buildInstancedBuckets('swLamp', instBatches.swLamp, 210, 4, false));
+  instArchChunks.push(...buildInstancedBuckets('swRailing', instBatches.swRailing, 260, 3, false));
+  instArchChunks.push(...buildInstancedBuckets('swLamp', instBatches.swLamp, 240, 4, false));
   for (const k of ['wOakA','wOakB','wPine','wAutumnOak','wOrchard','wSnowPine','wCherry','tDead']) {
     instArchChunks.push(...buildInstancedBuckets(k, instBatches[k], 340, 5, true));
   }
@@ -946,13 +1037,11 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
       if (rockPts.length < 320 && rnd() < 0.24) rockPts.push({ x, y: y - 0.15, z, rot: rnd() * 6.28, sc: 1.6 + rnd() * 1.8 });
       continue;
     }
-    // 1. Sunlit Wildflower Meadows & Stormwind Park -> dense colorful Wildflower Bushes + Red Berry/Cherry Shrubs!
     if ((fl.meadow > 0.35 || park > 0.45) && flowerPts.length < 1050 && rnd() < 0.62) {
       flowerPts.push({ x, y: y - 0.06, z, rot: rnd() * 6.28, sc: 0.95 + rnd() * 0.72 });
     } else if ((fl.berryPatch > 0.35 || fl.meadow > 0.30) && berryPts.length < 800 && rnd() < 0.50) {
       berryPts.push({ x, y: y - 0.06, z, rot: rnd() * 6.28, sc: 1.05 + rnd() * 0.75 });
     } else if (fl.denseForest > 0.30 && fernPts.length < 1000 && rnd() < 0.65) {
-      // 2. Dense Canopy Forests -> thick carpets of Woodland Ferns & Mossy Fallen Logs!
       fernPts.push({ x, y: y - 0.05, z, rot: rnd() * 6.28, sc: 0.95 + rnd() * 0.65 });
     } else if (fl.denseForest > 0.45 && logPts.length < 130 && rnd() < 0.16) {
       logPts.push({ x, y: y - 0.04, z, rot: rnd() * 6.28, sc: 0.85 + rnd() * 0.55 });
@@ -983,18 +1072,18 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     }
   }
 
-  // Zero-Stall Pooled Dynamic PointLights (Fixed 3 warm lights — NEVER toggled .visible so shaders never recompile!)
+  // Subtle Pooled Dynamic PointLights (world-baked uLightMap handles global warm city glow at ALL zoom levels!)
   const POINT_LIGHT_POOL = [];
   for (let i = 0; i < 3; i++) {
-    const pl = new THREE.PointLight(0xffb347, 0, 34, 1.35);
+    const pl = new THREE.PointLight(0xffb347, 0, 28, 1.45);
     pl.position.set(0, -100, 0);
     scene.add(pl);
     POINT_LIGHT_POOL.push(pl);
   }
 
   function updateStreetLights(camPos, lampGlow, clock, highGfx = true) {
-    glowStarMat.opacity   = Math.min(0.98, 0.28 + lampGlow * 0.42);
-    groundPoolMat.opacity = Math.min(0.84, Math.max(0.08, (lampGlow - 0.22) * 0.40));
+    glowStarMat.opacity   = Math.min(0.95, 0.28 + lampGlow * 0.36);
+    groundPoolMat.opacity = Math.min(0.34, Math.max(0.06, (lampGlow - 0.18) * 0.16));
     if (!highGfx || lampGlow < 0.42) {
       for (let i = 0; i < POINT_LIGHT_POOL.length; i++) POINT_LIGHT_POOL[i].intensity = 0;
       return;
@@ -1013,7 +1102,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
         pl.position.set(ls.x, ls.y, ls.z);
         pl.color.setHex(ls.color);
         const flicker = ls.isFire ? (0.88 + 0.12 * Math.sin(clock * 14 + i * 2.1)) : (0.96 + 0.04 * Math.sin(clock * 5 + i));
-        pl.intensity = ls.baseInt * lampGlow * flicker;
+        pl.intensity = ls.baseInt * 0.45 * lampGlow * flicker;
       } else {
         pl.intensity = 0;
       }
@@ -1031,5 +1120,5 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     clouds.push({ mesh: cm, speed: 0.8 + (i % 4) * 0.35 });
   }
 
-  return { propChunks, clutterChunks, floraChunks, perchedGryphons, clouds, dressHouse, updateStreetLights, setEcoFloraDensity };
+  return { propChunks, clutterChunks, floraChunks, fineFloraChunks, instArchChunks, perchedGryphons, clouds, lightSources, dressHouse, updateStreetLights, setEcoFloraDensity };
 }

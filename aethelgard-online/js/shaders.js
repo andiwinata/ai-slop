@@ -9,7 +9,7 @@ import {
   getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor, getStormwindAvenueFactor,
   getStormwindParkMask, getBiomeWeights, getFloraZones, isPointBlocked,
   smoothstep, vnoise
-} from './world.js?v=17';
+} from './world.js?v=18';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.56, 0.54).normalize();
 
@@ -21,9 +21,9 @@ export function createSkyDome(scene) {
     side: THREE.BackSide, depthWrite: false,
     uniforms: {
       uSunDir:    { value: SUN_DIR.clone() },
-      uTopCol:    { value: new THREE.Color(0x1f66bc) },
-      uMidCol:    { value: new THREE.Color(0x6db5ec) },
-      uHorCol:    { value: new THREE.Color(0xdcf0ff) },
+      uTopCol:    { value: new THREE.Color(0x1b6ed6) },
+      uMidCol:    { value: new THREE.Color(0x64b8f4) },
+      uHorCol:    { value: new THREE.Color(0xdcf3ff) },
       uSunCol:    { value: new THREE.Color(0xfff2c2) },
       uSunsetAmt: { value: 0.0 },
       uNightAmt:  { value: 0.0 },
@@ -46,23 +46,38 @@ export function createSkyDome(scene) {
         vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y);
       }
-      float fbmC(vec2 p){
+      float fbmWarp(vec2 p){
         float v = 0.0, a = 0.52;
-        for(int i=0;i<4;i++){ v += a * noise(p); p = p * 2.05 + vec2(3.1, 1.7); a *= 0.5; }
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for(int i=0;i<2;i++){
+          v += a * noise(p);
+          p = rot * p * 2.04 + vec2(3.1, 1.7);
+          a *= 0.50;
+        }
+        return v;
+      }
+      float fbmC(vec2 p){
+        float v = 0.0, a = 0.50;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for(int i=0;i<4;i++){
+          v += a * noise(p);
+          p = rot * p * 2.04 + vec2(3.1, 1.7);
+          a *= 0.50;
+        }
         return v;
       }
       void main() {
         vec3 d = normalize(vWorldDir);
         float h = clamp(d.y, 0.0, 1.0);
         vec3 col = mix(uHorCol, uMidCol, smoothstep(0.0, 0.28, h));
-        col = mix(col, uTopCol, smoothstep(0.22, 0.85, h));
+        col = mix(col, uTopCol, smoothstep(0.20, 0.82, h));
 
         vec3 sunD = normalize(uSunDir);
         float sunAmt = max(dot(d, sunD), 0.0);
         // Warm horizon sunset bloom around the setting sun!
         float horizonBand = (1.0 - smoothstep(0.0, 0.36, h));
-        col += vec3(1.0, 0.48, 0.16) * pow(sunAmt, 3.0) * horizonBand * (0.25 + uSunsetAmt * 0.95);
-        col += uSunCol * pow(sunAmt, 16.0) * (0.48 + uSunsetAmt * 0.45) * (1.0 - uNightAmt * 0.85);
+        col += vec3(1.0, 0.48, 0.16) * pow(sunAmt, 3.0) * horizonBand * (0.22 + uSunsetAmt * 0.95);
+        col += uSunCol * pow(sunAmt, 16.0) * (0.45 + uSunsetAmt * 0.45) * (1.0 - uNightAmt * 0.85);
         // Crisp glowing solar disc
         col += mix(vec3(1.0, 0.98, 0.88), vec3(1.0, 0.72, 0.34), uSunsetAmt) * smoothstep(0.9955, 0.9990, sunAmt) * 1.65 * (1.0 - uNightAmt * 0.9);
 
@@ -70,28 +85,31 @@ export function createSkyDome(scene) {
         if (uNightAmt > 0.02 && d.y > 0.01) {
           vec3 moonD = normalize(vec3(-sunD.x * 0.7, max(0.28, -sunD.y + 0.45), -sunD.z * 0.7));
           float mAmt = max(dot(d, moonD), 0.0);
-          col += vec3(0.75, 0.86, 1.0) * pow(mAmt, 24.0) * 0.35 * uNightAmt;
-          col += vec3(0.96, 0.98, 1.0) * smoothstep(0.9970, 0.9992, mAmt) * 1.35 * uNightAmt;
+          col += vec3(0.75, 0.86, 1.0) * pow(mAmt, 20.0) * 0.48 * uNightAmt;
+          col += vec3(0.96, 0.98, 1.0) * smoothstep(0.9968, 0.9992, mAmt) * 1.55 * uNightAmt;
           vec2 sCell = floor((d.xz / (d.y + 0.25)) * 125.0);
           float st = hash(sCell);
-          if (st > 0.986) {
+          if (st > 0.985) {
             float tw = 0.55 + 0.45 * sin(uTime * 2.6 + st * 90.0);
-            col += vec3(0.88, 0.94, 1.0) * tw * smoothstep(0.06, 0.35, d.y) * uNightAmt * 1.1;
+            col += vec3(0.88, 0.94, 1.0) * tw * smoothstep(0.05, 0.32, d.y) * uNightAmt * 1.25;
           }
         }
 
-        // Painterly drifting sky clouds lit by Day / Golden Sunset / Moonlight!
-        if (d.y > 0.02) {
-          vec2 cuv = d.xz / (d.y + 0.22) * 1.38 + vec2(uTime * 0.010, uTime * 0.004);
-          float c = fbmC(cuv);
-          float cloudMask = smoothstep(0.48, 0.78, c) * smoothstep(0.02, 0.18, d.y);
-          vec3 dayC    = mix(vec3(0.86, 0.92, 0.98), vec3(1.0, 0.99, 0.96), smoothstep(0.45, 0.82, c));
-          vec3 sunsetC = mix(vec3(0.62, 0.32, 0.44), vec3(1.0, 0.68, 0.34), smoothstep(0.42, 0.80, c));
-          vec3 nightC  = mix(vec3(0.07, 0.11, 0.20), vec3(0.18, 0.24, 0.38), smoothstep(0.45, 0.80, c));
+        // Crisp sculpted domain-warped cumulus clouds (bright cream crests + cool blue undersides!)
+        if (d.y > 0.015) {
+          vec2 cuv = d.xz / (d.y + 0.24) * 1.42 + vec2(uTime * 0.011, uTime * 0.005);
+          vec2 warp = vec2(fbmWarp(cuv * 0.72 + vec2(1.4, 3.2)), fbmWarp(cuv * 0.72 + vec2(5.7, 2.1)));
+          float c = fbmC(cuv + (warp - 0.5) * 0.95);
+          float cLit = fbmC(cuv + (warp - 0.5) * 0.95 + sunD.xz * 0.24);
+          float shade = clamp(0.45 + (c - cLit) * 2.6 + smoothstep(0.50, 0.78, c) * 0.38, 0.0, 1.0);
+          float cloudMask = smoothstep(0.47, 0.70, c) * smoothstep(0.015, 0.16, d.y);
+          vec3 dayC    = mix(vec3(0.70, 0.82, 0.95), vec3(1.0, 0.99, 0.95), shade);
+          vec3 sunsetC = mix(vec3(0.52, 0.28, 0.44), vec3(1.0, 0.74, 0.40), shade);
+          vec3 nightC  = mix(vec3(0.11, 0.18, 0.32), vec3(0.30, 0.40, 0.58), shade);
           vec3 cloudCol = mix(dayC, sunsetC, uSunsetAmt);
           cloudCol = mix(cloudCol, nightC, uNightAmt);
-          cloudCol += vec3(1.0, 0.62, 0.26) * pow(sunAmt, 5.0) * (0.25 + uSunsetAmt * 0.65) * (1.0 - uNightAmt);
-          col = mix(col, cloudCol, cloudMask * 0.74);
+          cloudCol += vec3(1.0, 0.68, 0.32) * pow(sunAmt, 5.0) * (0.22 + uSunsetAmt * 0.68) * (1.0 - uNightAmt);
+          col = mix(col, cloudCol, cloudMask * 0.90);
         }
         gl_FragColor = vec4(col, 1.0);
       }
@@ -171,8 +189,9 @@ export function buildHorizonBackdrop(scene) {
     uSunCol: { value: new THREE.Color(0xfff2c2) },
     uFogCol: { value: new THREE.Color(0x9bc7ec) },
     uFogDens:{ value: 0.00145 },
-    uDeepCol:{ value: new THREE.Color(0x0b526e) },
-    uSkyHor: { value: new THREE.Color(0xdcf0ff) },
+    uDeepCol:{ value: new THREE.Color(0x063861) },
+    uSkyTop: { value: new THREE.Color(0x1b6ed6) },
+    uSkyHor: { value: new THREE.Color(0xdcf3ff) },
   };
   const seaMat = new THREE.ShaderMaterial({
     uniforms: seaUniforms,
@@ -186,23 +205,44 @@ export function buildHorizonBackdrop(scene) {
     `,
     fragmentShader: `
       uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol;
-      uniform vec3 uFogCol; uniform float uFogDens; uniform vec3 uDeepCol; uniform vec3 uSkyHor;
+      uniform vec3 uFogCol; uniform float uFogDens; uniform vec3 uDeepCol;
+      uniform vec3 uSkyTop; uniform vec3 uSkyHor;
       varying vec3 vWP;
+
+      float h21s(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float ns(vec2 p){
+        vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(h21s(i), h21s(i+vec2(1.0,0.0)), f.x), mix(h21s(i+vec2(0.0,1.0)), h21s(i+vec2(1.0,1.0)), f.x), f.y);
+      }
+      float fbmS(vec2 p){
+        float v = 0.0, a = 0.50;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for(int i=0;i<3;i++){ v += a * ns(p); p = rot * p * 2.04 + vec2(3.1, 1.7); a *= 0.50; }
+        return v;
+      }
+
       void main() {
         // Cut out exact inner waterMesh square (±378.5m) so inner & outer seas meet cleanly!
         if (abs(vWP.x) < 378.5 && abs(vWP.z) < 378.5) discard;
         vec3 V = normalize(cameraPosition - vWP);
         vec3 L = normalize(uSunDir);
-        float w1 = sin(vWP.x * 0.14 + uTime * 1.15) * cos(vWP.z * 0.11 - uTime * 0.95);
-        float w2 = sin((vWP.x + vWP.z) * 0.07 - uTime * 0.75);
-        vec3 N = normalize(vec3((w1 + w2 * 0.5) * 0.10, 1.0, (w1 - w2 * 0.5) * 0.10));
+        float r1 = ns(vWP.xz * 0.045 + vec2(uTime * 0.08, uTime * 0.05));
+        float r2 = ns(vWP.xz * 0.11 + vec2(-uTime * 0.06, uTime * 0.09) + vec2(7.3, 4.1));
+        vec3 N = normalize(vec3((r1 - 0.5) * 0.09 + (r2 - 0.5) * 0.05, 1.0, (r2 - 0.5) * 0.09 - (r1 - 0.5) * 0.05));
+        vec3 R = reflect(-V, N);
+        float rh = clamp(R.y, 0.0, 1.0);
+        vec3 skyRefl = mix(uSkyHor, uSkyTop, smoothstep(0.0, 0.55, rh));
+        vec2 cuv = R.xz / (max(R.y, 0.12) + 0.24) * 1.42 + vec2(uTime * 0.011, uTime * 0.005);
+        float rc = fbmS(cuv);
+        skyRefl = mix(skyRefl, mix(vec3(0.76, 0.86, 0.96), uSunCol, 0.22), smoothstep(0.47, 0.70, rc) * 0.80);
+
         float NdotV = clamp(dot(N, V), 0.0, 1.0);
         float omv = max(1.0 - NdotV, 0.0001);
-        float fres = 0.08 + 0.78 * (omv * omv * omv * sqrt(omv));
-        vec3 col = mix(uDeepCol, uSkyHor * 0.92, fres * 0.74);
+        float fres = 0.22 + 0.78 * (omv * omv * omv);
+        vec3 col = mix(uDeepCol, skyRefl, clamp(fres * 0.86, 0.0, 0.92));
         vec3 H = normalize(L + V);
         float NdotH = max(dot(N, H), 0.0001);
-        col += uSunCol * (pow(NdotH, 160.0) * 1.55 + pow(NdotH, 28.0) * 0.28);
+        col += uSunCol * (pow(NdotH, 220.0) * 1.65 + pow(NdotH, 32.0) * 0.28);
         float dist = length(cameraPosition - vWP);
         float fd = dist * uFogDens;
         float fogF = 1.0 - exp(-(fd * fd));
@@ -403,8 +443,84 @@ function createWorldDataTextures() {
 // -------------------------------------------------------------------------
 // 5. PAINTERLY TERRAIN + RAPID-TIDE PLANAR-REFLECTION WATER SHADER
 // -------------------------------------------------------------------------
+export function applyWorldLightMapToMaterial(mat, lightMapTex, nightGlowUniform) {
+  if (!mat || !lightMapTex || !nightGlowUniform) return false;
+  if (!mat.isMeshStandardMaterial && !mat.isMeshLambertMaterial) return false;
+  if (mat.userData && mat.userData._hasWorldLM) return false;
+  mat.userData = mat.userData || {};
+  mat.userData._hasWorldLM = true;
+  const prevCompile = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : null;
+  mat.customProgramCacheKey = () => (prevKey ? prevKey() + '_wlm' : 'wlm');
+  mat.onBeforeCompile = (shader, renderer) => {
+    if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uLightMap = { value: lightMapTex };
+    shader.uniforms.uNightGlow = nightGlowUniform;
+    if (!shader.vertexShader.includes('vLMWorldPos')) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vLMWorldPos;`)
+        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\nvec4 _lmWp = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n_lmWp = instanceMatrix * _lmWp;\n#endif\nvLMWorldPos = (modelMatrix * _lmWp).xyz;`);
+    }
+    if (!shader.fragmentShader.includes('vLMWorldPos')) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nuniform sampler2D uLightMap;\nuniform float uNightGlow;\nvarying vec3 vLMWorldPos;`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nvec2 _lmUV = clamp(vLMWorldPos.xz / ${WORLD_SIZE.toFixed(1)} + vec2(0.5), vec2(0.002), vec2(0.998));\nvec3 _lmC = texture2D(uLightMap, _lmUV).rgb;\ntotalEmissiveRadiance += _lmC * uNightGlow * 0.34 * (0.45 + 0.55 * diffuseColor.rgb);`);
+    }
+  };
+  mat.needsUpdate = true;
+  return true;
+}
+
 export function buildTerrainAndWater(scene, renderer, camera) {
   const { splatA, splatB, depthTex } = createWorldDataTextures();
+
+  // World-Baked 512x512 Warm Night LightMap (renders ALL 140+ lamp & fire pools at ANY zoom level!)
+  const LM_N = 512;
+  const lmData = new Uint8Array(LM_N * LM_N * 4);
+  const lightMapTex = new THREE.DataTexture(lmData, LM_N, LM_N, THREE.RGBAFormat);
+  lightMapTex.flipY = false;
+  lightMapTex.minFilter = lightMapTex.magFilter = THREE.LinearFilter;
+  lightMapTex.generateMipmaps = false;
+  lightMapTex.needsUpdate = true;
+  const nightGlowUniform = { value: 0.0 };
+
+  function updateLightMap(lightSources = []) {
+    lmData.fill(0);
+    const invW = (LM_N - 1) / WORLD_SIZE;
+    for (let i = 0; i < lightSources.length; i++) {
+      const ls = lightSources[i];
+      if (!ls) continue;
+      const isFire = !!ls.isFire;
+      const rad = isFire ? 13.5 : 10.5;
+      const cr = 1.0;
+      const cg = isFire ? 0.42 : 0.62;
+      const cb = isFire ? 0.12 : 0.22;
+      const strength = Math.min(0.68, Math.max(0.32, (ls.baseInt || 1.0) * 0.38));
+      const px0 = Math.max(0, Math.floor((ls.x - rad + HALF_WORLD) * invW));
+      const px1 = Math.min(LM_N - 1, Math.ceil((ls.x + rad + HALF_WORLD) * invW));
+      const py0 = Math.max(0, Math.floor((ls.z - rad + HALF_WORLD) * invW));
+      const py1 = Math.min(LM_N - 1, Math.ceil((ls.z + rad + HALF_WORLD) * invW));
+      for (let py = py0; py <= py1; py++) {
+        const wz = (py / (LM_N - 1) - 0.5) * WORLD_SIZE;
+        const dz = wz - ls.z;
+        for (let px = px0; px <= px1; px++) {
+          const wx = (px / (LM_N - 1) - 0.5) * WORLD_SIZE;
+          const d = Math.hypot(wx - ls.x, dz);
+          if (d >= rad) continue;
+          const fall = 1.0 - d / rad;
+          const w = fall * fall * strength;
+          const idx = (py * LM_N + px) * 4;
+          // Screen-style asymptotic blend keeps overlapping lamps rich golden amber instead of clipping to white!
+          const pr = lmData[idx + 0] / 255, pg = lmData[idx + 1] / 255, pb = lmData[idx + 2] / 255;
+          lmData[idx + 0] = Math.min(255, Math.round((1 - (1 - pr) * (1 - cr * w)) * 255));
+          lmData[idx + 1] = Math.min(255, Math.round((1 - (1 - pg) * (1 - cg * w)) * 255));
+          lmData[idx + 2] = Math.min(255, Math.round((1 - (1 - pb) * (1 - cb * w)) * 255));
+          lmData[idx + 3] = 255;
+        }
+      }
+    }
+    lightMapTex.needsUpdate = true;
+  }
 
   // Dynamic Building Footprint Splat (R=Rural Dirt Apron, G=City Wear, B=Wall-Base AO)
   const FP_N = 512;
@@ -478,6 +594,8 @@ export function buildTerrainAndWater(scene, renderer, camera) {
     shader.uniforms.uCobble    = { value: texCobble };
     shader.uniforms.uAvenue    = { value: texAvenue };
     shader.uniforms.uRock      = { value: texRock };
+    shader.uniforms.uLightMap  = { value: lightMapTex };
+    shader.uniforms.uNightGlow = nightGlowUniform;
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldNorm;`)
@@ -487,6 +605,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
       .replace('#include <common>', `
         #include <common>
         uniform sampler2D uSplatA; uniform sampler2D uSplatB; uniform sampler2D uDepthTex; uniform sampler2D uFootprint;
+        uniform sampler2D uLightMap; uniform float uNightGlow;
         uniform sampler2D uGrass; uniform sampler2D uDirt; uniform sampler2D uSnow;
         uniform sampler2D uCobble; uniform sampler2D uAvenue; uniform sampler2D uRock;
         varying vec3 vWorldPos; varying vec3 vWorldNorm;
@@ -589,20 +708,26 @@ export function buildTerrainAndWater(scene, renderer, camera) {
           swFloor = mix(swFloor, vec3(0.36, 0.40, 0.48), curb * 0.52);
           // Subtle warm dirt/moss dust near building bases
           if (fp.g > 0.02) swFloor = mix(swFloor, dirtCol * vec3(0.76, 0.70, 0.58), fp.g * 0.24);
-          // Cathedral Square (-108, 36) & Trade Plaza (-90, 96) royal sunburst mosaic inlay!
-          float dCath  = length(vWorldPos.xz - vec2(-108.0, 36.0));
-          float dTrade = length(vWorldPos.xz - vec2(-90.0,  96.0));
-          float ringC = smoothstep(11.2, 10.6, dCath) * smoothstep(8.2, 8.8, dCath);
-          float ringT = smoothstep(9.8, 9.2, dTrade) * smoothstep(7.0, 7.6, dTrade);
-          float goldC = smoothstep(8.3, 7.8, dCath) * smoothstep(6.9, 7.3, dCath);
+          // Cathedral Square (-108, 28) & Trade Plaza (-96, 94) royal sunburst mosaic inlay!
+          float dCath  = length(vWorldPos.xz - vec2(-108.0, 28.0));
+          float dTrade = length(vWorldPos.xz - vec2( -96.0, 94.0));
+          float ringC = smoothstep(14.5, 13.8, dCath) * smoothstep(10.6, 11.3, dCath);
+          float ringT = smoothstep(12.2, 11.5, dTrade) * smoothstep( 8.6,  9.3, dTrade);
+          float goldC = smoothstep(10.7, 10.1, dCath) * smoothstep( 9.0,  9.5, dCath);
           swFloor = mix(swFloor, vec3(0.24, 0.42, 0.72), (ringC + ringT) * 0.44);
-          swFloor = mix(swFloor, vec3(0.84, 0.70, 0.36), goldC * 0.40);
+          swFloor = mix(swFloor, vec3(0.84, 0.70, 0.36), goldC * 0.42);
           col = mix(col, swFloor, spA.b);
         }
 
         // 6. Grounding contact shadow (AO) right at building wall bases!
         float wallAO = mix(1.0, 0.72, smoothstep(0.05, 0.85, fp.b));
         diffuseColor.rgb = col * macro * micro * wallAO;
+      `)
+      .replace('#include <emissivemap_fragment>', `
+        #include <emissivemap_fragment>
+        vec2 _lmMapUV = clamp(vWorldPos.xz / ${WORLD_SIZE.toFixed(1)} + vec2(0.5), vec2(0.002), vec2(0.998));
+        vec3 _lmSample = texture2D(uLightMap, _lmMapUV).rgb;
+        totalEmissiveRadiance += _lmSample * uNightGlow * 0.40 * (0.45 + 0.55 * diffuseColor.rgb);
       `);
   };
 
@@ -613,7 +738,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
   // =========================================================================
   // RAPID-TIDE WATER SHADER (SYNCED TO DAY / GOLDEN SUNSET / MOONLIT NIGHT!)
   // =========================================================================
-  const reflectRT = new THREE.WebGLRenderTarget(256, 256, {
+  const reflectRT = new THREE.WebGLRenderTarget(512, 512, {
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat,
   });
   const reflectCam = new THREE.PerspectiveCamera();
@@ -624,14 +749,14 @@ export function buildTerrainAndWater(scene, renderer, camera) {
     uTime:       { value: 0 },
     uSunDir:     { value: SUN_DIR.clone() },
     uSunCol:     { value: new THREE.Color(0xfff5d6) },
-    uSkyTop:     { value: new THREE.Color(0x286bb8) },
-    uSkyHor:     { value: new THREE.Color(0xdcf0ff) },
+    uSkyTop:     { value: new THREE.Color(0x1b6ed6) },
+    uSkyHor:     { value: new THREE.Color(0xdcf3ff) },
     uDepthTex:   { value: depthTex },
     uReflectTex: { value: reflectRT.texture },
     uUsePlanar:  { value: 0.0 },
     uTexMatrix:  { value: textureMatrix },
     uFogCol:     { value: new THREE.Color(0x9bc7ec) },
-    uFogDens:    { value: 0.0017 },
+    uFogDens:    { value: 0.00145 },
   };
 
   const waterMat = new THREE.ShaderMaterial({
@@ -644,7 +769,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
       varying vec4 vReflectUv;
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
-        wp.y += sin(wp.x * 0.16 + uTime * 1.45) * 0.045 + cos(wp.z * 0.19 - uTime * 1.15) * 0.040;
+        wp.y += sin(wp.x * 0.13 + wp.z * 0.05 + uTime * 1.15) * 0.036 + cos(wp.z * 0.15 - wp.x * 0.06 - uTime * 0.95) * 0.030;
         vWorldPos = wp.xyz;
         vReflectUv = uTexMatrix * wp;
         gl_Position = projectionMatrix * viewMatrix * wp;
@@ -659,9 +784,31 @@ export function buildTerrainAndWater(scene, renderer, camera) {
       varying vec3 vWorldPos; varying vec4 vReflectUv;
 
       float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+      vec2 h22(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
       float wn(vec2 p){
         vec2 i = floor(p), f = fract(p); f = f*f*(3.0 - 2.0*f);
         return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float fbmW(vec2 p){
+        float v = 0.0, a = 0.50;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for(int i=0;i<3;i++){ v += a * wn(p); p = rot * p * 2.04 + vec2(3.1, 1.7); a *= 0.50; }
+        return v;
+      }
+      // Cellular Voronoi caustics for luminous Rapid-Tide shallows!
+      float voronoiCaustic(vec2 p){
+        vec2 n = floor(p), f = fract(p);
+        float md = 8.0;
+        for (int j = -1; j <= 1; j++) {
+          for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j));
+            vec2 o = h22(n + g);
+            o = 0.5 + 0.42 * sin(uTime * 1.35 + 6.2831 * o);
+            vec2 r = g + o - f;
+            md = min(md, dot(r, r));
+          }
+        }
+        return pow(clamp(sqrt(md), 0.0, 1.0), 3.0);
       }
 
       void main() {
@@ -672,60 +819,75 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         float ice   = dInfo.b;
 
         vec2 p = vWorldPos.xz;
-        float w1 = wn(p * 0.24 + vec2(uTime * 0.34, uTime * 0.22));
-        float w2 = wn(p * 0.54 + vec2(-uTime * 0.28, uTime * 0.38) + vec2(7.3, 4.1));
-        float w3 = wn(p * 1.18 + vec2(uTime * 0.45, -uTime * 0.32) + vec2(19.1, 11.7));
-        float nx = (w1 - 0.5) * 0.24 + (w2 - 0.5) * 0.16 + sin(p.x * 0.45 + uTime * 1.6) * 0.05;
-        float nz = (w2 - 0.5) * 0.24 + (w3 - 0.5) * 0.14 + cos(p.y * 0.42 - uTime * 1.4) * 0.05;
+        // Smooth glossy multi-directional swells + delicate liquid ripple normals
+        float sw1 = sin(p.x * 0.24 + p.y * 0.14 + uTime * 1.15);
+        float sw2 = cos(p.x * 0.18 - p.y * 0.26 - uTime * 0.92);
+        float r1 = wn(p * 0.34 + vec2(uTime * 0.22, uTime * 0.14));
+        float r2 = wn(p * 0.72 + vec2(-uTime * 0.18, uTime * 0.26) + vec2(7.3, 4.1));
+        float nx = sw1 * 0.042 + sw2 * 0.028 + (r1 - 0.5) * 0.095 + (r2 - 0.5) * 0.055;
+        float nz = sw2 * 0.042 - sw1 * 0.026 + (r2 - 0.5) * 0.095 + (r1 - 0.5) * 0.055;
         vec3 N = normalize(vec3(nx, 1.0, nz));
 
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDir);
         vec3 R = reflect(-V, N);
 
-        vec3 shallowCol = vec3(0.14, 0.72, 0.66);
-        vec3 midCol     = vec3(0.06, 0.43, 0.52);
-        vec3 deepCol    = vec3(0.035, 0.22, 0.34);
-        shallowCol = mix(shallowCol, vec3(0.15, 0.54, 0.46), marsh * 0.55);
-        midCol     = mix(midCol,     vec3(0.07, 0.34, 0.30), marsh * 0.50);
-        shallowCol = mix(shallowCol, vec3(0.42, 0.78, 0.92), ice * 0.65);
-        midCol     = mix(midCol,     vec3(0.18, 0.50, 0.74), ice * 0.55);
+        vec3 shallowCol = vec3(0.10, 0.76, 0.74);
+        vec3 midCol     = vec3(0.05, 0.46, 0.58);
+        vec3 deepCol    = vec3(0.025, 0.22, 0.38);
+        shallowCol = mix(shallowCol, vec3(0.14, 0.56, 0.48), marsh * 0.55);
+        midCol     = mix(midCol,     vec3(0.07, 0.36, 0.32), marsh * 0.50);
+        shallowCol = mix(shallowCol, vec3(0.46, 0.82, 0.94), ice * 0.60);
+        midCol     = mix(midCol,     vec3(0.18, 0.54, 0.78), ice * 0.50);
 
-        vec3 waterCol = mix(shallowCol, midCol, smoothstep(0.04, 0.42, depth));
-        waterCol = mix(waterCol, deepCol, smoothstep(0.38, 0.88, depth));
-        waterCol += vec3(0.07, 0.18, 0.16) * (w1 * 0.6 + w2 * 0.4 - 0.45) * (1.0 - smoothstep(0.0, 0.52, depth));
+        vec3 waterCol = mix(shallowCol, midCol, smoothstep(0.04, 0.40, depth));
+        waterCol = mix(waterCol, deepCol, smoothstep(0.36, 0.86, depth));
 
+        // Dual-layer animated Voronoi caustics dancing in translucent shallows
+        float caustMask = (1.0 - smoothstep(0.06, 0.60, depth)) * smoothstep(0.0, 0.03, depth);
+        if (caustMask > 0.01) {
+          float c1 = voronoiCaustic(p * 0.36 + vec2(uTime * 0.14, -uTime * 0.08));
+          float c2 = voronoiCaustic(p * 0.52 + vec2(-uTime * 0.10, uTime * 0.16) + vec2(3.7, 1.9));
+          waterCol += vec3(0.28, 0.76, 0.74) * (c1 * 0.6 + c2 * 0.5) * caustMask * 0.58;
+        }
+
+        // Crisp matching domain-warped cumulus sky fallback reflection
         float rh = clamp(R.y, 0.0, 1.0);
-        vec3 skyRefl = mix(uSkyHor, uSkyTop, smoothstep(0.0, 0.55, rh));
-        float rc = wn(R.xz / (max(R.y, 0.12) + 0.24) * 1.45 + vec2(uTime * 0.012, uTime * 0.005));
-        skyRefl = mix(skyRefl, mix(uSkyHor, uSunCol, 0.5), smoothstep(0.46, 0.78, rc) * 0.58);
+        vec3 skyRefl = mix(uSkyHor, uSkyTop, smoothstep(0.0, 0.52, rh));
+        vec2 cuv = R.xz / (max(R.y, 0.10) + 0.24) * 1.42 + vec2(uTime * 0.011, uTime * 0.005);
+        vec2 cwarp = vec2(wn(cuv * 0.72 + vec2(1.4, 3.2)), wn(cuv * 0.72 + vec2(5.7, 2.1)));
+        float rc = fbmW(cuv + (cwarp - 0.5) * 0.80);
+        vec3 cCol = mix(mix(uSkyHor, vec3(0.76, 0.86, 0.96), 0.5), mix(vec3(1.0, 0.99, 0.95), uSunCol, 0.28), smoothstep(0.47, 0.76, rc));
+        skyRefl = mix(skyRefl, cCol, smoothstep(0.47, 0.70, rc) * 0.85);
 
         vec3 reflCol = skyRefl;
         if (uUsePlanar > 0.5 && vReflectUv.w > 0.001) {
           vec2 puv = vReflectUv.xy / vReflectUv.w;
-          vec2 distUV = clamp(puv + N.xz * 0.045, vec2(0.002), vec2(0.998));
+          vec2 distUV = clamp(puv + N.xz * 0.028, vec2(0.002), vec2(0.998));
           vec3 planar = texture2D(uReflectTex, distUV).rgb;
-          float valid = step(0.005, puv.x) * step(puv.x, 0.995) * step(0.005, puv.y) * step(puv.y, 0.995);
-          reflCol = mix(skyRefl, planar, valid * 0.86);
+          float edgeX = smoothstep(0.004, 0.055, puv.x) * smoothstep(0.004, 0.055, 1.0 - puv.x);
+          float edgeY = smoothstep(0.004, 0.055, puv.y) * smoothstep(0.004, 0.055, 1.0 - puv.y);
+          reflCol = mix(skyRefl, planar, edgeX * edgeY * 0.92);
         }
 
+        // Stronger mirror-like Schlick Fresnel (F0 = 0.22)
         float NdotV = clamp(dot(N, V), 0.0, 1.0);
         float omv = max(1.0 - NdotV, 0.0001);
-        float fresnel = 0.08 + 0.82 * (omv * omv * omv * sqrt(omv));
-        vec3 col = mix(waterCol, reflCol, fresnel * 0.78);
+        float fresnel = 0.22 + 0.78 * (omv * omv * omv);
+        vec3 col = mix(waterCol, reflCol, clamp(fresnel * 0.88, 0.0, 0.92));
 
         vec3 H = normalize(L + V);
         float NdotH = max(dot(N, H), 0.0001);
-        float specSharp = pow(NdotH, 240.0) * 1.65;
-        float specSoft  = pow(NdotH, 36.0) * 0.30;
+        float specSharp = pow(NdotH, 320.0) * 1.95;
+        float specSoft  = pow(NdotH, 42.0) * 0.30;
         col += uSunCol * (specSharp + specSoft);
 
-        float foamN = w1 * 0.6 + w2 * 0.4;
-        float shoreBand = (1.0 - smoothstep(0.0, 0.14 + foamN * 0.09, depth)) * smoothstep(0.0, 0.02, depth);
-        float foam = smoothstep(0.28, 0.70, shoreBand + foamN * 0.26 * shoreBand);
-        col = mix(col, mix(vec3(0.92, 0.98, 1.0), uSkyHor, 0.35), foam * 0.74);
+        float foamN = r1 * 0.6 + r2 * 0.4;
+        float shoreBand = (1.0 - smoothstep(0.0, 0.13 + foamN * 0.08, depth)) * smoothstep(0.0, 0.02, depth);
+        float foam = smoothstep(0.30, 0.72, shoreBand + foamN * 0.24 * shoreBand);
+        col = mix(col, mix(vec3(0.94, 0.99, 1.0), uSkyHor, 0.32), foam * 0.72);
 
-        float alpha = clamp(0.56 + smoothstep(0.0, 0.42, depth) * 0.38 + fresnel * 0.18 + foam * 0.24, 0.52, 0.96);
+        float alpha = clamp(0.58 + smoothstep(0.0, 0.38, depth) * 0.36 + fresnel * 0.20 + foam * 0.22, 0.56, 0.97);
         float dist = length(cameraPosition - vWorldPos);
         float fd = dist * uFogDens;
         float fogF = 1.0 - exp(-(fd * fd));
@@ -776,7 +938,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
 
   let reflTick = 0, hasPlanar = false;
   function updatePlanarReflection(enablePlanar, skipObjects = []) {
-    if (!enablePlanar) { waterUniforms.uUsePlanar.value = 0.0; return; }
+    if (!enablePlanar || camera.position.y <= WATER_Y + 0.15) { waterUniforms.uUsePlanar.value = 0.0; return; }
     reflTick++;
     if (reflTick % 3 !== 0 && hasPlanar) return;
     hasPlanar = true;
@@ -805,8 +967,8 @@ export function buildTerrainAndWater(scene, renderer, camera) {
     const prevClip = renderer.clippingPlanes;
     const prevLocalClip = renderer.localClippingEnabled;
     const prevShadows = renderer.shadowMap.enabled;
-    const prevVis = skipObjects.map(o => o.visible);
-    for (let i = 0; i < skipObjects.length; i++) skipObjects[i].visible = false;
+    const prevVis = skipObjects.map(o => o ? o.visible : false);
+    for (let i = 0; i < skipObjects.length; i++) if (skipObjects[i]) skipObjects[i].visible = false;
     waterMesh.visible = false;
     renderer.shadowMap.enabled = false;
     renderer.localClippingEnabled = true;
@@ -819,10 +981,10 @@ export function buildTerrainAndWater(scene, renderer, camera) {
     renderer.localClippingEnabled = prevLocalClip;
     renderer.shadowMap.enabled = prevShadows;
     waterMesh.visible = true;
-    for (let i = 0; i < skipObjects.length; i++) skipObjects[i].visible = prevVis[i];
+    for (let i = 0; i < skipObjects.length; i++) if (skipObjects[i]) skipObjects[i].visible = prevVis[i];
   }
 
-  return { terrainMesh, waterMesh, waterUniforms, updatePlanarReflection, updateFootprints };
+  return { terrainMesh, waterMesh, waterUniforms, lightMapTex, nightGlowUniform, updateLightMap, updatePlanarReflection, updateFootprints };
 }
 
 // -------------------------------------------------------------------------
@@ -830,21 +992,23 @@ export function buildTerrainAndWater(scene, renderer, camera) {
 // -------------------------------------------------------------------------
 export function createDayNightController(scene, skyMat, waterSys, horizonSys, sunLight, hemiLight) {
   // Keyframes: t=0.50 Noon Day, t=0.78 Golden Sunset over Great Sea, t=0.02 Starry Night
-  const cTopDay = new THREE.Color(0x1f66bc), cMidDay = new THREE.Color(0x6db5ec), cHorDay = new THREE.Color(0xdcf0ff), cSunDay = new THREE.Color(0xfff2c8);
+  const cTopDay = new THREE.Color(0x1b6ed6), cMidDay = new THREE.Color(0x64b8f4), cHorDay = new THREE.Color(0xdcf3ff), cSunDay = new THREE.Color(0xfff2c8);
   const cTopSun = new THREE.Color(0x282d62), cMidSun = new THREE.Color(0xb8525c), cHorSun = new THREE.Color(0xff9c4a), cSunSun = new THREE.Color(0xff9d3a);
-  const cTopNit = new THREE.Color(0x060b1c), cMidNit = new THREE.Color(0x0d1834), cHorNit = new THREE.Color(0x182848), cSunNit = new THREE.Color(0x88b0e8);
+  const cTopNit = new THREE.Color(0x0d1b38), cMidNit = new THREE.Color(0x182d56), cHorNit = new THREE.Color(0x27406b), cSunNit = new THREE.Color(0xa8c8ff);
 
   const fogElwynn = new THREE.Color(0xa6d0ec);
   const fogWest   = new THREE.Color(0xd6c298);
   const fogSnow   = new THREE.Color(0xc4dcf2);
   const fogMarsh  = new THREE.Color(0x8eb8ac);
   const fogSunset = new THREE.Color(0xdc8556);
-  const fogNight  = new THREE.Color(0x142038);
+  const fogNight  = new THREE.Color(0x1b2d4d);
 
   const tmpTop = new THREE.Color(), tmpMid = new THREE.Color(), tmpHor = new THREE.Color();
   const tmpSun = new THREE.Color(), tmpFog = new THREE.Color(), tmpDeep = new THREE.Color();
+  const nightSkyHemi = new THREE.Color(0x3e5c92);
+  const nightGndHemi = new THREE.Color(0x263652);
 
-  function apply(time01, camX = -90, camZ = 96) {
+  function apply(time01, camX = -96, camZ = 94) {
     // Sun arcs East (+X) -> High South/West -> Setting dramatically into Western Great Sea (-X)!
     const ang = (time01 - 0.25) * Math.PI * 2.0; // 0.25=Dawn, 0.50=Noon, 0.75=Sunset, 0.0=Midnight
     const elev = Math.sin(ang);
@@ -874,16 +1038,18 @@ export function createDayNightController(scene, skyMat, waterSys, horizonSys, su
     if (bw.snow > 0.05)     tmpFog.lerp(fogSnow, bw.snow * 0.72);
     if (bw.marsh > 0.05)    tmpFog.lerp(fogMarsh, bw.marsh * 0.68);
     tmpFog.lerp(fogSunset, sunsetAmt * 0.78);
-    tmpFog.lerp(fogNight, nightAmt * 0.92);
+    tmpFog.lerp(fogNight, nightAmt * 0.90);
     scene.fog.color.copy(tmpFog);
-    scene.fog.density = 0.00118 + sunsetAmt * 0.00022 + nightAmt * 0.00032;
+    scene.fog.density = 0.00118 + sunsetAmt * 0.00020 + nightAmt * 0.00018;
 
-    // Lights: Warm Golden Sun -> Dramatic Sunset -> Cool Silver Moonlit Night!
+    // Lights: Warm Golden Sun -> Dramatic Sunset -> Readable Silver Moonlit Night!
     sunLight.color.copy(tmpSun);
-    sunLight.intensity = 1.95 * (1.0 - sunsetAmt * 0.14) * (1.0 - nightAmt * 0.72) + nightAmt * 0.45;
-    hemiLight.color.copy(tmpHor);
-    hemiLight.groundColor.setHex(0x6b7c54).lerp(new THREE.Color(0x5a3624), sunsetAmt * 0.6).lerp(new THREE.Color(0x18243c), nightAmt * 0.85);
-    hemiLight.intensity = 1.24 * (1.0 - nightAmt * 0.56) + sunsetAmt * 0.14;
+    const daySunInt = 1.95 * (1.0 - sunsetAmt * 0.14);
+    sunLight.intensity = daySunInt + (0.95 - daySunInt) * nightAmt;
+    hemiLight.color.copy(tmpHor).lerp(nightSkyHemi, nightAmt * 0.85);
+    hemiLight.groundColor.setHex(0x6b7c54).lerp(new THREE.Color(0x5a3624), sunsetAmt * 0.6).lerp(nightGndHemi, nightAmt * 0.90);
+    const dayHemiInt = 1.24 + sunsetAmt * 0.14;
+    hemiLight.intensity = dayHemiInt + (0.85 - dayHemiInt) * nightAmt;
 
     if (waterSys) {
       waterSys.waterUniforms.uSunDir.value.copy(SUN_DIR);
@@ -892,19 +1058,23 @@ export function createDayNightController(scene, skyMat, waterSys, horizonSys, su
       waterSys.waterUniforms.uSkyHor.value.copy(tmpHor);
       waterSys.waterUniforms.uFogCol.value.copy(tmpFog);
       waterSys.waterUniforms.uFogDens.value = scene.fog.density;
+      if (waterSys.nightGlowUniform) {
+        waterSys.nightGlowUniform.value = Math.min(1.0, sunsetAmt * 0.65 + nightAmt * 1.0);
+      }
     }
     if (horizonSys) {
       horizonSys.seaUniforms.uSunDir.value.copy(SUN_DIR);
       horizonSys.seaUniforms.uSunCol.value.copy(tmpSun);
       horizonSys.seaUniforms.uFogCol.value.copy(tmpFog);
       horizonSys.seaUniforms.uFogDens.value = scene.fog.density;
+      horizonSys.seaUniforms.uSkyTop.value.copy(tmpTop);
       horizonSys.seaUniforms.uSkyHor.value.copy(tmpHor);
-      tmpDeep.setHex(0x0b526e).lerp(new THREE.Color(0x3a2640), sunsetAmt * 0.55).lerp(new THREE.Color(0x08162e), nightAmt * 0.85);
+      tmpDeep.setHex(0x063861).lerp(new THREE.Color(0x3a2640), sunsetAmt * 0.55).lerp(new THREE.Color(0x0c1e3a), nightAmt * 0.85);
       horizonSys.seaUniforms.uDeepCol.value.copy(tmpDeep);
     }
 
     // Streetlight & window lantern glow multiplier (glows softly in day, radiant warm gold at sunset/night!)
-    const lampGlow = 0.40 + sunsetAmt * 1.25 + nightAmt * 2.15;
+    const lampGlow = 0.42 + sunsetAmt * 1.25 + nightAmt * 2.15;
     return { sunsetAmt, nightAmt, lampGlow };
   }
 
