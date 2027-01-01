@@ -5,6 +5,9 @@ import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 
 import {
+  WORLD_SIZE,
+  IF_CX,
+  IF_CZ,
   BRIDGES,
   FLIGHT_NODES,
   getRoadFactor,
@@ -12,8 +15,15 @@ import {
   getStormwindPolygonSDF,
   getTerrainHeight,
   getWaterMask,
+  getIronforgeLavaMask,
+  getBiomeWeights,
+  getZoneNameAt,
   isOnBridge,
   initNavGrid,
+  bakeCollidersIntoNavGrid,
+  blockOBB,
+  isPointBlocked,
+  resolveCollision,
   findPath,
   registerBuildingTerraces,
   updateEntityUnstuck,
@@ -96,13 +106,13 @@ const skipRural = (k) => k.startsWith('a') || k.startsWith('w') || ['qBanner','q
 const terraces = [];
 for (const m of hubSec.matchAll(/\['(\w+)',\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/g)) {
   if (skipRural(m[1])) continue;
-  terraces.push({ x: +m[2], z: +m[3], r: 6.5, blend: 5.5 });
+  terraces.push({ x: +m[2], z: +m[3], r: 7.8, blend: 6.0 });
 }
 for (const m of campSec.matchAll(/\[(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?),/g)) {
-  terraces.push({ x: +m[1], z: +m[2], r: 6.5, blend: 5.5 });
+  terraces.push({ x: +m[1], z: +m[2], r: 7.8, blend: 6.0 });
 }
 terraces.push({ x: -28, z: -206, r: 9.0, blend: 7.0 });
-for (const b of indexBuildings) terraces.push({ x: b.x, z: b.z, r: 6.5, blend: 5.5 });
+for (const b of indexBuildings) terraces.push({ x: b.x, z: b.z, r: 7.8, blend: 6.0 });
 registerBuildingTerraces(terraces);
 
 // 5. Stormwind non-square octagon geometry check
@@ -188,9 +198,11 @@ const routes = [
   ['SW Trade -> Dwarven',        [-96, 94],  [-48, 48]],
   ['SW Trade -> Goldshire',      [-96, 94],  [-10, 192]],
   ['Goldshire -> Sentinel Hill', [-10, 192], [-164, 248]],
-  ['SW Trade -> Ironforge',      [-96, 94],  [-28, -182]],
-  ['Ironforge -> Thelsamar',     [-28, -182],[146, -104]],
-  ['Thelsamar -> Menethil',      [146, -104],[-180, -260]],
+  ['SW Trade -> Ironforge Forge',[-96, 94],  [-28, -240]],
+  ['Ironforge -> Thelsamar',     [-28, -200],[146, -104]],
+  ['Thelsamar -> Menethil',      [146, -104],[-180, -374]],
+  ['Eastvale -> Redridge',       [236, 186], [364, 138]],
+  ['Goldshire -> Duskwood',      [-10, 192], [112, 356]],
 ];
 const routeBad = [];
 for (const [label, a, b] of routes) {
@@ -324,6 +336,126 @@ for (let s = 0; s < 10; s++) {
 const movedOnSecond = Math.hypot(stuckBot.x - posAfterFirst[0], stuckBot.z - posAfterFirst[1]);
 assert(!triggeredWhileMoving && triggeredFirst && triggeredSecond && stuckBot.path.length === 0 && unstuckEvents.join(',') === '1,2' && movedOnSecond > 0.5,
   `Auto-unstuck ignores moving bots and recovers stalled bots (events=[${unstuckEvents}], step2=${movedOnSecond.toFixed(2)}m)`);
+
+// 18. Multi-agent bridge & canal navigation stress simulation (60 bots x 300 ticks = 15s!)
+// Registers real Stormwind bridge parapet OBBs & canal railing OBBs, bakes them into navGrid,
+// and verifies 60 bots crossing canals/bridges have 0 permanently stuck, 0 drowning, 0 trapped!
+for (const br of BRIDGES) {
+  if (br.type === 'canal' || br.type === 'valley' || br.type === 'forge') {
+    const spanHalf = br.alongX ? br.lw : br.ld;
+    const acrossHalf = br.alongX ? br.ld : br.lw;
+    for (const side of [-1, 1]) {
+      const lx = br.alongX ? 0 : side * (acrossHalf + 0.15);
+      const lz = br.alongX ? side * (acrossHalf + 0.15) : 0;
+      const wx = br.x + lx * br.cos + lz * br.sin;
+      const wz = br.z - lx * br.sin + lz * br.cos;
+      blockOBB(wx, wz, br.alongX ? spanHalf * 0.92 : 0.38, br.alongX ? 0.38 : spanHalf * 0.92, br.rotY);
+    }
+  }
+}
+for (const cr of railRuns) {
+  const len = cr.axis === 'x' ? Math.abs(cr.x1 - cr.x0) : Math.abs(cr.z1 - cr.z0);
+  const steps = Math.floor(len / 4.0);
+  let rStart = -1;
+  const flush = (s0, s1) => {
+    if (s0 < 0 || s1 < s0) return;
+    const a = (s0 * 4.0) / len, b = ((s1 + 1) * 4.0) / len;
+    const cx = cr.x0 + (cr.x1 - cr.x0) * (a + b) * 0.5;
+    const cz = cr.z0 + (cr.z1 - cr.z0) * (a + b) * 0.5;
+    const half = Math.max(1.2, ((s1 - s0 + 1) * 4.0 - 0.4) * 0.5);
+    blockOBB(cx, cz, cr.axis === 'x' ? half : 0.26, cr.axis === 'x' ? 0.26 : half, 0);
+  };
+  for (let i = 0; i < steps; i++) {
+    const t = ((i + 0.5) * 4.0) / len;
+    const px = cr.x0 + (cr.x1 - cr.x0) * t, pz = cr.z0 + (cr.z1 - cr.z0) * t;
+    const nearBr = BRIDGES.some(br => br.type === 'canal' && Math.abs(px - br.x) < br.w * 0.5 + 2.6 && Math.abs(pz - br.z) < br.d * 0.5 + 2.6);
+    const cross = cr.axis === 'x' ? (Math.abs(px + 134) < 6.4 || Math.abs(px + 70) < 6.4) : (Math.abs(pz - 70) < 6.4);
+    if (nearBr || cross || getStormwindPolygonSDF(px, pz) > -3.2) { flush(rStart, i - 1); rStart = -1; continue; }
+    if (rStart < 0) rStart = i;
+  }
+  flush(rStart, steps - 1);
+}
+bakeCollidersIntoNavGrid();
+
+const crossCanalPairs = [
+  [[-108, 94], [-108, 44]], [[-96, 94], [-96, 44]], [[-158, 94], [-158, 44]], [[-48, 94], [-48, 44]],
+  [[-154, 48], [-114, 48]], [[-154, 94], [-114, 94]], [[-86, 48], [-48, 48]], [[-86, 94], [-48, 94]],
+  [[-118, 86], [-92, 54]],  [[-152, 86], [-86, 48]],  [[-56, 86], [-112, 48]], [[-96, 104], [-108, 28]],
+];
+const simBots = [];
+for (let i = 0; i < 60; i++) {
+  const [src, dst] = crossCanalPairs[i % crossCanalPairs.length];
+  const ox = ((i % 5) - 2) * 1.4, oz = (Math.floor(i / 5) % 3 - 1) * 1.4;
+  const sx = src[0] + ox, sz = src[1] + oz;
+  const p = findPath(sx, sz, dst[0], dst[1]);
+  simBots.push({ id: i + 1, x: sx, z: sz, startX: sx, startZ: sz, dstX: dst[0], dstZ: dst[1], path: p, pathIdx: 0, reached: false });
+}
+let simDrowned = 0, simBlocked = 0, simStuckFinal = 0;
+for (let tick = 0; tick < 400; tick++) {
+  const dt = 0.05;
+  for (const b of simBots) {
+    if (b.reached) continue;
+    if (!b.path || b.pathIdx >= b.path.length) {
+      if (Math.hypot(b.x - b.dstX, b.z - b.dstZ) < 6.0) { b.reached = true; continue; }
+      b.path = findPath(b.x, b.z, b.dstX, b.dstZ); b.pathIdx = 0;
+    }
+    const wp = b.path[b.pathIdx];
+    const dx = wp[0] - b.x, dz = wp[1] - b.z, d = Math.hypot(dx, dz);
+    if (d < 1.1) { b.pathIdx++; continue; }
+    const step = Math.min(d, 5.2 * dt);
+    const r = resolveCollision(b.x + (dx / d) * step, b.z + (dz / d) * step, 0.55);
+    if (isOnBridge(r.x, r.z) || getWaterMask(r.x, r.z) <= 0.22) { b.x = r.x; b.z = r.z; }
+    updateEntityUnstuck(b, dt, true, {
+      onUnstuck: (ent) => { ent.path = findPath(ent.x, ent.z, ent.dstX, ent.dstZ); ent.pathIdx = 0; }
+    });
+  }
+}
+for (const b of simBots) {
+  const movedTotal = Math.hypot(b.x - b.startX, b.z - b.startZ);
+  if (!b.reached && movedTotal < 5.0) simStuckFinal++;
+  if (!isOnBridge(b.x, b.z) && getWaterMask(b.x, b.z) > 0.25) simDrowned++;
+  if (isPointBlocked(b.x, b.z, 0.25)) simBlocked++;
+}
+const reachedCount = simBots.filter(b => b.reached).length;
+assert(simStuckFinal === 0 && simDrowned === 0 && simBlocked === 0 && reachedCount >= 55,
+  `60-bot bridge/canal stress sim (300 ticks): reached=${reachedCount}/60, stuck=${simStuckFinal}, drowned=${simDrowned}, blocked=${simBlocked}`);
+
+// 19. High-res weather sprites (no untextured square PointsMaterial!)
+const rlSrc = fs.readFileSync(path.join(ROOT, 'js/realmLife.js'), 'utf8');
+assert(rlSrc.includes('createSnowflakeSpriteTex') && rlSrc.includes('createRainStreakSpriteTex') && /map:\s*rainTex/.test(rlSrc) && /alphaTest:\s*0\.02/.test(rlSrc),
+  'Weather system uses procedural snowflake & raindrop streak sprite textures (no raw squares)');
+
+// 20. Additive Feast of Winter Veil (Christmas) decorations + toggle (zero assets removed!)
+assert(wbSrc.includes("winterVeilGroup.name = 'WinterVeilDecor'") && wbSrc.includes('const XMAS_TREES = [') && indexHtml.includes('id="xmasBtn"') && assetPaths.length >= 102,
+  `Feast of Winter Veil decor added & toggleable (#xmasBtn) with all ${assetPaths.length} existing assets preserved`);
+
+// 21. Mobile & Tablet movement controls ON by default (Desktop OFF)
+assert(indexHtml.includes('window.innerWidth <= 1024') && indexHtml.includes("setExploreMode(true, 'walk')"),
+  'Walk Explore joystick defaults ON for mobile & tablet (<=1024px / coarse pointer) and OFF for desktop');
+
+// 22. Massive Circular Ironforge City + Redridge Mountains + Duskwood integrity
+const forgeBridges = BRIDGES.filter(b => b.type === 'forge').length;
+const ifLavaCenter = getIronforgeLavaMask(IF_CX + 21, IF_CZ);
+const ifSmithCount = [...indexHtml.matchAll(/(?:Blacksmith|Armorsmith|Weaponsmith|Master Smith)/g)].length;
+const rrZone = getZoneNameAt(364, 138), dwZone = getZoneNameAt(112, 356), ifZone = getZoneNameAt(IF_CX, IF_CZ);
+assert(WORLD_SIZE >= 960 && forgeBridges === 4 && ifLavaCenter > 0.8 && ifSmithCount >= 6 && rrZone === 'Redridge Mountains' && dwZone === 'Duskwood' && ifZone.includes('Ironforge'),
+  `960m 7-zone world verified: Ironforge (${forgeBridges} lava bridges, lava=${ifLavaCenter.toFixed(2)}, ${ifSmithCount} smiths), ${rrZone}, ${dwZone}`);
+
+// 23. Gameplay & economy invariants (quests & building upgrades finite, positive, dry)
+const questSec = indexHtml.slice(indexHtml.indexOf('const QUEST_CATALOG = ['), indexHtml.indexOf('];', indexHtml.indexOf('const QUEST_CATALOG = [')));
+const badQuests = [];
+let questCount = 0;
+for (const m of questSec.matchAll(/id:\s*'([^']+)'.*?x:\s*(-?\d+(?:\.\d+)?),\s*z:\s*(-?\d+(?:\.\d+)?).*?need:\s*(\d+),\s*xp:\s*(\d+),\s*gold:\s*(\d+)/g)) {
+  questCount++;
+  const [, id, xs, zs, need, xp, gold] = m;
+  if (+need <= 0 || +xp <= 0 || +gold <= 0 || getWaterMask(+xs, +zs) > 0.25) badQuests.push(id);
+}
+const badEconBlds = [];
+for (const m of bldSec.matchAll(/id:\s*'([^']+)'.*?baseCost:\s*(\d+),\s*income:\s*(\d+)/g)) {
+  if (+m[2] <= 0 || +m[3] <= 0) badEconBlds.push(m[1]);
+}
+assert(questCount >= 18 && badQuests.length === 0 && badEconBlds.length === 0,
+  `Gameplay & economy invariants clean (${questCount} quests, ${indexBuildings.length} upgradable hubs, 0 invalid/wet)`);
 
 if (failures > 0) {
   console.error(`\nTEST SUITE FAILED: ${failures} assertion(s) failed.`);

@@ -363,6 +363,7 @@
 
     <div class="ctrl-row">
       <button id="exploreBtn" class="wf-pill ctrl-btn" title="Toggle Touch Explore Joystick (Walk / Free-Fly)">🕹️</button>
+      <button id="xmasBtn" class="wf-pill active ctrl-btn" title="Toggle Feast of Winter Veil (Christmas) Decorations">🎄</button>
       <button id="timeBtn" class="wf-pill ctrl-btn" title="Time of Day: Day / Sunset / Night / Auto Cycle">☀️ Day</button>
       <button id="weatherBtn" class="wf-pill ctrl-btn hide-sm" title="Weather: Auto / Clear / Rain / Snow">🌤️</button>
       <button id="soundBtn" class="wf-pill ctrl-btn" title="Ambient Sound (Off by default)">🔇</button>
@@ -377,7 +378,7 @@
     </div>
   </div>
 
-  <!-- 5-Zone Eastern Kingdoms Quick Travel -->
+  <!-- 7-Zone Eastern Kingdoms Quick Travel -->
   <div class="loc-strip">
     <button data-loc="stormwind" class="loc-btn wf-pill active">🏰 Stormwind</button>
     <button data-loc="cathedral" class="loc-btn wf-pill">⛪ Cathedral</button>
@@ -386,7 +387,9 @@
     <button data-loc="northshire" class="loc-btn wf-pill">🌾 Northshire</button>
     <button data-loc="eastvale" class="loc-btn wf-pill">🌲 Eastvale</button>
     <button data-loc="sentinel" class="loc-btn wf-pill">🌻 Westfall</button>
-    <button data-loc="ironforge" class="loc-btn wf-pill">❄️ Ironforge</button>
+    <button data-loc="redridge" class="loc-btn wf-pill">🏜️ Redridge</button>
+    <button data-loc="duskwood" class="loc-btn wf-pill">🌙 Duskwood</button>
+    <button data-loc="ironforge" class="loc-btn wf-pill">⚒️ Ironforge</button>
     <button data-loc="kharanos" class="loc-btn wf-pill">🔥 Kharanos</button>
     <button data-loc="lochmodan" class="loc-btn wf-pill">🏔️ Loch Modan</button>
     <button data-loc="wetlands" class="loc-btn wf-pill">⚓ Wetlands</button>
@@ -476,9 +479,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 import {
-  WORLD_SIZE, WATER_Y, LOCATIONS, FLIGHT_NODES,
-  getTerrainHeight, getWalkHeight, getWaterMask, isOnBridge, getZoneNameAt,
-  registerBuildingTerraces, initNavGrid, worldToGrid, gridToWorld, navGet, blockCircle,
+  WORLD_SIZE, WATER_Y, LOCATIONS, FLIGHT_NODES, IF_CX, IF_CZ,
+  getTerrainHeight, getWalkHeight, getWaterMask, getIronforgeLavaMask, isOnBridge, isNearBridgeOrCanal, getZoneNameAt,
+  registerBuildingTerraces, initNavGrid, bakeCollidersIntoNavGrid, worldToGrid, gridToWorld, navGet, blockCircle,
   isPointBlocked, resolveCollision, clampWalkablePos, findNearestWalkableCell, findPath,
   updateEntityUnstuck
 } from './js/world.js?v=18';
@@ -700,10 +703,12 @@ const BUILDINGS = [
   { id: 'goldshire',  model: 'qInn',      name: 'Lion\'s Pride Inn',   icon: '🦁', desc: 'Goldshire Inn (+4 Heroes & Sleep)',    x:  -10, z:  180, rot: 0.2,           lv: 1, baseCost: 115, income: 9,  zone: 'Elwynn',    sc: 2.3, isInn: true,  flightKey: 'stormwind' },
   { id: 'sentinel',   model: 'qInn',      name: 'Sentinel Hill Inn',   icon: '🌾', desc: 'Westfall Inn (+5 Heroes & Sleep)',     x: -152, z:  248, rot: -0.4,          lv: 1, baseCost: 155, income: 11, zone: 'Westfall',  sc: 2.2, isInn: true,  flightKey: 'sentinel' },
   { id: 'eastvale',   model: 'qHouseA',   name: 'Eastvale Lodge',      icon: '🌲', desc: 'East Elwynn hub (+4 Heroes)',          x:  230, z:  174, rot: -0.5,          lv: 1, baseCost: 145, income: 10, zone: 'Elwynn',    sc: 2.4, isInn: false },
-  { id: 'ironforge',  model: 'qInn',      name: 'Ironforge Stonefire', icon: '❄️', desc: 'Ironforge Tavern (+6 Heroes & Sleep)', x:  -40, z: -172, rot: 0,             lv: 1, baseCost: 185, income: 13, zone: 'Ironforge', sc: 2.3, isInn: true,  flightKey: 'ironforge' },
+  { id: 'ironforge',  model: 'qInn',      name: 'Ironforge Stonefire', icon: '⚒️', desc: 'Ironforge Tavern (+6 Heroes & Sleep)', x:  -44, z: -206, rot: 0.4,           lv: 1, baseCost: 185, income: 13, zone: 'Ironforge', sc: 2.2, isInn: true,  flightKey: 'ironforge' },
   { id: 'kharanos',   model: 'qInn',      name: 'Thunderbrew Inn',     icon: '🔥', desc: 'Kharanos Snowy Inn (+4 Heroes)',       x:  -40, z: -120, rot: 0.2,           lv: 1, baseCost: 160, income: 11, zone: 'Dun Morogh',sc: 2.2, isInn: true,  flightKey: 'ironforge' },
   { id: 'thelsamar',  model: 'qInn',      name: 'Stoutlager Inn',      icon: '🏔️', desc: 'Loch Modan Inn (+4 Heroes & Sleep)',   x:  142, z:  -90, rot: -0.3,          lv: 1, baseCost: 175, income: 12, zone: 'Loch Modan',sc: 2.2, isInn: true,  flightKey: 'thelsamar' },
-  { id: 'menethil',   model: 'qInn',      name: 'Deepwater Tavern',    icon: '⚓', desc: 'Wetlands Port Inn (+5 Heroes & Sleep)',x: -180, z: -252, rot: 0.4,           lv: 1, baseCost: 210, income: 15, zone: 'Wetlands',  sc: 2.2, isInn: true,  flightKey: 'menethil' },
+  { id: 'menethil',   model: 'qInn',      name: 'Deepwater Tavern',    icon: '⚓', desc: 'Wetlands Port Inn (+5 Heroes & Sleep)',x: -180, z: -362, rot: 0.4,           lv: 1, baseCost: 210, income: 15, zone: 'Wetlands',  sc: 2.2, isInn: true,  flightKey: 'menethil' },
+  { id: 'lakeshire',  model: 'qInn',      name: 'Lakeshire Inn',       icon: '🏜️', desc: 'Redridge Inn (+5 Heroes & Sleep)',     x:  364, z:  124, rot: -0.2,          lv: 1, baseCost: 195, income: 14, zone: 'Redridge',  sc: 2.2, isInn: true,  flightKey: 'lakeshire' },
+  { id: 'darkshire',  model: 'qInn',      name: 'Scarlet Raven Tavern',icon: '🌙', desc: 'Duskwood Inn (+5 Heroes & Sleep)',     x:  124, z:  358, rot: 0.1,           lv: 1, baseCost: 205, income: 15, zone: 'Duskwood',  sc: 2.2, isInn: true,  flightKey: 'darkshire' },
 ];
 const INNS = BUILDINGS.filter(b => b.isInn);
 
@@ -1014,15 +1019,23 @@ function spawnAllMonsters() {
   for (let i = 0; i < 7; i++) spawnMonster('trogg',   168,  -56, 'thelsamar');
   for (let i = 0; i < 7; i++) spawnMonster('trogg',   246, -152, 'thelsamar');
 
-  // 5. WETLANDS (18 Enemies + Garneg Charskull Boss)
-  for (let i = 0; i < 7; i++) spawnMonster('murloc', -142, -236, 'menethil');
-  for (let i = 0; i < 5; i++) spawnMonster('murloc',  -36, -242, 'menethil');
-  for (let i = 0; i < 5; i++) spawnMonster('orc',      86, -278, 'menethil');
-  spawnMonster('garneg', 102, -290, 'menethil');
+  // 5. WETLANDS (18 Enemies + Garneg Charskull Boss — shifted north above massive Ironforge!)
+  for (let i = 0; i < 7; i++) spawnMonster('murloc', -142, -346, 'menethil');
+  for (let i = 0; i < 5; i++) spawnMonster('murloc',  -36, -352, 'menethil');
+  for (let i = 0; i < 5; i++) spawnMonster('orc',      86, -388, 'menethil');
+  spawnMonster('garneg', 102, -400, 'menethil');
+
+  // 6. REDRIDGE MOUNTAINS (14 Enemies: Blackrock Orcs & Redridge Gnolls)
+  for (let i = 0; i < 7; i++) spawnMonster('orc',     404,  154, 'lakeshire');
+  for (let i = 0; i < 7; i++) spawnMonster('gnoll',   306,  156, 'lakeshire');
+
+  // 7. DUSKWOOD (14 Enemies: Duskwood Wolves/Worgen & Skeletal Horrors)
+  for (let i = 0; i < 7; i++) spawnMonster('wolf',     62,  372, 'darkshire');
+  for (let i = 0; i < 7; i++) spawnMonster('pillager',-38,  376, 'darkshire');
 }
 
 // =========================================================================
-// 6. 100 LIVING TOWN NPCs (16 QUEST GIVERS, 8 INNKEEPERS, 28 GUARDS, 48 TOWNSFOLK!)
+// 6. 140+ LIVING TOWN NPCs (18 QUEST GIVERS, IRONFORGE BLACKSMITHS, GUARDS & TOWNSFOLK!)
 // =========================================================================
 const NPCS = [];
 const NPC_MAP = new Map();
@@ -1037,14 +1050,16 @@ const QUEST_CATALOG = [
   { id: 'q_gnolls',   giverName: 'Guard Thomas',           zone: 'Eastvale',   x: 234,  z: 188, title: 'Riverpaw Gnoll Bounty',    targetKind: 'gnoll',    need: 3, xp: 225, gold: 95 },
   { id: 'q_stew',     giverName: 'Farmer Saldean',         zone: 'Westfall',   x:-152,  z: 208, title: 'Westfall Harvest Golems',  targetKind: 'golem',    need: 3, xp: 260, gold: 115 },
   { id: 'q_militia',  giverName: 'Gryan Stoutmantle',      zone: 'Westfall',   x:-164,  z: 244, title: 'The People\'s Militia',    targetKind: 'pillager', need: 3, xp: 310, gold: 135 },
-  { id: 'q_magni',    giverName: 'King Magni Bronzebeard', zone: 'Ironforge',  x: -28,  z:-188, title: 'Frostmane Troll Menace',   targetKind: 'troll',    need: 3, xp: 280, gold: 120 },
+  { id: 'q_magni',    giverName: 'King Magni Bronzebeard', zone: 'Ironforge',  x: -28,  z:-234, title: 'Frostmane Troll Menace',   targetKind: 'troll',    need: 3, xp: 280, gold: 120 },
   { id: 'q_kharanos', giverName: 'Ragnar Thunderbrew',     zone: 'Dun Morogh', x: -24,  z:-110, title: 'Wolves of Iceflow Lake',   targetKind: 'icewolf',  need: 3, xp: 210, gold: 88 },
   { id: 'q_anvilmar', giverName: 'Joren Ironstock',        zone: 'Dun Morogh', x:-112,  z: -74, title: 'Coldridge Patrol',         targetKind: 'icewolf',  need: 2, xp: 180, gold: 75 },
   { id: 'q_loch',     giverName: 'Mountaineer Kadrell',    zone: 'Loch Modan', x: 146,  z: -98, title: 'In Defense of the King',   targetKind: 'trogg',    need: 3, xp: 300, gold: 130 },
   { id: 'q_dam',      giverName: 'Chief Eng. Hinderweir',  zone: 'Loch Modan', x: 190,  z:-192, title: 'Stonewrought Dam Watch',   targetKind: 'trogg',    need: 3, xp: 320, gold: 140 },
-  { id: 'q_menethil', giverName: 'Captain Stoutfist',      zone: 'Wetlands',   x:-176,  z:-262, title: 'Bluegill Murloc Tide',     targetKind: 'murloc',   need: 3, xp: 360, gold: 165 },
-  { id: 'q_whelgar',  giverName: 'Ormer Ironbraid',        zone: 'Wetlands',   x: -64,  z:-266, title: 'Dragonmaw Incursion',      targetKind: 'orc',      need: 3, xp: 420, gold: 195 },
+  { id: 'q_menethil', giverName: 'Captain Stoutfist',      zone: 'Wetlands',   x:-176,  z:-372, title: 'Bluegill Murloc Tide',     targetKind: 'murloc',   need: 3, xp: 360, gold: 165 },
+  { id: 'q_whelgar',  giverName: 'Ormer Ironbraid',        zone: 'Wetlands',   x: -64,  z:-376, title: 'Dragonmaw Incursion',      targetKind: 'orc',      need: 3, xp: 420, gold: 195 },
   { id: 'q_harbor',   giverName: 'Admiral Jes-Tereth',     zone: 'Stormwind',  x:-202,  z:  48, title: 'Trade Route Security',     targetKind: 'wolf',     need: 2, xp: 150, gold: 65 },
+  { id: 'q_redridge', giverName: 'Magistrate Solomon',     zone: 'Redridge',   x: 364,  z: 138, title: 'Blackrock Menace',         targetKind: 'orc',      need: 3, xp: 340, gold: 155 },
+  { id: 'q_duskwood', giverName: 'Commander Althea',       zone: 'Duskwood',   x: 112,  z: 356, title: 'Night Watch of Darkshire', targetKind: 'wolf',     need: 3, xp: 350, gold: 160 },
 ];
 
 function createNPC(name, role, asset, x, z, opts = {}) {
@@ -1113,17 +1128,19 @@ function spawnAllNPCs() {
     ['Sentinel Militia',[[-162,244],[-172,250],[-156,256]]],
     ['Sentinel Militia',[[-148,206],[-158,214]]],
     ['Westfall Scout',  [[-138,170],[-148,182]]],
-    ['Ironforge Guard', [[-36,-188],[-20,-188],[-28,-172]]],
-    ['Ironforge Guard', [[-42,-172],[-14,-172]]],
-    ['Ironforge Sentry',[[-28,-182],[-28,-156]]],
+    ['Ironforge Guard', [[-28,-208],[-28,-228],[-28,-236]]],
+    ['Ironforge Guard', [[-58,-240],[-36,-240],[-28,-212]]],
+    ['Ironforge Sentry',[[2,-240],[-20,-240],[-28,-268]]],
     ['Mountaineer',     [[-32,-112],[-18,-112],[-28,-126]]],
     ['Anvilmar Guard',  [[-114,-74],[-104,-82]]],
     ['Loch Mountaineer',[[140,-104],[154,-104],[146,-116]]],
-    ['Menethil Marine', [[-188,-264],[-172,-264],[-180,-254]]],
+    ['Menethil Marine', [[-188,-374],[-172,-374],[-180,-364]]],
+    ['Lakeshire Guard', [[354,138],[372,138],[364,152]]],
+    ['Night Watchman',  [[104,356],[120,356],[112,344]]],
   ];
   for (const [n, pts] of guardRoutes) createNPC(n, 'guard', 'Knight', pts[0][0], pts[0][1], { patrol: pts });
 
-  // 4. 48 BUSTLING TOWNSFOLK, MERCHANTS, BAKERS, MAGES, FARMERS & DOCKWORKERS (= 100 NPCs TOTAL!)
+  // 4. BUSTLING TOWNSFOLK, IRONFORGE BLACKSMITHS, MERCHANTS, MAGES, FARMERS & DOCKWORKERS!
   const townsfolk = [
     // Stormwind City (20 Townsfolk across Trade, Cathedral, Mage, Park, Dwarven, Old Town, Harbor!)
     ['Auctioneer Jaxon',  'vendor',  'Merchant', -104, 94],
@@ -1164,10 +1181,16 @@ function spawnAllNPCs() {
     ['Quartermaster Grik','vendor',  'Merchant', -162, 250],
     ['Scout Galiaan',     'villager','Ranger',   -168, 246],
     ['Lighthouse Keeper', 'villager','Mage',     -248, 302],
-    // Dun Morogh & Ironforge (6 Townsfolk)
-    ['Master Smith Grok', 'vendor',  'Merchant',  -38,-172],
-    ['Tinker Fizzbolt',   'villager','Mage',      -18,-174],
-    ['High Tinker Mekkatorque','villager','Mage', -28,-182],
+    // Ironforge Great Forge Blacksmiths & Dwarven Citizens (12 NPCs!)
+    ['Master Smith Bengus','vendor', 'Merchant',  -23,-235],
+    ['Blacksmith Grok',   'vendor',  'Merchant',  -33,-235],
+    ['Blacksmith Tormus', 'vendor',  'Merchant',  -23,-245],
+    ['Blacksmith Brom',   'vendor',  'Merchant',  -33,-245],
+    ['Armorsmith Grumnus','vendor',  'Knight',    -28,-244],
+    ['Weaponsmith Ironus','vendor',  'Merchant',  -28,-236],
+    ['Tinker Fizzbolt',   'villager','Mage',      -60,-236],
+    ['High Tinker Mekkatorque','villager','Mage', -60,-244],
+    ['Royal Historian Archesonus','villager','Mage',-28,-274],
     ['Brewer Rejold',     'vendor',  'Merchant',  -22,-112],
     ['Hunter Brund',      'villager','Ranger',   -110, -72],
     ['Dwarven Peddler',   'vendor',  'Merchant',  -28,-118],
@@ -1175,10 +1198,18 @@ function spawnAllNPCs() {
     ['Baker Huldar',      'vendor',  'Merchant',  150,-102],
     ['Angler Dorin',      'villager','Ranger',    176,-118],
     ['Stonemason Torin',  'villager','Merchant',  144,-110],
-    // Wetlands (3 Townsfolk)
-    ['Dockmaster Flint',  'vendor',  'Merchant', -194,-264],
-    ['Sailor Briggs',     'villager','Ranger',   -188,-266],
-    ['Archaeologist Mae', 'villager','Mage',      -62,-268],
+    // Wetlands (3 Townsfolk — shifted north!)
+    ['Dockmaster Flint',  'vendor',  'Merchant', -194,-374],
+    ['Sailor Briggs',     'villager','Ranger',   -188,-376],
+    // Redridge Mountains (3 Townsfolk)
+    ['Foreman Oslow',     'villager','Merchant',  358, 138],
+    ['Blacksmith Vern',   'vendor',  'Merchant',  376, 146],
+    ['Angler Matthew',    'villager','Ranger',    356, 158],
+    // Duskwood (3 Townsfolk)
+    ['Clerk Daltry',      'villager','Mage',      108, 350],
+    ['Brother Anton',     'villager','Mage',      114, 344],
+    ['Morg Gnarltree',    'vendor',  'Merchant',  102, 366],
+    ['Archaeologist Mae', 'villager','Mage',      -62,-378],
   ];
   for (const [n, role, asset, x, z] of townsfolk) createNPC(n, role, asset, x, z);
 
@@ -1339,20 +1370,23 @@ function processPathQueue(maxPerFrame = 10) {
   }
 }
 
-// Hard OBB + Circle + Water-shore collision solver applied to EVERY walking Hero & NPC!
+// Hard OBB + Circle + Water/Lava-shore collision solver applied to EVERY walking Hero & NPC!
+function isHazardAt(px, pz) {
+  return !isOnBridge(px, pz) && (getWaterMask(px, pz) > 0.22 || getIronforgeLavaMask(px, pz) > 0.20);
+}
 function moveWithCollision(ent, mx, mz, charR = 0.56) {
   const ox = ent.x, oz = ent.z;
   const r = resolveCollision(ox + mx, oz + mz, charR);
   let nx = r.x, nz = r.z, hit = r.hit;
 
-  // Reject stepping off dry land into water unless on a bridge
-  if (!isOnBridge(nx, nz) && getWaterMask(nx, nz) > 0.22) {
+  // Reject stepping off dry land into water or Ironforge molten lava unless on a bridge
+  if (isHazardAt(nx, nz)) {
     const rx = resolveCollision(ox + mx, oz, charR);
-    if (isOnBridge(rx.x, rx.z) || getWaterMask(rx.x, rx.z) <= 0.22) {
+    if (!isHazardAt(rx.x, rx.z)) {
       nx = rx.x; nz = rx.z; hit = true;
     } else {
       const rz = resolveCollision(ox, oz + mz, charR);
-      if (isOnBridge(rz.x, rz.z) || getWaterMask(rz.x, rz.z) <= 0.22) {
+      if (!isHazardAt(rz.x, rz.z)) {
         nx = rz.x; nz = rz.z; hit = true;
       } else {
         nx = ox; nz = oz; hit = true;
@@ -1375,15 +1409,16 @@ function followPath(entity, speed, sdt) {
   if (!entity.path || entity.pathIdx >= entity.path.length) return true;
   const raw = entity.path[entity.pathIdx];
   let tx = raw[0], tz = raw[1];
-  // Natural player pathing: apply persistent per-bot lateral lane offset on mid-path waypoints
-  if (entity.laneOffset && entity.pathIdx < entity.path.length - 1) {
+  // Natural player pathing: apply lateral lane offset ONLY when clear of bridges & canals so nobody snags parapets/railings!
+  if (entity.laneOffset && entity.pathIdx < entity.path.length - 1 &&
+      !isNearBridgeOrCanal(entity.x, entity.z, 9.0) && !isNearBridgeOrCanal(tx, tz, 6.0)) {
     const nxt = entity.path[entity.pathIdx + 1];
     const sdx = nxt[0] - raw[0], sdz = nxt[1] - raw[1];
     const sl = Math.hypot(sdx, sdz);
     if (sl > 0.2) {
       const ox = tx - (sdz / sl) * entity.laneOffset;
       const oz = tz + (sdx / sl) * entity.laneOffset;
-      if (!isPointBlocked(ox, oz, 0.65) && getWaterMask(ox, oz) < 0.12) { tx = ox; tz = oz; }
+      if (!isPointBlocked(ox, oz, 0.72) && getWaterMask(ox, oz) < 0.12 && getIronforgeLavaMask(ox, oz) < 0.12) { tx = ox; tz = oz; }
     }
   }
   const dx = tx - entity.x, dz = tz - entity.z, d = Math.hypot(dx, dz);
@@ -3614,6 +3649,13 @@ document.getElementById('exploreBtn').onclick = () => {
   setExploreMode(!state.exploreMode);
   if (state.exploreMode) showToast('🕹️ Explore Mode ON — Drag joystick to move, drag screen to look', 2600);
 };
+let winterVeilGroupRef = null;
+document.getElementById('xmasBtn').onclick = () => {
+  if (!winterVeilGroupRef) return;
+  winterVeilGroupRef.visible = !winterVeilGroupRef.visible;
+  document.getElementById('xmasBtn').classList.toggle('active', winterVeilGroupRef.visible);
+  showToast(winterVeilGroupRef.visible ? '🎄 Feast of Winter Veil decorations ON' : '🎄 Feast of Winter Veil decorations OFF', 2000);
+};
 document.getElementById('exploreStyleBtn').onclick = () => {
   const next = state.exploreStyle === 'walk' ? 'fly' : 'walk';
   setExploreStyle(next);
@@ -3829,10 +3871,12 @@ async function boot() {
   floraChunksRef = built.floraChunks;
   perchedGryphonsRef = built.perchedGryphons;
   cloudsRef = built.clouds;
+  winterVeilGroupRef = built.winterVeilGroup;
   updateStreetLightsRef = built.updateStreetLights;
   setEcoFloraDensityRef = built.setEcoFloraDensity;
 
   buildHubMeshes(built.dressHouse);
+  bakeCollidersIntoNavGrid();
   waterSys.updateFootprints(BUILDING_FOOTPRINTS);
   waterSys.updateLightMap(built.lightSources);
   // Apply world-baked warm night bounce lightmap to unique opaque architecture materials (skipping glow & alpha botanicals!)
@@ -3935,6 +3979,8 @@ async function boot() {
         inWater, floatingChars, mountedWithoutHorse,
         visibleHorses, badHorses, horsePoolAnimated,
         unstuckRecoveries: state.unstuckRecoveries || 0,
+        winterVeilOn: !!(winterVeilGroupRef && winterVeilGroupRef.visible),
+        weatherHasSpriteMap: !!(weatherSys && weatherSys.mat && weatherSys.mat.map),
       };
     },
     enterFirstPersonByIdx: (idx = 0) => enterFirstPerson('bot', BOTS[idx]),
@@ -3942,6 +3988,8 @@ async function boot() {
     enterFirstPersonNpc: (idx = 0) => enterFirstPerson('npc', NPCS[idx]),
     exitFpv: () => exitCameraFollow(true),
     setTimeMode: (m) => setTimeMode(m),
+    setWeatherMode: (m) => { if (weatherSys) weatherSys.setMode(m); },
+    setWinterVeil: (on) => { if (winterVeilGroupRef) { winterVeilGroupRef.visible = !!on; document.getElementById('xmasBtn')?.classList.toggle('active', !!on); } },
     setCleanHud: (on) => setCleanHud(on),
     setExploreMode: (on, style) => setExploreMode(on, style),
     flyToLoc: (k) => { const l = LOCATIONS[k]; if (l) { if (state.exploreMode) setExploreMode(false); exitCameraFollow(false); const y = Math.max(1.5, getTerrainHeight(l.x, l.z)); controls.target.set(l.x, y, l.z); camera.position.set(l.x + l.dist * 0.60, y + l.dist * 0.52, l.z + l.dist * 0.78); camAnim = null; controls.update(); } },
@@ -3959,11 +4007,17 @@ async function boot() {
   }
   if (qs.get('cam') === 'third') window.__WOW_DEBUG__.enterThirdPersonByIdx(0);
   else if (qs.get('cam') === 'fpv') window.__WOW_DEBUG__.enterFirstPersonByIdx(0);
-  if (qs.get('explore') === 'walk' || qs.get('explore') === 'fly') setExploreMode(true, qs.get('explore'));
+  if (qs.get('explore') === 'walk' || qs.get('explore') === 'fly') {
+    setExploreMode(true, qs.get('explore'));
+  } else if (qs.get('explore') !== 'off' && !qs.get('cam') && !qs.get('view')) {
+    // Enable Walk Explore joystick by default on mobile & tablet viewports (toggleable anytime via #exploreBtn!)
+    const isMobileOrTablet = window.innerWidth <= 1024 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    if (isMobileOrTablet) setExploreMode(true, 'walk');
+  }
   if (qs.get('hud') === 'clean') setCleanHud(true);
 
   updateHUD();
-  pushChat('World', 'WoW: Forever', 'Octagonal Stormwind & 720m Eastern Kingdoms live! Click any hero for 1st/3rd Person · Toggle Joystick Explore or Day/Sunset/Night!');
+  pushChat('World', 'WoW: Forever', 'Feast of Winter Veil & 960m 7-Zone Eastern Kingdoms live! Stormwind, Ironforge Great Forge, Redridge & Duskwood await!');
   document.getElementById('loader').classList.add('hide');
 
   let lastT = performance.now(), hudT = 0, avgFrameMs = 20;

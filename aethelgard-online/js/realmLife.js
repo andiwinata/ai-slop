@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ,
   getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor,
-  getBiomeWeights, getZoneNameAt, isPointBlocked, clampWalkablePos
+  getBiomeWeights, getZoneNameAt, isPointBlocked, clampWalkablePos,
+  getIronforgeLavaMask
 } from './world.js?v=18';
 
 // -------------------------------------------------------------------------
@@ -17,7 +18,8 @@ export const CRAFT_STATIONS = [
   { id: 'sw_anvil2', type: 'blacksmith', label: 'Dwarven District Anvil', x: -36, z: 32, items: ['Silvered Bronze Mace', 'Runed Copper Breastplate', 'Heavy Grinding Stone'] },
   { id: 'sw_anvil3', type: 'blacksmith', label: 'Royal Armory Anvil', x: -56, z: 38, items: ['Stormwind Guard Shield', 'Tempered Steel Blade'] },
   { id: 'gs_anvil',  type: 'blacksmith', label: 'Goldshire Smithy', x: 4, z: 189, items: ['Copper Dagger', 'Rough Weightstone'] },
-  { id: 'if_anvil',  type: 'blacksmith', label: 'Ironforge Great Anvil', x: -34, z: -174, items: ['Dwarven Waraxe', 'Mithril Coif', 'Truesilver Champion'] },
+  { id: 'if_anvil1', type: 'blacksmith', label: 'Ironforge Great Anvil', x: -24, z: -236, items: ['Dwarven Waraxe', 'Mithril Coif', 'Truesilver Champion'] },
+  { id: 'if_anvil2', type: 'blacksmith', label: 'Great Forge Molten Smithy', x: -33, z: -244, items: ['Dark Iron Sunderer', 'Thorium Shield Spike', 'Arcanite Reaper'] },
   { id: 'sw_alch1',  type: 'alchemy',    label: 'Mage Quarter Alchemy', x: -172, z: 85, items: ['Minor Healing Potion', 'Elixir of Lion\'s Strength', 'Swiftness Potion'] },
   { id: 'sw_alch2',  type: 'alchemy',    label: 'Arcane Apothecary', x: -150, z: 102, items: ['Minor Mana Potion', 'Elixir of Wisdom', 'Frost Oil'] },
   { id: 'sw_alch3',  type: 'alchemy',    label: 'Cathedral Herb Table', x: -166, z: 102, items: ['Lesser Healing Potion', 'Troll\'s Blood Potion'] },
@@ -33,6 +35,7 @@ export const FISHING_SPOTS = [
   { x:   78, z: 195, wx:  70, wz: 195, name: 'Crystal Lake' },
   { x:  160, z: 124, wx: 168, wz: 124, name: 'Stone Cairn Lake' },
   { x:  184, z: 100, wx: 184, wz: 108, name: 'Stone Cairn Lake' },
+  { x:  356, z: 162, wx: 362, wz: 174, name: 'Lake Everstill' },
   { x:  182, z: -124, wx: 192, wz: -124, name: 'The Loch' },
   { x: -190, z: -260, wx: -198, wz: -258, name: 'Menethil Harbor' },
   { x: -190, z: -268, wx: -198, wz: -270, name: 'Menethil Harbor' },
@@ -228,10 +231,67 @@ export function buildCritters(scene, MODELS) {
 }
 
 // -------------------------------------------------------------------------
-// 3. ZONE-AWARE WEATHER SYSTEM (AUTO / CLEAR / RAIN / SNOW — 1 DRAW CALL!)
+// 3. ZONE-AWARE WEATHER SYSTEM (CRISP SNOWFLAKE & RAINDROP STREAK SPRITES!)
 // -------------------------------------------------------------------------
+function createSnowflakeSpriteTex() {
+  const S = 128;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  const cx = S / 2, cy = S / 2;
+  const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, S * 0.46);
+  g.addColorStop(0.0, 'rgba(255, 255, 255, 0.96)');
+  g.addColorStop(0.35, 'rgba(232, 244, 255, 0.65)');
+  g.addColorStop(0.75, 'rgba(210, 232, 255, 0.14)');
+  g.addColorStop(1.0, 'rgba(210, 232, 255, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  // Crisp 6-pointed crystal star arms + feathered branches
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.lineWidth = 4.2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -S * 0.39); ctx.stroke();
+    ctx.lineWidth = 2.6;
+    for (const frac of [0.18, 0.29]) {
+      const y = -S * frac;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(-10, y - 9); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(10, y - 9); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createRainStreakSpriteTex() {
+  const S = 128;
+  const c = document.createElement('canvas'); c.width = S; c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.save();
+  ctx.translate(S / 2, S / 2);
+  ctx.rotate(-0.14);
+  const g = ctx.createLinearGradient(0, -S * 0.46, 0, S * 0.46);
+  g.addColorStop(0.0, 'rgba(180, 218, 255, 0.0)');
+  g.addColorStop(0.25, 'rgba(196, 228, 255, 0.52)');
+  g.addColorStop(0.75, 'rgba(235, 246, 255, 0.92)');
+  g.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 3.6, S * 0.45, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function buildWeatherSystem(scene) {
-  const N = 650;
+  const N = 720;
   const pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
     pos[i * 3] = (Math.random() - 0.5) * 90;
@@ -240,13 +300,25 @@ export function buildWeatherSystem(scene) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.PointsMaterial({ color: 0xc8e4ff, size: 0.48, transparent: true, opacity: 0.0, depthWrite: false });
+  const snowTex = createSnowflakeSpriteTex();
+  const rainTex = createRainStreakSpriteTex();
+  const mat = new THREE.PointsMaterial({
+    color: 0xdbeafe,
+    map: rainTex,
+    size: 1.15,
+    transparent: true,
+    opacity: 0.0,
+    alphaTest: 0.02,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
   scene.add(pts);
 
   let mode = 'auto'; // 'auto' | 'clear' | 'rain' | 'snow'
   let rainCycleT = 0;
+  let lastSpriteType = 'rain';
 
   function setMode(m) { mode = m; }
   function getMode() { return mode; }
@@ -259,7 +331,7 @@ export function buildWeatherSystem(scene) {
     else if (mode === 'snow') active = 'snow';
     else if (mode === 'auto') {
       if (bw.snow > 0.35) active = 'snow';
-      else if (bw.marsh > 0.35) active = 'rain';
+      else if (bw.marsh > 0.35 || bw.duskwood > 0.45) active = 'rain';
       else if (Math.sin(rainCycleT * 0.035) > 0.68) active = 'rain';
     }
 
@@ -271,11 +343,16 @@ export function buildWeatherSystem(scene) {
 
     pts.visible = true;
     const isSnow = active === 'snow';
-    mat.color.setHex(isSnow ? 0xf8fafc : 0x9ec5f8);
-    mat.size = isSnow ? (highGfx ? 0.62 : 0.48) : (highGfx ? 0.42 : 0.34);
-    mat.opacity = Math.min(isSnow ? 0.78 : 0.52, mat.opacity + dt * 0.9);
-    const fallSpd = isSnow ? 5.2 : 26.0;
-    const drift = isSnow ? 2.4 : 4.0;
+    if ((isSnow ? 'snow' : 'rain') !== lastSpriteType) {
+      lastSpriteType = isSnow ? 'snow' : 'rain';
+      mat.map = isSnow ? snowTex : rainTex;
+      mat.needsUpdate = true;
+    }
+    mat.color.setHex(isSnow ? 0xffffff : 0xb6d8ff);
+    mat.size = isSnow ? (highGfx ? 0.92 : 0.72) : (highGfx ? 1.55 : 1.25);
+    mat.opacity = Math.min(isSnow ? 0.86 : 0.62, mat.opacity + dt * 0.9);
+    const fallSpd = isSnow ? 4.8 : 28.0;
+    const drift = isSnow ? 2.2 : 3.6;
     const p = geo.attributes.position.array;
     const cx = camPos.x, cy = camPos.y, cz = camPos.z;
     for (let i = 0; i < N; i++) {
@@ -291,7 +368,7 @@ export function buildWeatherSystem(scene) {
     return active;
   }
 
-  return { setMode, getMode, update };
+  return { setMode, getMode, update, snowTex, rainTex, mat };
 }
 
 // -------------------------------------------------------------------------
@@ -312,11 +389,16 @@ export function createMinimap(canvasEl, zoneLabelEl, onJump) {
       const wx = (px / (S - 1) - 0.5) * WORLD_SIZE;
       const idx = (py * S + px) * 4;
       const wm = getWaterMask(wx, wz);
+      const lm = getIronforgeLavaMask(wx, wz);
       let r = 68, g = 122, b = 52;
-      if (wm > 0.35) { r = 30; g = 88; b = 148; }
+      if (lm > 0.25) { r = 248; g = 112; b = 24; }
+      else if (wm > 0.35) { r = 30; g = 88; b = 148; }
       else {
         const bw = getBiomeWeights(wx, wz);
         if (bw.inSW > 0.4) { r = 176; g = 166; b = 142; }
+        else if (bw.ironforgePlaza > 0.4) { r = 132; g = 136; b = 148; }
+        else if (bw.redridge > 0.4) { r = 176; g = 96; b = 54; }
+        else if (bw.duskwood > 0.4) { r = 52; g = 66; b = 78; }
         else if (bw.snow > 0.4) { r = 212; g = 226; b = 240; }
         else if (bw.westfall > 0.4) { r = 188; g = 148; b = 68; }
         else if (bw.marsh > 0.4) { r = 56; g = 98; b = 82; }

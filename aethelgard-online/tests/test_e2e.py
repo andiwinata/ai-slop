@@ -149,8 +149,28 @@ def main():
             s_tp = page.evaluate("() => window.__WOW_DEBUG__.getStats()")
             check(s_tp["camMode"] == "third", f"3rd-person stays 'third' after 2s ({s_tp['camMode']})")
             check(s_tp["badHorses"] == 0 and s_tp["horsePoolAnimated"], f"MOUNT_POOL horses are animated grounded meshes (visible={s_tp['visibleHorses']}, bad={s_tp['badHorses']}, animated={s_tp['horsePoolAnimated']})")
+            check(s_tp["winterVeilOn"] and s_tp["weatherHasSpriteMap"], f"Winter Veil ON & weather uses sprite textures (xmas={s_tp['winterVeilOn']}, weatherMap={s_tp['weatherHasSpriteMap']})")
+            check(s_tp["drawCalls"] <= 1400 and s_tp["triangles"] <= 1600000, f"Balanced perf budget (drawCalls={s_tp['drawCalls']}<=1400, tris={s_tp['triangles']}<=1.6M)")
+            check(not s0["exploreMode"], f"Desktop Explore Mode OFF by default ({s0['exploreMode']})")
             page.screenshot(path=os.path.join(SHOT_DIR, "test_third_person.png"), timeout=120000, animations="disabled")
             print(f"Saved test_third_person.png (visibleHorses={s_tp['visibleHorses']})", flush=True)
+
+            # Shot 6: Ironforge Great Forge + Molten Lava Ring + Snow Sprites!
+            page.evaluate("() => { window.__WOW_DEBUG__.setWeatherMode('snow'); window.__WOW_DEBUG__.setCam(18, 42, -192, -28, 6.2, -240); }")
+            wait_frames(page, 2)
+            page.screenshot(path=os.path.join(SHOT_DIR, "test_ironforge.png"), timeout=120000, animations="disabled")
+            print("Saved test_ironforge.png", flush=True)
+
+            # Shot 7: Redridge Mountains (Lakeshire + Lake Everstill) & Shot 8: Duskwood (Darkshire)
+            page.evaluate("() => { window.__WOW_DEBUG__.setWeatherMode('clear'); window.__WOW_DEBUG__.setCam(314, 34, 198, 364, 2.5, 146); }")
+            wait_frames(page, 2)
+            page.screenshot(path=os.path.join(SHOT_DIR, "test_redridge.png"), timeout=120000, animations="disabled")
+            print("Saved test_redridge.png", flush=True)
+
+            page.evaluate("() => { window.__WOW_DEBUG__.setWeatherMode('rain'); window.__WOW_DEBUG__.setCam(72, 28, 392, 112, 2.5, 356); }")
+            wait_frames(page, 2)
+            page.screenshot(path=os.path.join(SHOT_DIR, "test_duskwood.png"), timeout=120000, animations="disabled")
+            print("Saved test_duskwood.png", flush=True)
 
             check(len(console_errs) == 0, f"Desktop console errors == 0 ({console_errs[:3]})")
             check(len(page_errs) == 0, f"Desktop page errors == 0 ({page_errs[:3]})")
@@ -171,11 +191,10 @@ def main():
             top_scroll = mpage.evaluate("() => { const el = document.querySelector('.top-row'); return { ov: getComputedStyle(el).overflowX, sw: el.scrollWidth, cw: el.clientWidth }; }")
             check(top_scroll["ov"] == "auto", f"Mobile .top-row is horizontally scrollable ({top_scroll})")
 
-            mpage.click("#exploreBtn")
-            wait_frames(mpage, 2)
+            # Mobile & tablet should have Walk Explore Mode ON by default!
             ms0 = mpage.evaluate("() => window.__WOW_DEBUG__.getStats()")
             joy_vis = mpage.is_visible("#exploreControls")
-            check(joy_vis and ms0["exploreMode"] and ms0["exploreStyle"] == "walk", f"Mobile #exploreBtn enables Walk joystick ({ms0['exploreMode']}, {ms0['exploreStyle']}, vis={joy_vis})")
+            check(joy_vis and ms0["exploreMode"] and ms0["exploreStyle"] == "walk", f"Mobile Walk joystick ON by default ({ms0['exploreMode']}, {ms0['exploreStyle']}, vis={joy_vis})")
 
             # Real drag on #joyBase forward (-Y)
             p_before = ms0["camPos"]

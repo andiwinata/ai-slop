@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ, SW_WALL_POLY, SW_STREET_Y, BRIDGES, FLIGHT_NODES,
+  IF_CX, IF_CZ, IF_R, IF_FLOOR_Y,
   getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor, getStormwindAvenueFactor,
   getStormwindPolygonSDF, getBiomeWeights, getStormwindParkMask, getFloraZones,
   blockCircle, blockBox, blockOBB
@@ -284,17 +285,17 @@ const WESTFALL_HUBS = [
 ];
 
 const IRONFORGE_HUBS = [
-  ['qWatchRTS', -50, -186, 5.0,  0.3, 0, null],
-  ['qWatchRTS',  -6, -186, 5.0, -0.3, 0, null],
-  ['qForge',    -56, -170, 2.3,  0.8, 0, 'village'],
-  ['qBarracks',  -4, -166, 4.4, -0.9, 0, 'village'],
-  ['swOrange',  -54, -156, 0.96, 0.5, 0, 'village'],
-  ['bCaravan',  -14, -160, 1.15, 0.4, 0, null],
-  ['qBonfire',  -38, -180, 3.4,  0,   1.2, null],
-  ['qBonfire',  -16, -180, 3.4,  0,   1.2, null],
-  ['qDummy',    -12, -172, 2.2,  0.3, 0, null],
-  ['qBanner',   -37, -190, 3.0,  0,   0, null],
-  ['qBanner',   -19, -190, 3.0,  0,   0, null],
+  // Ironforge South Approach Banners & Outpost (South of Great Gate z = -178)
+  ['qWatchRTS', -52, -162, 5.0,  0.3, 0, null],
+  ['qWatchRTS',  -4, -162, 5.0, -0.3, 0, null],
+  ['qForge',    -56, -148, 2.3,  0.8, 0, 'village'],
+  ['qBarracks',  -4, -146, 4.4, -0.9, 0, 'village'],
+  ['bCaravan',  -14, -152, 1.15, 0.4, 0, null],
+  ['qBonfire',  -38, -168, 3.4,  0,   1.2, null],
+  ['qBonfire',  -18, -168, 3.4,  0,   1.2, null],
+  ['qDummy',    -12, -158, 2.2,  0.3, 0, null],
+  ['qBanner',   -37, -172, 3.0,  0,   0, null],
+  ['qBanner',   -19, -172, 3.0,  0,   0, null],
 
   // Kharanos Snowy Village (-28, -112) — roads N-S at x=-28, E at z=-112, WSW to Anvilmar
   ['qForge',     -8, -124, 2.2, -0.9, 0, 'village'],
@@ -326,42 +327,72 @@ const LOCH_HUBS = [
 ];
 
 const WETLANDS_HUBS = [
-  ['qPort',    -206, -264, 5.6, Math.PI * 0.5, 4.8, null, 0.25],
-  ['bGalleon', -236, -268, 1.55,-0.25, 0, null, WATER_Y - 0.15],
-  ['swTower',  -164, -248, 0.95, 0, 0, null],
-  ['swTower',  -164, -280, 0.95, 0, 0, null],
-  ['swWall',   -164, -254, 0.9,  Math.PI/2, 0, null],
-  ['swWall',   -164, -274, 0.9,  Math.PI/2, 0, null],
-  ['qForge',   -192, -250, 2.2,  0.6, 0, 'village'],
-  ['swOchre',  -192, -280, 0.95, 0.4, 0, 'village'],
-  ['swOchre',  -176, -280, 0.95,-0.5, 0, 'village'],
-  ['qMarket',  -174, -248, 3.6,  0.2, 0, null],
-  ['bCaravan', -154, -252, 1.12, 0.2, 0, null],
-  ['qDummy',   -158, -252, 2.2,  0.4, 0, null],
+  ['qPort',    -206, -374, 5.6, Math.PI * 0.5, 4.8, null, 0.25],
+  ['bGalleon', -236, -378, 1.55,-0.25, 0, null, WATER_Y - 0.15],
+  ['swTower',  -164, -358, 0.95, 0, 0, null],
+  ['swTower',  -164, -390, 0.95, 0, 0, null],
+  ['swWall',   -164, -364, 0.9,  Math.PI/2, 0, null],
+  ['swWall',   -164, -384, 0.9,  Math.PI/2, 0, null],
+  ['qForge',   -192, -360, 2.2,  0.6, 0, 'village'],
+  ['swOchre',  -192, -390, 0.95, 0.4, 0, 'village'],
+  ['swOchre',  -176, -390, 0.95,-0.5, 0, 'village'],
+  ['qMarket',  -174, -358, 3.6,  0.2, 0, null],
+  ['bCaravan', -154, -362, 1.12, 0.2, 0, null],
+  ['qDummy',   -158, -362, 2.2,  0.4, 0, null],
 
-  ['qMine',     -68, -282, 4.8,  0.2, 0, 'village'],
-  ['qHouseD',   -52, -256, 2.2, -0.6, 0, 'village'],
-  ['qBonfire',  -60, -256, 3.4,  0,   1.1, null],
-  ['qWatchRoof', 44, -278, 2.6,  0.3, 0, 'village'],
-  ['qHouseB',    46, -252, 2.2, -0.8, 0, 'village'],
-  ['qBonfire',   56, -252, 3.2,  0,   1.1, null],
-  // Dun Algaz watchtower moved cleanly off road & marsh channel to dry overlook!
-  ['qWatchRTS', 118, -200, 4.6,  0.5, 0, null],
+  ['qMine',     -68, -392, 4.8,  0.2, 0, 'village'],
+  ['qHouseD',   -52, -366, 2.2, -0.6, 0, 'village'],
+  ['qBonfire',  -60, -366, 3.4,  0,   1.1, null],
+  ['qWatchRoof', 44, -388, 2.6,  0.3, 0, 'village'],
+  ['qHouseB',    46, -362, 2.2, -0.8, 0, 'village'],
+  ['qBonfire',   56, -362, 3.2,  0,   1.1, null],
+  ['qWatchRTS', 118, -246, 4.6,  0.5, 0, null],
+];
+
+const REDRIDGE_HUBS = [
+  // Lakeshire Town (364, 138) on the north shore of Lake Everstill!
+  ['swOrange',  350,  122, 0.98, 0.2, 0, 'village'],
+  ['qHouseB',   378,  122, 2.2, -0.5, 0, 'village'],
+  ['qForge',    382,  148, 2.2, -1.1, 0, 'village'],
+  ['qWatchRoof',342,  148, 2.6,  0.4, 0, null],
+  ['qDock',     356,  164, 3.4,  0.1, 0, null, 0.05],
+  ['bCaravan',  352,  136, 1.12, 0.3, 0, null],
+  ['qBonfire',  370,  148, 3.2,  0,   1.1, null],
+  // Stonewatch Keep Outpost (422, 132)
+  ['qBarracks', 428,  118, 4.4, -0.4, 0, 'village'],
+  ['qWatchRTS', 416,  146, 5.0,  0.5, 0, null],
+  ['qBanner',   414,  126, 2.8,  0,   0, null],
+];
+
+const DUSKWOOD_HUBS = [
+  // Darkshire Gothic Town Square (112, 356)
+  ['qTemple',   112,  338, 5.0,  0,   0, 'village'],
+  ['qBellTower',126,  342, 2.4, -0.4, 0, null],
+  ['swPurple',   94,  346, 0.96, 0.6, 0, 'village'],
+  ['qHouseC',   130,  366, 2.2, -0.8, 0, 'village'],
+  ['qForge',     96,  372, 2.2,  0.5, 0, 'village'],
+  ['qBonfire',  112,  368, 3.4,  0,   1.1, null],
+  ['bCaravan',  124,  354, 1.10,-0.3, 0, null],
+  // Raven Hill Cemetery (-56, 362)
+  ['qWatchRoof',-56,  346, 2.6,  0.2, 0, null],
+  ['qHouseD',   -72,  368, 2.2,  0.8, 0, 'village'],
+  ['qBonfire',  -46,  372, 3.2,  0,   1.1, null],
 ];
 
 const CAMP_SPOTS = [
   [130, 145, 0.6], [190, 228, -0.5], [-172, 182, 0.8], [-222, 255, 0.2],
-  [-82, -104, 1.1], [95, -138, -0.7], [-88, -242, 0.4], [24, -252, -0.9],
+  [-82, -104, 1.1], [95, -138, -0.7], [-88, -352, 0.4], [24, -362, -0.9],
+  [310, 158, 0.5], [18, 344, -0.6],
 ];
 
 export function getRuralTerraces(extraHubs = []) {
   const out = [];
   const skip = (k) => k.startsWith('a') || k.startsWith('w') || k === 'qBanner' || k === 'qDummy' || k === 'qTarget' || k === 'qDock' || k === 'qPort' || k === 'bGalleon' || k === 'qWheat' || k === 'qFarmDirt' || k === 'qCorn' || k === 'qBonfire' || k === 'qWell' || k === 'qCart';
-  for (const arr of [ELWYNN_HUBS, WESTFALL_HUBS, IRONFORGE_HUBS, LOCH_HUBS, WETLANDS_HUBS]) {
+  for (const arr of [ELWYNN_HUBS, WESTFALL_HUBS, IRONFORGE_HUBS, LOCH_HUBS, WETLANDS_HUBS, REDRIDGE_HUBS, DUSKWOOD_HUBS]) {
     for (const row of arr) {
       const [k, x, z] = row;
       if (skip(k)) continue;
-      out.push({ x, z, r: 6.5, blend: 5.5 });
+      out.push({ x, z, r: 7.8, blend: 6.0 });
     }
   }
   for (const [cx, cz] of CAMP_SPOTS) out.push({ x: cx, z: cz, r: 6.5, blend: 5.5 });
@@ -531,11 +562,11 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   // =========================================================================
   for (const br of BRIDGES) {
     if (br.type === 'valley') place('bValleyBr', br.x, br.z, 1.08, Math.PI, 0, br.y);
-    else if (br.type === 'canal') place('bCanalBr', br.x, br.z, 1.34, br.rotY, 0, br.y);
+    else if (br.type === 'canal' || br.type === 'forge') place('bCanalBr', br.x, br.z, br.type === 'forge' ? 1.48 : 1.34, br.rotY, 0, br.y);
     else place('bRiverBr', br.x, br.z, 1.12, br.rotY, 0, br.y);
 
-    // Bridge side parapet OBBs so crowd separation can NEVER push anyone sideways off a bridge!
-    if (br.type === 'canal' || br.type === 'valley') {
+    // Bridge side parapet OBBs so nobody walks sideways off a bridge into water or lava!
+    if (br.type === 'canal' || br.type === 'valley' || br.type === 'forge') {
       const spanHalf = br.alongX ? br.lw : br.ld;
       const acrossHalf = br.alongX ? br.ld : br.lw;
       for (const side of [-1, 1]) {
@@ -783,12 +814,77 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   }
   for (const [lx, lz] of [[-166,236],[-150,254],[-128,178],[-196,282]]) placeLamp(lx, lz, 0);
 
-  place('bIronforge', -28, -206, 1.45, Math.PI, 0, getTerrainHeight(-28, -206));
+  // =========================================================================
+  // 5. MASSIVE CIRCULAR IRONFORGE STRONGHOLD (GREAT FORGE, MOLTEN RING & 4 WARDS!)
+  // =========================================================================
+  const ifY = IF_FLOOR_Y;
+  // South Great Gate Monument (-28, -178) — flanked by hollow side pillar OBBs leaving center walkable!
+  place('bIronforge', IF_CX, IF_CZ + IF_R + 4, 1.50, Math.PI, 0, ifY);
+  blockOBB(IF_CX - 10.0, IF_CZ + IF_R + 2, 3.0, 3.4, 0);
+  blockOBB(IF_CX + 10.0, IF_CZ + IF_R + 2, 3.0, 3.4, 0);
+
+  // Circular Ironforge Fortress Curtain Wall (r = 62m) with S Great Gate & N Postern Gate openings!
+  const ifWallSegs = 28;
+  for (let wi = 0; wi < ifWallSegs; wi++) {
+    const a0 = (wi / ifWallSegs) * Math.PI * 2;
+    const a1 = ((wi + 1) / ifWallSegs) * Math.PI * 2;
+    const am = (a0 + a1) * 0.5;
+    const wx = IF_CX + Math.cos(am) * IF_R;
+    const wz = IF_CZ + Math.sin(am) * IF_R;
+    // Leave wide 16m South Great Gate (z = IF_CZ + IF_R) and 13m North Postern Gate (z = IF_CZ - IF_R)
+    if (Math.abs(wx - IF_CX) < 8.5 && (wz > IF_CZ + IF_R - 8 || wz < IF_CZ - IF_R + 8)) continue;
+    const segLen = 2 * IF_R * Math.sin(Math.PI / ifWallSegs);
+    const rotY = -Math.atan2(Math.sin(a1) - Math.sin(a0), Math.cos(a1) - Math.cos(a0));
+    place('swWall', wx, wz, Math.max(1.0, segLen / 8.0), rotY, 0, ifY);
+    blockOBB(wx, wz, segLen * 0.48, 1.9, rotY);
+    if (wi % 3 === 0) place('swTower', wx, wz, 1.12, rotY, 0, ifY);
+  }
+  // Flanking Gate Bastion Towers (South & North Ironforge Gates)
+  for (const [tx, tz] of [[IF_CX - 10, IF_CZ + IF_R], [IF_CX + 10, IF_CZ + IF_R], [IF_CX - 9, IF_CZ - IF_R], [IF_CX + 9, IF_CZ - IF_R]]) {
+    place('swTower', tx, tz, 1.10, 0, 0, ifY);
+  }
+
+  // THE GREAT FORGE (Center Island r = 16.5m): Giant Central Anvil, 4 Dwarven Forges, 6 Blacksmith Anvils & Blazing Braziers!
+  place('pAnvil', IF_CX, IF_CZ, 2.55, 0.3, 1.6, ifY); // Monumental Great Anvil centerpiece!
+  for (let fi = 0; fi < 4; fi++) {
+    const a = fi * (Math.PI * 0.5) + Math.PI * 0.25;
+    const fx = IF_CX + Math.cos(a) * 10.8, fz = IF_CZ + Math.sin(a) * 10.8;
+    place('qForge', fx, fz, 2.05, -a + Math.PI * 0.5, 0, ifY);
+    const ax = IF_CX + Math.cos(a) * 6.8, az = IF_CZ + Math.sin(a) * 6.8;
+    place('pAnvil', ax, az, 1.20, -a, 0.85, ifY);
+    const bx = IF_CX + Math.cos(a) * 14.2, bz = IF_CZ + Math.sin(a) * 14.2;
+    place('qBonfire', bx, bz, 2.6, 0, 0.9, ifY);
+    lightSources.push({ x: bx, y: ifY + 2.2, z: bz, color: 0xff6b1a, baseInt: 5.5, isFire: true });
+  }
+  // 8 Glowing Molten Lava Ring Emissive Light Sources around the trench!
+  for (let li = 0; li < 8; li++) {
+    const a = (li / 8) * Math.PI * 2 + 0.39;
+    lightSources.push({ x: IF_CX + Math.cos(a) * 21.0, y: ifY + 0.6, z: IF_CZ + Math.sin(a) * 21.0, color: 0xff5a14, baseInt: 6.0, isFire: true });
+  }
+
+  // 4 Concentric Dwarven Wards (Commons, Mystic Ward, Military Ward, Hall of Explorers — r = 44..50m!)
+  const ifWards = [
+    ['swOrange',   0.38, 46, 0.98], ['qMarket',    0.76, 46, 3.6],  ['swOrange',   1.12, 46, 0.98],
+    ['swOrange',   1.98, 46, 0.98], ['qForge',     2.36, 46, 2.2],  ['swOrange',   2.74, 46, 0.98],
+    ['qBarracks',  3.52, 46, 4.2],  ['swOrange',   3.92, 46, 0.98], ['qArchery',   4.30, 46, 4.0],
+    ['swOrange',   5.12, 46, 0.98], ['qBellTower', 5.50, 46, 2.2],  ['swOrange',   5.88, 46, 0.98],
+    ['qHouseA',    0.58, 34, 2.0],  ['qHouseC',    2.55, 34, 2.0],  ['qHouseB',    3.72, 34, 2.0],  ['qHouseD', 5.32, 34, 2.0],
+  ];
+  for (const [k, ang, rad, sc] of ifWards) {
+    const wx = IF_CX + Math.cos(ang) * rad, wz = IF_CZ + Math.sin(ang) * rad;
+    place(k, wx, wz, sc, -ang - Math.PI * 0.5, 0, ifY);
+  }
+  // 16 Ironforge Warm Streetlamps lining the Great Ring Boulevard (r = 31m) & Gate Approaches
+  for (let li = 0; li < 12; li++) {
+    const a = (li / 12) * Math.PI * 2 + 0.26;
+    placeLamp(IF_CX + Math.cos(a) * 30.5, IF_CZ + Math.sin(a) * 30.5, -a, ifY);
+  }
+
   for (const [k, x, z, sc, r, br, dress] of IRONFORGE_HUBS) {
     place(k, x, z, sc, r, br);
     if (dress) dressHouse(x, z, 'snow', dress);
   }
-  for (const [lx, lz] of [[-36,-136],[-20,-136],[-36,-162],[-20,-162],[-36,-94],[-20,-94],[-36,-184],[-20,-184]]) {
+  for (const [lx, lz] of [[-36,-136],[-20,-136],[-36,-162],[-20,-162],[-36,-94],[-20,-94]]) {
     placeLamp(lx, lz, lx < -28 ? 0 : Math.PI);
   }
 
@@ -803,7 +899,21 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     place(k, x, z, sc, r, br, yO !== undefined ? yO : null);
     if (dress) dressHouse(x, z, 'wetlands', dress);
   }
-  for (const [lx, lz] of [[-186,-256],[-172,-256],[-198,-256],[-58,-258],[58,-260]]) placeLamp(lx, lz, 0);
+  for (const [lx, lz] of [[-186,-366],[-172,-366],[-198,-366],[-58,-368],[58,-370]]) placeLamp(lx, lz, 0);
+
+  // REDRIDGE MOUNTAINS (Lakeshire & Stonewatch Keep) + Warm Canyon Lamps
+  for (const [k, x, z, sc, r, br, dress, yO] of REDRIDGE_HUBS) {
+    place(k, x, z, sc, r, br, yO !== undefined ? yO : null);
+    if (dress) dressHouse(x, z, 'westfall', dress);
+  }
+  for (const [lx, lz] of [[358,128],[374,142],[322,174],[410,138]]) placeLamp(lx, lz, 0);
+
+  // DUSKWOOD (Darkshire Gothic Town & Raven Hill) + Eerie Glowing Lanterns
+  for (const [k, x, z, sc, r, br, dress, yO] of DUSKWOOD_HUBS) {
+    place(k, x, z, sc, r, br, yO !== undefined ? yO : null);
+    if (dress) dressHouse(x, z, 'wetlands', dress);
+  }
+  for (const [lx, lz] of [[104,348],[120,348],[104,366],[120,366],[-48,354],[-64,358]]) placeLamp(lx, lz, 0);
 
   // =========================================================================
   // 8. FLIGHT MASTER PERCHED GRYPHONS + AMBIENT WILDLIFE
@@ -821,11 +931,12 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
 
   for (const [k, dx, dz] of [
     ['aDeer', 66, 158], ['aStag', 32, 232], ['aDeer', 124, 168], ['aFox', 88, 148],
-    ['aDeer', -48, 174],['aStag', 178, -42],['aFox', 106, -54],  ['aDeer', 24, -242],
+    ['aDeer', -48, 174],['aStag', 178, -42],['aFox', 106, -54],  ['aDeer', 24, -352],
+    ['aStag', 308, 140],['aFox', 72, 336],
   ]) place(k, dx, dz, 0.34, dx, 0, null, true);
 
   // =========================================================================
-  // 9. HANDCRAFTED DENSE CANOPY FORESTS vs. SUNLIT WILDFLOWER MEADOWS! (820 TREES!)
+  // 9. HANDCRAFTED DENSE CANOPY FORESTS vs. SUNLIT WILDFLOWER MEADOWS! (960 TREES!)
   // =========================================================================
   const elwynnTrees   = ['wOakA', 'wOakB', 'wOakA', 'wPine', 'wPine', 'wOrchard'];
   const meadowTrees   = ['wCherry', 'wOrchard', 'wOakA'];
@@ -833,13 +944,15 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   const snowTrees     = ['wSnowPine', 'wSnowPine', 'wSnowPine', 'wPine'];
   const marshTrees    = ['wOakB', 'wAutumnOak', 'wPine', 'tDead'];
   const lochTrees     = ['wPine', 'wPine', 'wOakA', 'wAutumnOak'];
+  const redridgeTrees = ['wAutumnOak', 'wPine', 'wOakB', 'tDead'];
+  const duskwoodTrees = ['tDead', 'wOakB', 'tDead', 'wPine'];
 
   const safeHubs = [
     [-96, 130, 18], [-10, 192, 28], [66, 98, 28], [236, 186, 26],
     [-164, 248, 26], [-142, 168, 22], [-152, 208, 22], [-204, 288, 24], [-252, 304, 16],
-    [-28, -190, 32], [-28, -112, 26], [-112, -74, 20], [146, -104, 26], [192, -198, 22],
-    [-182, -264, 30], [-64, -268, 20], [56, -270, 18], [-226, 48, 22],
-    [108, -206, 16],
+    [IF_CX, IF_CZ, IF_R + 10], [-28, -112, 26], [-112, -74, 20], [146, -104, 26], [192, -198, 22],
+    [-182, -374, 30], [-64, -378, 20], [56, -376, 18], [-226, 48, 22],
+    [108, -246, 16], [364, 138, 28], [422, 132, 22], [112, 356, 28], [-56, 362, 22],
   ];
 
   let s = 424242;
@@ -862,11 +975,11 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   }
 
   let treesPlaced = 0;
-  for (let i = 0; i < 3400 && treesPlaced < 840; i++) {
+  for (let i = 0; i < 4200 && treesPlaced < 960; i++) {
     const tx = (rnd() - 0.5) * (WORLD_SIZE - 34);
     const tz = (rnd() - 0.5) * (WORLD_SIZE - 34);
-    // Exact octagonal Stormwind wall SDF so forests hug cleanly outside angled walls!
     if (getStormwindPolygonSDF(tx, tz) < 5.0) continue;
+    if (Math.hypot(tx - IF_CX, tz - IF_CZ) < IF_R + 6) continue;
     if (getWaterMask(tx, tz) > 0.08) continue;
     if (getRoadFactor(tx, tz) > 0.08) continue;
     const h = getTerrainHeight(tx, tz);
@@ -876,13 +989,16 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     const bw = getBiomeWeights(tx, tz);
     const fl = getFloraZones(tx, tz);
 
-    if (fl.meadow > 0.52 && bw.snow < 0.3 && rnd() < 0.86) continue;
+    if (fl.meadow > 0.52 && bw.snow < 0.3 && bw.duskwood < 0.3 && rnd() < 0.86) continue;
     if (bw.westfall > 0.5 && rnd() < 0.68) continue;
+    if (bw.redridge > 0.5 && rnd() < 0.55) continue;
     if (bw.marsh > 0.5 && rnd() < 0.38) continue;
-    if (fl.denseForest < 0.35 && bw.snow < 0.35 && rnd() < 0.42) continue;
+    if (fl.denseForest < 0.35 && bw.snow < 0.35 && bw.duskwood < 0.4 && rnd() < 0.42) continue;
 
     let pool = elwynnTrees;
     if (bw.snow > 0.45) pool = snowTrees;
+    else if (bw.duskwood > 0.45) pool = duskwoodTrees;
+    else if (bw.redridge > 0.45) pool = redridgeTrees;
     else if (bw.marsh > 0.45) pool = marshTrees;
     else if (bw.westfall > 0.45) pool = westfallTrees;
     else if (bw.loch > 0.45) pool = lochTrees;
@@ -1120,16 +1236,113 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     }
   }
 
-  // Drifting High-Altitude Fluffy Clouds across 720m Eastern Kingdoms
+  // =========================================================================
+  // 11. FEAST OF WINTER VEIL (ADDITIVE CHRISTMAS DECORATIONS — ZERO ASSETS REMOVED!)
+  // =========================================================================
+  const winterVeilGroup = new THREE.Group();
+  winterVeilGroup.name = 'WinterVeilDecor';
+  const xPineMat  = new THREE.MeshStandardMaterial({ color: 0x165b33, roughness: 0.78 });
+  const xTrunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.90 });
+  const xGoldMat  = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.65, roughness: 0.25, metalness: 0.6 });
+  const xRedMat   = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.35, roughness: 0.30, metalness: 0.2 });
+  const xBlueMat  = new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1e3a8a, emissiveIntensity: 0.35, roughness: 0.30, metalness: 0.2 });
+  const xSnowMat  = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.82 });
+  const xCoalMat  = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+  const xCarMat   = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
+
+  const addXmasTree = (x, z, sc = 1.0, yO = null) => {
+    const y = yO !== null ? yO : getTerrainHeight(x, z);
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45 * sc, 0.62 * sc, 1.8 * sc, 8), xTrunkMat);
+    trunk.position.y = 0.9 * sc; g.add(trunk);
+    const tiers = [[3.2, 3.0, 2.6], [2.5, 2.7, 4.6], [1.8, 2.4, 6.4], [1.1, 2.0, 8.0]];
+    const orbMats = [xRedMat, xGoldMat, xBlueMat];
+    for (let ti = 0; ti < tiers.length; ti++) {
+      const [r, h, cy] = tiers[ti];
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * sc, h * sc, 10), xPineMat);
+      cone.position.y = cy * sc; cone.castShadow = true; g.add(cone);
+      const garland = new THREE.Mesh(new THREE.TorusGeometry(r * 0.72 * sc, 0.08 * sc, 6, 16), xGoldMat);
+      garland.rotation.x = Math.PI * 0.5; garland.position.y = (cy - h * 0.28) * sc; g.add(garland);
+      const nOrbs = 6 - ti;
+      for (let oi = 0; oi < nOrbs; oi++) {
+        const oa = (oi / nOrbs) * Math.PI * 2 + ti * 0.6;
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.20 * sc, 8, 6), orbMats[(oi + ti) % 3]);
+        orb.position.set(Math.cos(oa) * r * 0.76 * sc, (cy - h * 0.30) * sc, Math.sin(oa) * r * 0.76 * sc);
+        g.add(orb);
+      }
+    }
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.62 * sc, 0), xGoldMat);
+    star.position.y = 9.25 * sc; g.add(star);
+    // Wrapped gift boxes under tree!
+    for (let gi = 0; gi < 6; gi++) {
+      const ga = (gi / 6) * Math.PI * 2 + 0.3;
+      const bw = (0.7 + (gi % 3) * 0.22) * sc, bh = (0.55 + (gi % 2) * 0.28) * sc;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), orbMats[gi % 3]);
+      box.position.set(Math.cos(ga) * 2.1 * sc, bh * 0.5, Math.sin(ga) * 2.1 * sc);
+      box.rotation.y = ga * 1.4; g.add(box);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.04, bh + 0.04, bw * 0.22), xGoldMat);
+      rib.position.copy(box.position); rib.rotation.y = box.rotation.y; g.add(rib);
+    }
+    winterVeilGroup.add(g);
+    lightSources.push({ x, y: y + 5.5 * sc, z, color: 0xffd166, baseInt: 5.0, isFire: false });
+  };
+
+  const addSnowman = (x, z, rotY = 0, yO = null) => {
+    const y = yO !== null ? yO : getTerrainHeight(x, z);
+    const g = new THREE.Group();
+    g.position.set(x, y, z); g.rotation.y = rotY;
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.68, 10, 8), xSnowMat); b1.position.y = 0.60; g.add(b1);
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.50, 10, 8), xSnowMat); b2.position.y = 1.45; g.add(b2);
+    const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), xSnowMat); b3.position.y = 2.12; g.add(b3);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.08, 6, 12), xRedMat); scarf.rotation.x = Math.PI * 0.5; scarf.position.y = 1.82; g.add(scarf);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.34, 6), xCarMat); nose.rotation.x = Math.PI * 0.5; nose.position.set(0, 2.12, 0.42); g.add(nose);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 10), xCoalMat); brim.position.y = 2.42; g.add(brim);
+    const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.44, 10), xCoalMat); hat.position.y = 2.66; g.add(hat);
+    winterVeilGroup.add(g);
+  };
+
+  const addWreath = (x, y, z, rotY = 0, sc = 1.0) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z); g.rotation.y = rotY;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95 * sc, 0.24 * sc, 8, 16), xPineMat);
+    g.add(ring);
+    const bow = new THREE.Mesh(new THREE.BoxGeometry(0.75 * sc, 0.42 * sc, 0.32 * sc), xRedMat);
+    bow.position.y = -0.88 * sc; g.add(bow);
+    winterVeilGroup.add(g);
+  };
+
+  // Giant Winter Veil Christmas Trees (off roads/avenues, framing major plazas!)
+  const XMAS_TREES = [
+    [-112,  86, 1.05, swY],   // Stormwind Trade Plaza
+    [-122,  34, 1.15, swY],   // Stormwind Cathedral Square
+    [   2, 184, 0.95, null],  // Goldshire Village Square
+    [IF_CX + 11, IF_CZ + 31, 1.10, ifY], // Ironforge Commons
+  ];
+  for (const [tx, tz, sc, yO] of XMAS_TREES) addXmasTree(tx, tz, sc, yO);
+
+  // Jolly Snowmen flanking plazas & snowy Kharanos
+  for (const [sx, sz, sr, yO] of [
+    [-104, 106, 0.4, swY], [-86, 106, -0.4, swY], [-116, 18, 0.3, swY],
+    [-20, 180, 0.5, null], [-38, -116, 0.3, null], [IF_CX - 11, IF_CZ + 31, -0.4, ifY],
+  ]) addSnowman(sx, sz, sr, yO);
+
+  // Festive Gate & Landmark Wreaths
+  addWreath(-96, swY + 9.2, 119.5, 0, 1.45);          // Stormwind Lion Gate
+  addWreath(-108, swY + 8.5, 0.5, 0, 1.35);           // Stormwind Cathedral
+  addWreath(IF_CX, ifY + 10.2, IF_CZ + IF_R + 6, 0, 1.55); // Ironforge Great Gate
+  scene.add(winterVeilGroup);
+
+  // Drifting High-Altitude Fluffy Clouds across 960m Eastern Kingdoms
   const clouds = [];
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 24; i++) {
     const cm = MODELS.cloud.clone();
-    cm.position.set((i / 20 - 0.5) * 760, 74 + (i % 4) * 10, (rnd() - 0.5) * 640);
+    cm.position.set((i / 24 - 0.5) * 980, 74 + (i % 4) * 10, (rnd() - 0.5) * 860);
     cm.scale.setScalar(8.5 + (i % 4) * 3.0);
     cm.rotation.y = rnd() * Math.PI * 2;
     scene.add(cm);
     clouds.push({ mesh: cm, speed: 0.8 + (i % 4) * 0.35 });
   }
 
-  return { propChunks, clutterChunks, floraChunks, fineFloraChunks, instArchChunks, perchedGryphons, clouds, lightSources, dressHouse, updateStreetLights, setEcoFloraDensity };
+  return { propChunks, clutterChunks, floraChunks, fineFloraChunks, instArchChunks, perchedGryphons, clouds, lightSources, winterVeilGroup, dressHouse, updateStreetLights, setEcoFloraDensity };
 }

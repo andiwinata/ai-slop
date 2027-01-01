@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, TERRAIN_SEG,
+  IF_CX, IF_CZ, IF_FLOOR_Y,
   getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor, getStormwindAvenueFactor,
   getStormwindParkMask, getBiomeWeights, getFloraZones, isPointBlocked,
   smoothstep, vnoise
@@ -128,7 +129,7 @@ export function buildHorizonBackdrop(scene) {
   // Western arc dips seamlessly below the Great Sea so Stormwind Harbor & Westfall overlook endless sunset ocean!
   const RAD_SEGS = 128, RING_SEGS = 4;
   const pos = [], col = [], idx = [];
-  const rBands = [382, 458, 550, 660, 780];
+  const rBands = [505, 595, 700, 825, 960];
   const hScale = [0.0, 0.56, 1.0, 0.70, 0.0];
 
   const cFoot = new THREE.Color(0x3f5e3e);
@@ -181,7 +182,7 @@ export function buildHorizonBackdrop(scene) {
   scene.add(mMesh);
 
   // Seamless Endless Great Sea Plane (discards exact inner waterMesh square so ZERO horizon seam!)
-  const seaGeo = new THREE.PlaneGeometry(2400, 2400, 1, 1);
+  const seaGeo = new THREE.PlaneGeometry(3000, 3000, 1, 1);
   seaGeo.rotateX(-Math.PI / 2);
   const seaUniforms = {
     uTime:   { value: 0 },
@@ -222,8 +223,8 @@ export function buildHorizonBackdrop(scene) {
       }
 
       void main() {
-        // Cut out exact inner waterMesh square (±378.5m) so inner & outer seas meet cleanly!
-        if (abs(vWP.x) < 378.5 && abs(vWP.z) < 378.5) discard;
+        // Cut out exact inner waterMesh square so inner & outer seas meet cleanly!
+        if (abs(vWP.x) < ${(HALF_WORLD + 18.5).toFixed(1)} && abs(vWP.z) < ${(HALF_WORLD + 18.5).toFixed(1)}) discard;
         vec3 V = normalize(cameraPosition - vWP);
         vec3 L = normalize(uSunDir);
         float r1 = ns(vWP.xz * 0.045 + vec2(uTime * 0.08, uTime * 0.05));
@@ -647,10 +648,16 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         vec3 westfall = mix(grassBase * vec3(1.88, 1.40, 0.56), dirtCol * vec3(1.34, 1.06, 0.60), 0.42);
         vec3 lochCol  = grassBase * vec3(0.95, 1.04, 0.78);
         vec3 marshCol = mix(grassBase * vec3(0.62, 0.88, 0.72), dirtCol * vec3(0.68, 0.66, 0.52), 0.32);
+        float redridgeW = smoothstep(255.0, 290.0, vWorldPos.x) * smoothstep(40.0, 82.0, vWorldPos.z) * smoothstep(300.0, 260.0, vWorldPos.z);
+        float duskwoodW = smoothstep(268.0, 305.0, vWorldPos.z) * smoothstep(-128.0, -90.0, vWorldPos.x) * (1.0 - redridgeW * 0.85);
+        vec3 redridgeCol = mix(grassBase * vec3(1.56, 0.90, 0.44), dirtCol * vec3(1.44, 0.64, 0.34), 0.56);
+        vec3 duskwoodCol = mix(grassBase * vec3(0.42, 0.60, 0.52), dirtCol * vec3(0.48, 0.42, 0.58), 0.42);
 
         vec3 col = mix(elwynn, westfall, spA.r);
         if (spB.a > 0.01) col = mix(col, lochCol, spB.a * 0.85);
         if (spB.g > 0.01) col = mix(col, marshCol, spB.g);
+        if (redridgeW > 0.01) col = mix(col, redridgeCol, redridgeW);
+        if (duskwoodW > 0.01) col = mix(col, duskwoodCol, duskwoodW);
         if (parkW > 0.01) col = mix(col, meadowTurf * vec3(0.94, 1.08, 0.92), parkW);
         vec3 snowCol = vec3(0.92, 0.96, 1.0);
         if (spB.r > 0.01) {
@@ -672,6 +679,8 @@ export function buildTerrainAndWater(scene, renderer, camera) {
           vec3 rockCol = sampleNoTile(uRock, vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y * 1.45) * 0.09);
           float strata = 0.84 + 0.16 * sin(vWorldPos.y * 2.4 + vnoise2(vWorldPos.xz * 0.15) * 3.2);
           rockCol *= mix(vec3(0.96, 0.92, 0.86), vec3(0.84, 0.90, 0.98), spB.r);
+          rockCol = mix(rockCol, rockCol * vec3(1.38, 0.72, 0.44), redridgeW * 0.85);
+          rockCol = mix(rockCol, rockCol * vec3(0.56, 0.52, 0.68), duskwoodW * 0.70);
           col = mix(col, rockCol * strata, smoothstep(0.13, 0.32, slope));
         }
 
@@ -688,14 +697,19 @@ export function buildTerrainAndWater(scene, renderer, camera) {
           float roadEdge = smoothstep(0.02, 0.35, spA.g) * (1.0 - roadMask);
           vec3 roadCol = mix(dirtCol * vec3(1.24, 1.08, 0.82), vec3(0.84, 0.80, 0.74), 0.16);
           if (spB.r > 0.05) roadCol = mix(roadCol, vec3(0.76, 0.80, 0.86), spB.r * 0.55);
+          if (redridgeW > 0.05) roadCol = mix(roadCol, vec3(0.78, 0.46, 0.30), redridgeW * 0.55);
+          if (duskwoodW > 0.05) roadCol = mix(roadCol, vec3(0.36, 0.34, 0.42), duskwoodW * 0.55);
           col = mix(col, dirtCol * vec3(0.74, 0.62, 0.44), roadEdge * 0.55);
           col = mix(col, roadCol, roadMask * 0.96);
         }
 
-        // 5. Ironforge Plaza & Non-Repeating Stormwind Flagstones, Slate Curbs & Plaza Mosaics!
+        // 5. Ironforge Dwarven Flagstones & Warm Great Forge Glow + Stormwind Mosaics!
         if (spB.b > 0.01) {
           vec3 aveCol = sampleNoTile(uAvenue, vWorldPos.xz * 0.14);
-          col = mix(col, aveCol * vec3(0.88, 0.92, 0.98), spB.b * 0.92);
+          float ifD = length(vWorldPos.xz - vec2(${IF_CX.toFixed(1)}, ${IF_CZ.toFixed(1)}));
+          float forgeHeat = 1.0 - smoothstep(14.0, 36.0, ifD);
+          vec3 ifStone = mix(aveCol * vec3(0.76, 0.80, 0.88), aveCol * vec3(1.18, 0.82, 0.58), forgeHeat * 0.65);
+          col = mix(col, ifStone, spB.b * 0.94);
         }
         if (spA.b > 0.01) {
           vec3 cobbleCol = sampleNoTile(uCobble, vWorldPos.xz * 0.115);
@@ -935,6 +949,57 @@ export function buildTerrainAndWater(scene, renderer, camera) {
   waterMesh.frustumCulled = false;
   waterMesh.renderOrder = 2;
   scene.add(waterMesh);
+
+  // Ironforge Great Forge Animated Molten Lava Trench Ring!
+  const lavaGeo = new THREE.RingGeometry(15.0, 27.2, 64, 4);
+  lavaGeo.rotateX(-Math.PI / 2);
+  const lavaMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: waterUniforms.uTime },
+    vertexShader: `
+      varying vec3 vWP;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWP = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec3 vWP;
+      float h21l(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float nl(vec2 p){
+        vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(h21l(i), h21l(i+vec2(1.0,0.0)), f.x), mix(h21l(i+vec2(0.0,1.0)), h21l(i+vec2(1.0,1.0)), f.x), f.y);
+      }
+      float fbmL(vec2 p){
+        float v = 0.0, a = 0.5;
+        for(int i=0;i<3;i++){ v += a * nl(p); p = p * 2.05 + vec2(1.7, 3.1); a *= 0.5; }
+        return v;
+      }
+      void main() {
+        vec2 rel = vWP.xz - vec2(${IF_CX.toFixed(1)}, ${IF_CZ.toFixed(1)});
+        float ang = atan(rel.y, rel.x);
+        float rad = length(rel);
+        vec2 flowUV = vec2(ang * 3.5 + uTime * 0.22, rad * 0.32 - uTime * 0.14);
+        float w = fbmL(flowUV + vec2(fbmL(flowUV * 1.4 + uTime * 0.15), 0.0));
+        float veins = smoothstep(0.36, 0.72, w);
+        float hot   = smoothstep(0.62, 0.86, w);
+        vec3 crust = vec3(0.18, 0.05, 0.02);
+        vec3 magma = vec3(1.00, 0.34, 0.03);
+        vec3 core  = vec3(1.00, 0.88, 0.32);
+        vec3 col = mix(crust, magma, veins);
+        col = mix(col, core, hot * (0.85 + 0.15 * sin(uTime * 3.2 + rad)));
+        float edgeGlow = smoothstep(15.2, 17.0, rad) * smoothstep(26.8, 24.8, rad);
+        col *= (0.72 + 0.45 * edgeGlow);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+    side: THREE.DoubleSide,
+  });
+  const lavaMesh = new THREE.Mesh(lavaGeo, lavaMat);
+  lavaMesh.position.set(IF_CX, IF_FLOOR_Y - 1.25, IF_CZ);
+  lavaMesh.renderOrder = 1;
+  scene.add(lavaMesh);
 
   let reflTick = 0, hasPlanar = false;
   function updatePlanarReflection(enablePlanar, skipObjects = []) {
