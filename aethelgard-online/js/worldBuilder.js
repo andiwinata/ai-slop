@@ -610,23 +610,24 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
 
   // Grand Stone Canal Railings (sw_canal_railing.glb, GPU-instanced) + solid OBBs!
   const canalRuns = [
-    // E-W Canal at z = 70 (banks at z = 65.8 & 74.2)
-    { x0: -180, z0: 65.8, x1:  -30, z1: 65.8, axis: 'x' },
-    { x0: -180, z0: 74.2, x1:  -30, z1: 74.2, axis: 'x' },
-    // West N-S Canal at x = -134 (banks at x = -138.0 & -130.0)
-    { x0: -138.0, z0: 14, x1: -138.0, z1: 110, axis: 'z' },
-    { x0: -130.0, z0: 14, x1: -130.0, z1: 110, axis: 'z' },
-    // East N-S Canal at x = -70 (banks at x = -74.0 & -66.0)
-    { x0:  -74.0, z0: 14, x1:  -74.0, z1: 110, axis: 'z' },
-    { x0:  -66.0, z0: 14, x1:  -66.0, z1: 110, axis: 'z' },
+    // E-W Canal at z = 70 (flat stone quay lips at z = 65.4 & 74.6)
+    { x0: -180, z0: 65.4, x1:  -30, z1: 65.4, axis: 'x' },
+    { x0: -180, z0: 74.6, x1:  -30, z1: 74.6, axis: 'x' },
+    // West N-S Canal at x = -134 (quay lips at x = -138.4 & -129.6)
+    { x0: -138.4, z0: 14, x1: -138.4, z1: 108, axis: 'z' },
+    { x0: -129.6, z0: 14, x1: -129.6, z1: 108, axis: 'z' },
+    // East N-S Canal at x = -70 (quay lips at x = -74.4 & -65.6)
+    { x0:  -74.4, z0: 14, x1:  -74.4, z1: 108, axis: 'z' },
+    { x0:  -65.6, z0: 14, x1:  -65.6, z1: 108, axis: 'z' },
   ];
+  // Leave full 2.0m railing half-length + 1.4m approach margin around every canal bridge so ZERO railings block bridges!
   const isNearCanalBridge = (px, pz) => BRIDGES.some(br =>
-    br.type === 'canal' && Math.abs(px - br.x) < br.w * 0.5 + 1.2 && Math.abs(pz - br.z) < br.d * 0.5 + 1.2
+    br.type === 'canal' && Math.abs(px - br.x) < br.w * 0.5 + 2.6 && Math.abs(pz - br.z) < br.d * 0.5 + 2.6
   );
   const isCanalCross = (px, pz, axis) =>
     axis === 'x'
-      ? (Math.abs(px + 134) < 4.5 || Math.abs(px + 70) < 4.5)
-      : (Math.abs(pz - 70) < 4.5);
+      ? (Math.abs(px + 134) < 6.4 || Math.abs(px + 70) < 6.4)
+      : (Math.abs(pz - 70) < 6.4);
 
   for (const cr of canalRuns) {
     const len = cr.axis === 'x' ? Math.abs(cr.x1 - cr.x0) : Math.abs(cr.z1 - cr.z0);
@@ -638,14 +639,14 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
       const a = (s0 * 4.0) / len, b = ((s1 + 1) * 4.0) / len;
       const cx = cr.x0 + (cr.x1 - cr.x0) * (a + b) * 0.5;
       const cz = cr.z0 + (cr.z1 - cr.z0) * (a + b) * 0.5;
-      const half = Math.max(1.5, ((s1 - s0 + 1) * 4.0) * 0.5);
-      blockOBB(cx, cz, cr.axis === 'x' ? half : 0.36, cr.axis === 'x' ? 0.36 : half, 0);
+      const half = Math.max(1.2, ((s1 - s0 + 1) * 4.0 - 0.4) * 0.5);
+      blockOBB(cx, cz, cr.axis === 'x' ? half : 0.26, cr.axis === 'x' ? 0.26 : half, 0);
     };
     for (let i = 0; i < steps; i++) {
       const t = ((i + 0.5) * 4.0) / len;
       const px = cr.x0 + (cr.x1 - cr.x0) * t;
       const pz = cr.z0 + (cr.z1 - cr.z0) * t;
-      if (isNearCanalBridge(px, pz) || isCanalCross(px, pz, cr.axis) || getStormwindPolygonSDF(px, pz) > -2.5) {
+      if (isNearCanalBridge(px, pz) || isCanalCross(px, pz, cr.axis) || getStormwindPolygonSDF(px, pz) > -3.2) {
         flushRail(rStart, i - 1);
         rStart = -1;
         continue;
@@ -671,38 +672,46 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   place('swFountain', -108, 28, 1.18, 0,       0, swY); // Cathedral Square Grand Marble Fountain!
 
   const swBuildings = [
-    // --- DISTRICT 1: TRADE DISTRICT (Rowhouses cleanly framing the wide 35m Trade Plaza!) ---
-    ['swBlue',  -124, 111, 1.02, Math.PI], ['swBlue',  -124,  79, 1.02, 0],
+    // --- DISTRICT 1: TRADE DISTRICT (Dense Rowhouses framing the wide 35m Trade Plaza!) ---
+    ['swBlue',  -124, 111, 1.02, Math.PI], ['swBlue',  -114, 112, 0.96, Math.PI],
+    ['swBlue',   -79, 112, 0.96, Math.PI], ['swBlue',  -124,  79, 1.02, 0],
     ['qStall1', -116,  83, 2.1,  0],       ['qStall2', -116, 106, 2.1,  Math.PI],
     ['bCaravan', -81,  80, 1.05, 0.25],    ['qBellTower',-124,103, 2.1, Math.PI/2],
 
-    // --- DISTRICT 2: MAGE QUARTER (Arcane Purple Spire Townhouses outside wide avenues!) ---
-    ['swPurple',-154, 111, 1.00, Math.PI],
-    ['swPurple',-178,  81, 1.00, 0],       ['swPurple',-145,  81, 1.00, 0],
+    // --- DISTRICT 2: MAGE QUARTER (Arcane Purple Spire Townhouses filling the SW octagon!) ---
+    ['swPurple',-154, 111, 1.00, Math.PI], ['swPurple',-165,  14, 0.94, 0],
+    ['swPurple',-184,  81, 0.94, 0],       ['swPurple',-172,  81, 0.98, 0],
+    ['swPurple',-145,  81, 1.00, 0],       ['swPurple',-144,  11, 0.94, Math.PI/2],
     ['swTower', -144, 106, 0.80, 0],       ['qStall1', -172,  76, 2.0,  Math.PI],
 
-    // --- DISTRICT 3: THE PARK (Curved Western Terrace, Gazebo off main avenue, Blossoming Trees!) ---
+    // --- DISTRICT 3: THE PARK (Curved Western Terrace, Cozy NW Rowhouses & Blossoming Trees!) ---
     ['qGazebo', -170,  34, 2.1,  0],
     ['wCherry', -176,  60, 1.12, 0.4],     ['wCherry', -145,  60, 1.08, 1.6],
     ['wCherry', -176,  24, 1.10, 2.5],     ['wCherry', -145,  32, 1.12, 0.9],
     ['wOrchard',-170,  46, 0.92, 1.1],     ['wOrchard',-146,  44, 0.92, 2.2],
     ['wOakA',   -164,  10, 0.88, 0.6],     ['wOakB',   -148,   8, 0.88, 1.9],
-    ['swBlue',  -176,  10, 0.96, 0.6],
+    ['swBlue',  -176,  10, 0.96, 0.6],     ['swBlue',  -164,   0, 0.94, 0.25],
+    ['swBlue',  -152,  -6, 0.94, 0.15],    ['swBlue',  -183,  20, 0.92, Math.PI/2],
 
-    // --- DISTRICT 4: CATHEDRAL SQUARE (Spacious 40m Square framed cleanly along outer flanks!) ---
+    // --- DISTRICT 4: CATHEDRAL SQUARE (Spacious 40m Square framed cleanly along outer flanks & abbey backs!) ---
     ['swBlue',  -124,  60, 1.02, Math.PI], ['swBlue',  -124,   6, 1.02, Math.PI/2],
     ['swBlue',   -80,  60, 1.02, Math.PI], ['swBlue',   -80,   6, 1.02,-Math.PI/2],
+    ['swBlue',  -144, -15, 0.96, 0],       ['swBlue',  -126, -15, 0.96, 0],
+    ['swBlue',   -90, -15, 0.96, 0],       ['swBlue',   -78, -15, 0.96, 0],
+    ['swBlue',  -144,  -3, 0.94, Math.PI/2],['swBlue',  -87,  14, 0.94,-Math.PI/2],
     ['wCherry', -123,  38, 0.96, 0.5],     ['wCherry',  -92,  38, 0.96, 1.9],
     ['wCherry', -123,  16, 0.96, 2.7],     ['wCherry',  -92,  16, 0.96, 0.8],
 
     // --- DISTRICT 5: DWARVEN DISTRICT (Terracotta Rowhouses & Forge Plaza set off avenues!) ---
-    ['swOrange', -60,  60, 1.00, Math.PI], ['swOrange', -33,  60, 1.00, Math.PI],
-    ['swOrange', -32,  14, 1.02,-Math.PI/2],
+    ['swOrange', -60,  60, 1.00, Math.PI], ['swOrange', -39,   5, 0.94,-Math.PI/2],
+    ['swOrange', -33,  60, 1.00, Math.PI], ['swOrange', -32,  14, 1.02,-Math.PI/2],
+    ['swOrange', -60, -12, 0.96, Math.PI/2],['swOrange', -60,  -2, 0.94, Math.PI/2],
     ['qBonfire', -60,  34, 2.9,  0],       ['qForge',   -60,  14, 2.0, Math.PI/2],
 
     // --- DISTRICT 6: OLD TOWN (Ochre Townhouses, SI:7 Barracks & Archery Grounds!) ---
     ['swOchre',  -59, 108, 1.00, Math.PI], ['swOchre',  -48, 110, 1.00, Math.PI],
-    ['swOchre',  -59,  81, 1.00, 0],
+    ['swOchre',  -59,  81, 1.00, 0],       ['swOchre',  -51, -10, 0.94, 0],
+    ['swOchre',  -39, 102, 0.92,-Math.PI/2],
     ['qBarracks',-34,  81, 4.2, -Math.PI/2],['qArchery',-59, 103, 4.0, Math.PI/2],
     ['qDummy',   -38,  82, 2.2,  0.4],     ['qTarget',  -38,  76, 2.2, -0.5],
   ];
@@ -711,37 +720,39 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     place(k, x, z, sc, r, isTree ? 1.15 : 0, swY);
   }
 
-  // Stormwind Flower Beds, Benches, Barrels, Crates & Royal Banners!
+  // Stormwind Flower Beds, Benches, Barrels, Crates & Royal Banners (ALL kept cleanly off road centerlines!)
   for (const [k, x, z, sc, r] of [
-    ['fFlower',-101,34,1.3,0], ['fFlower',-115,34,1.3,1], ['fFlower',-108,21,1.3,3],
-    ['fFlower',-168,54,1.4,0], ['fFlower',-148,54,1.4,1], ['fFlower',-168,40,1.4,2],
-    ['fBerry', -178,46,1.3,0], ['fBerry', -144,46,1.3,2], ['fFlower',-102,94,1.2,0], ['fFlower',-90,94,1.2,1],
-    ['qBench', -116,38,2.2,0.7],['qBench',-100,38,2.2,-0.7],['qBench',-164,54,2.2,0],['qBench',-164,38,2.2,Math.PI],
-    ['qCart',  -118,86,2.2,0.5],['qCrate',-60,40,2.2,0.2],['qBarrel',-60,38,2.2,0],['qBags',-114,102,2.2,0.6],
-    ['qBanner',-102,122,2.8,0],['qBanner',-90,122,2.8,0], ['qBanner',-20,30,2.6,Math.PI/2],['qBanner',-20,38,2.6,Math.PI/2],
-    ['qBanner',-115,  4,2.7,0],['qBanner',-101, 4,2.7,0],['qBanner',-55,14,2.7,0], ['qBanner',-41,14,2.7,0],
+    ['fFlower',-128,40,1.3,0], ['fFlower',-128,12,1.3,1], ['fFlower',-86,12,1.3,3],
+    ['fFlower',-170,58,1.4,0], ['fFlower',-148,58,1.4,1], ['fFlower',-170,38,1.4,2],
+    ['fBerry', -178,38,1.3,0], ['fBerry', -145,38,1.3,2], ['fFlower',-116,84,1.2,0], ['fFlower',-78,84,1.2,1],
+    ['qBench', -129,34,2.2,Math.PI/2],['qBench',-88,36,2.2,-Math.PI/2],['qBench',-166,57,2.2,0],['qBench',-166,38,2.2,Math.PI],
+    ['qCart',  -118,86,2.2,0.5],['qCrate',-60,40,2.2,0.2],['qBarrel',-60,38,2.2,0],['qBags',-114,104,2.2,0.6],
+    ['qBanner',-104,116,2.8,0],['qBanner',-88,116,2.8,0], ['qBanner',-25,26,2.6,Math.PI/2],['qBanner',-26,56,2.6,Math.PI/2],
+    ['qBanner',-118,  2,2.7,0],['qBanner',-86,  2,2.7,0], ['qBanner',-56,14,2.7,0], ['qBanner',-41,14,2.7,0],
   ]) place(k, x, z, sc, r, 0, swY, true);
 
-  // Ornate Glowing Stormwind Streetlamps lining ALL Wide Boulevards, Bridges, Plazas, Cathedral & Keep!
+  // Ornate Glowing Stormwind Streetlamps (ALL placed strictly along curbsides & plaza edges — ZERO on roads/bridges/water!)
   for (const [lx, lz, lr] of [
-    // Trade Plaza & Lion Gate Boulevard
-    [-103,112,0], [-89,112,Math.PI], [-104,102,0], [-88,102,Math.PI], [-104,86,0], [-88,86,Math.PI],
-    [-118,98,0],  [-118,90,0],       [-128,94,Math.PI/2], [-76,94,-Math.PI/2],
-    // Canal Bridges
-    [-101,70,0], [-112,70,0], [-92,70,Math.PI], [-153,70,0], [-52,70,0],
-    [-134,53,Math.PI/2], [-70,53,-Math.PI/2], [-134,99,Math.PI/2], [-70,99,-Math.PI/2],
-    // Cathedral Square & Keep Forecourt
-    [-116,44,0], [-100,44,Math.PI], [-120,28,0], [-96,28,Math.PI], [-116,12,0], [-100,12,Math.PI],
-    [-116, 4,0], [-100, 4,Math.PI], [-56,14,0],  [-42,14,Math.PI],
-    [-86,44,0],  [-86,22,0],        [-78,18,0],  [-62,18,0],
-    // The Park & Mage Quarter
-    [-166,46,0], [-150,46,Math.PI], [-158,60,0], [-158,34,Math.PI],
-    [-166,94,0], [-150,94,Math.PI], [-158,102,0],[-158,86,Math.PI],
-    // Dwarven District & Old Town
-    [-56,48,0],  [-40,48,Math.PI],  [-54,28,0],  [-42,28,Math.PI],
-    [-54,94,0],  [-42,94,Math.PI],
-    // Valley of Heroes Causeway
-    [-101,124,0], [-91,124,Math.PI], [-101,136,0], [-91,136,Math.PI],
+    // Trade Plaza Perimeter & Lion Gate Boulevard Curbsides
+    [-105,112,0], [-87,112,Math.PI], [-115,103,0], [-78,103,Math.PI], [-115,85,0], [-78,85,Math.PI],
+    [-122,104,0], [-122,84,0],       [-128,102,Math.PI/2], [-76,102,-Math.PI/2],
+    // Canal Quay Approaches (curbside off bridge decks & dry land!)
+    [-116,64,0],  [-116,76,0],       [-87,64,Math.PI],     [-87,76,Math.PI],
+    [-166,64,0],  [-150,76,0],       [-56,64,Math.PI],     [-40,76,Math.PI],
+    [-140,56,Math.PI/2], [-128,40,-Math.PI/2], [-76,56,Math.PI/2], [-64,40,-Math.PI/2],
+    [-140,86,Math.PI/2], [-128,102,-Math.PI/2],[-76,86,Math.PI/2], [-64,102,-Math.PI/2],
+    // Cathedral Square Perimeter & Keep Forecourt Curbsides
+    [-127,39,0],  [-82,39,Math.PI],  [-127,12,0],  [-81,31,Math.PI],  [-124,12,0], [-88,12,Math.PI],
+    [-116, 4,0],  [-87, 4,Math.PI],  [-56,14,0],   [-40,14,Math.PI],
+    [-82,38,0],   [-79,14,0],        [-62,14,0],
+    // The Park & Mage Quarter Curbsides
+    [-166,56,0],  [-150,56,Math.PI], [-166,38,0],  [-150,38,Math.PI],
+    [-166,102,0], [-150,102,Math.PI],[-166,86,0],  [-150,86,Math.PI],
+    // Dwarven District & Old Town Curbsides
+    [-56,56,0],   [-40,56,Math.PI],  [-56,34,0],   [-40,34,Math.PI],
+    [-56,102,0],  [-40,102,Math.PI], [-56,86,0],   [-40,86,Math.PI],
+    // Valley of Heroes Causeway Approaches (on dry stone banks flanking the bridge!)
+    [-104,120,0], [-88,120,Math.PI], [-104,141,0], [-88,141,Math.PI],
   ]) placeLamp(lx, lz, lr, lz <= 118 ? swY : null);
 
   // STORMWIND HARBOR (West Coast: -222, +48) — Port + Alliance Galleon + Harbor Lamps!
@@ -759,7 +770,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     place(k, x, z, sc, r, br, yO !== undefined ? yO : null);
     if (dress) dressHouse(x, z, 'elwynn', dress);
   }
-  for (const [lx, lz] of [[-16,184],[-4,184],[-44,162],[-72,144],[34,204],[-58,198],[62,106],[228,178]]) {
+  for (const [lx, lz] of [[-22,206],[-4,184],[-44,162],[-72,144],[34,204],[-58,198],[56,102],[228,178]]) {
     placeLamp(lx, lz, 0);
   }
   for (const [sx, sz, sr] of [[-32,182,0.4],[-16,198,-0.5],[-94,199,1.2],[-10,-48,0.2],[28,-104,-0.4],[-122,-256,0.7]]) {
@@ -770,7 +781,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     place(k, x, z, sc, r, br);
     if (dress) dressHouse(x, z, 'westfall', dress);
   }
-  for (const [lx, lz] of [[-160,238],[-150,254],[-138,174],[-196,282]]) placeLamp(lx, lz, 0);
+  for (const [lx, lz] of [[-166,236],[-150,254],[-128,178],[-196,282]]) placeLamp(lx, lz, 0);
 
   place('bIronforge', -28, -206, 1.45, Math.PI, 0, getTerrainHeight(-28, -206));
   for (const [k, x, z, sc, r, br, dress] of IRONFORGE_HUBS) {
@@ -786,7 +797,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     place(k, x, z, sc, r, br, yO !== undefined ? yO : null);
     if (dress) dressHouse(x, z, 'elwynn', dress);
   }
-  for (const [lx, lz] of [[140,-95],[154,-110],[186,-186]]) placeLamp(lx, lz, 0);
+  for (const [lx, lz] of [[140,-95],[162,-118],[186,-186]]) placeLamp(lx, lz, 0);
 
   for (const [k, x, z, sc, r, br, dress, yO] of WETLANDS_HUBS) {
     place(k, x, z, sc, r, br, yO !== undefined ? yO : null);

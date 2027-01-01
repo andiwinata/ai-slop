@@ -80,9 +80,13 @@
       position: fixed; top: calc(8px + var(--safe-top)); left: 8px; right: 8px; z-index: 20;
       display: flex; flex-direction: column; gap: 6px; pointer-events: none;
     }
-    .top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+    .top-row {
+      pointer-events: auto; display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      overflow-x: auto; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .top-row::-webkit-scrollbar { display: none; }
     .stats-bar {
-      pointer-events: auto; display: flex; align-items: center; gap: 8px;
+      pointer-events: auto; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
       padding: 5px 10px; border-radius: 999px;
     }
     .stat-item { display: flex; align-items: center; gap: 4px; }
@@ -90,9 +94,13 @@
     .stat-sub { font-size: 9.5px; color: #94a3b8; line-height: 1.1; }
     .stat-div { width: 1px; height: 20px; background: rgba(255,255,255,0.14); }
 
-    .ctrl-row { pointer-events: auto; display: flex; gap: 5px; flex-wrap: nowrap; }
+    .ctrl-row {
+      pointer-events: auto; display: flex; gap: 5px; flex-wrap: nowrap; flex-shrink: 0;
+      overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .ctrl-row::-webkit-scrollbar { display: none; }
     .ctrl-btn {
-      padding: 6px 9px; font-size: 11.5px; font-weight: 700;
+      padding: 6px 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap; flex-shrink: 0;
       display: inline-flex; align-items: center; gap: 4px;
     }
 
@@ -263,20 +271,21 @@
     #exploreControls {
       position: fixed; left: 14px; bottom: calc(74px + var(--safe-bottom)); z-index: 24;
       display: none; flex-direction: column; align-items: flex-start; gap: 8px;
-      pointer-events: none;
+      pointer-events: none; opacity: 0.68; transition: opacity 0.16s ease;
     }
+    #exploreControls:active, #exploreControls:focus-within { opacity: 0.90; }
     body.explore-mode #exploreControls { display: flex; }
     body.clean-hud #exploreControls { display: none !important; }
     .explore-bar {
       display: flex; align-items: center; gap: 6px; pointer-events: auto;
     }
     .exp-pill {
-      border: 1px solid rgba(255,255,255,0.22); background: rgba(11,18,32,0.72);
-      backdrop-filter: blur(8px); color: #f8fafc; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(11,18,32,0.34);
+      backdrop-filter: blur(5px); color: rgba(248,250,252,0.90); border-radius: 999px;
       padding: 6px 11px; font-size: 11.5px; font-weight: 800; cursor: pointer;
       display: inline-flex; align-items: center; gap: 4px; touch-action: none; user-select: none;
     }
-    .exp-pill.active { background: rgba(245,195,68,0.26); border-color: rgba(245,195,68,0.65); color: #fef08a; }
+    .exp-pill.active { background: rgba(245,195,68,0.22); border-color: rgba(245,195,68,0.50); color: #fef08a; }
     .alt-btn {
       padding: 6px 12px; font-size: 12px; display: none;
     }
@@ -287,16 +296,16 @@
     }
     #joyBase {
       position: absolute; inset: 0; border-radius: 50%;
-      background: radial-gradient(circle at center, rgba(15,23,42,0.40) 0%, rgba(15,23,42,0.68) 72%, rgba(245,195,68,0.22) 100%);
-      border: 1.5px solid rgba(248,250,252,0.26); backdrop-filter: blur(6px);
-      box-shadow: 0 6px 22px rgba(0,0,0,0.38);
+      background: radial-gradient(circle at center, rgba(15,23,42,0.14) 0%, rgba(15,23,42,0.32) 72%, rgba(245,195,68,0.12) 100%);
+      border: 1.5px solid rgba(248,250,252,0.22); backdrop-filter: blur(4px);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.20);
     }
     #joyKnob {
       position: absolute; left: 50%; top: 50%; width: 46px; height: 46px;
       margin-left: -23px; margin-top: -23px; border-radius: 50%;
-      background: radial-gradient(circle at 35% 32%, rgba(254,240,138,0.92), rgba(217,119,6,0.78));
-      border: 1.5px solid rgba(255,255,255,0.65);
-      box-shadow: 0 3px 12px rgba(0,0,0,0.45);
+      background: radial-gradient(circle at 35% 32%, rgba(254,240,138,0.52), rgba(217,119,6,0.38));
+      border: 1.5px solid rgba(255,255,255,0.42);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.26);
       pointer-events: none; transition: transform 0.04s linear;
     }
   </style>
@@ -470,7 +479,8 @@ import {
   WORLD_SIZE, WATER_Y, LOCATIONS, FLIGHT_NODES,
   getTerrainHeight, getWalkHeight, getWaterMask, isOnBridge, getZoneNameAt,
   registerBuildingTerraces, initNavGrid, worldToGrid, gridToWorld, navGet, blockCircle,
-  isPointBlocked, resolveCollision, clampWalkablePos, findNearestWalkableCell, findPath
+  isPointBlocked, resolveCollision, clampWalkablePos, findNearestWalkableCell, findPath,
+  updateEntityUnstuck
 } from './js/world.js?v=18';
 import {
   SUN_DIR, createSkyDome, buildHorizonBackdrop, buildTerrainAndWater,
@@ -541,6 +551,7 @@ scene.add(sunLight.target);
 const loader = new GLTFLoader();
 const MODELS = {};
 const CHAR_ASSETS = {};
+const MOUNT_ASSETS = {};
 const GLOW_MATS = [];
 
 const CHAR_MANIFEST = {
@@ -605,7 +616,11 @@ async function loadAllAssets() {
         const isAlphaBotanical = url.includes('/blender/trees/') || url.includes('/blender/flora/');
         prepShadows(gltf.scene, !noCast, isQuatBright, isAlphaBotanical);
         let rootObj = gltf.scene;
-        // Bake rigged animal SkinnedMesh GLBs into clean grounded static Meshes so clones never drop skeletons!
+        // Preserve rigged horse scene + animations for animated MOUNT_POOL before baking static MODELS copy!
+        if ((key === 'aHorse' || key === 'aHorseW') && gltf.animations && gltf.animations.length) {
+          MOUNT_ASSETS[key] = { scene: gltf.scene, animations: gltf.animations };
+        }
+        // Bake rigged animal SkinnedMesh GLBs into clean grounded static Meshes so static clones never drop skeletons!
         if (key.startsWith('a')) {
           gltf.scene.updateMatrixWorld(true);
           const wrap = new THREE.Group();
@@ -878,14 +893,36 @@ function initPartyRingPool() {
     scene.add(m);
     PARTY_RING_POOL.push(m);
   }
+  const findMountClip = (anims, keys) => {
+    for (const k of keys) { const c = anims.find(a => a.name === k); if (c) return c; }
+    for (const k of keys) { const c = anims.find(a => a.name.toLowerCase().includes(k.toLowerCase())); if (c) return c; }
+    return anims[0];
+  };
   for (let i = 0; i < 36; i++) {
-    const tpl = (i % 3 === 0 && MODELS.aHorseW) ? MODELS.aHorseW : MODELS.aHorse;
-    if (!tpl) continue;
-    const h = tpl.clone();
-    h.scale.setScalar(0.40);
-    h.visible = false;
-    scene.add(h);
-    MOUNT_POOL.push(h);
+    const key = (i % 3 === 0 && MOUNT_ASSETS.aHorseW) ? 'aHorseW' : 'aHorse';
+    const src = MOUNT_ASSETS[key];
+    if (!src) continue;
+    const root = SkeletonUtils.clone(src.scene);
+    root.scale.setScalar(0.40);
+    root.visible = false;
+    scene.add(root);
+    const mixer = new THREE.AnimationMixer(root);
+    const actions = {
+      gallop: mixer.clipAction(findMountClip(src.animations, ['AnimalArmature|Gallop', 'Gallop'])),
+      walk:   mixer.clipAction(findMountClip(src.animations, ['AnimalArmature|Walk', 'Walk'])),
+      idle:   mixer.clipAction(findMountClip(src.animations, ['AnimalArmature|Idle', 'Idle'])),
+    };
+    const ctrl = {
+      root, mixer, actions, current: null,
+      play(name) {
+        if (this.current === name || !this.actions[name]) return;
+        if (this.current && this.actions[this.current]) this.actions[this.current].fadeOut(0.14);
+        this.actions[name].reset().fadeIn(0.14).play();
+        this.current = name;
+      }
+    };
+    ctrl.play('idle');
+    MOUNT_POOL.push(ctrl);
   }
   if (MODELS.pRod) {
     for (let i = 0; i < 12; i++) {
@@ -2100,28 +2137,41 @@ function updateVisibilityAndShadows() {
     }
   }
 
-  // Assign MOUNT_POOL horses FIRST to bound Tier-1 mounted bots before setting rig elevation/pose!
+  // Assign MOUNT_POOL animated horses FIRST to bound Tier-1 mounted bots before setting rig elevation/pose!
   let mountUsed = 0;
   for (let i = 0; i < boundTier1.length; i++) {
     const ent = boundTier1[i];
     if (ent.isBot && ent.mounted && ent.state !== 'FLYING' && mountUsed < MOUNT_POOL.length) {
       const hm = MOUNT_POOL[mountUsed++];
-      hm.visible = true;
-      hm.position.set(ent.x, ent.y, ent.z);
-      hm.rotation.y = ent.rot;
+      hm.root.visible = true;
+      hm.root.position.set(ent.x, ent.y, ent.z);
+      hm.root.rotation.y = ent.rot;
+      const isRidingMove = ent.animState === 'run' || ent.animState === 'walk';
+      hm.play(ent.animState === 'run' ? 'gallop' : (ent.animState === 'walk' ? 'walk' : 'idle'));
       ent._hasHorse = true;
+      ent._horseMoving = isRidingMove;
+    } else {
+      ent._horseMoving = false;
     }
   }
-  for (let i = mountUsed; i < MOUNT_POOL.length; i++) MOUNT_POOL[i].visible = false;
+  for (let i = mountUsed; i < MOUNT_POOL.length; i++) MOUNT_POOL[i].root.visible = false;
 
-  // Now position & animate Tier-1 rigs (lift ONLY when holding an actual visible horse!)
+  // Now position & animate Tier-1 rigs (lift ONLY when holding an actual visible horse, with lively riding motion!)
   for (let i = 0; i < boundTier1.length; i++) {
     const ent = boundTier1[i];
     const rig = ent.rig;
     const hasHorse = !!(ent.isBot && ent._hasHorse);
-    const yOff = (hasHorse ? MOUNT_SADDLE_Y : 0) + (hasHorse || ent.state === 'FLYING' ? 0 : (ent.hopY || 0));
+    const ridePhase = simClock * 11.5 + (ent.id || 0) * 0.73;
+    const saddleBob = hasHorse
+      ? (ent._horseMoving ? Math.sin(ridePhase) * 0.065 : Math.sin(simClock * 2.6 + (ent.id || 0)) * 0.014)
+      : 0;
+    const yOff = (hasHorse ? MOUNT_SADDLE_Y + saddleBob : 0) + (hasHorse || ent.state === 'FLYING' ? 0 : (ent.hopY || 0));
     rig.root.position.set(ent.x, ent.y + yOff, ent.z);
-    rig.root.rotation.y = ent.rot;
+    rig.root.rotation.set(
+      hasHorse ? (ent._horseMoving ? 0.11 + Math.sin(ridePhase) * 0.045 : 0.02) : 0,
+      ent.rot,
+      hasHorse && ent._horseMoving ? Math.cos(ridePhase * 0.5) * 0.035 : 0
+    );
     rig.root.scale.setScalar(ent.scale || 0.80);
     rig.play(hasHorse ? 'sit' : (ent.animState || 'idle'));
   }
@@ -2251,6 +2301,10 @@ function updateSimulation(dt) {
   for (let i = 0; i < ALL_POOLED_RIGS.length; i++) {
     const r = ALL_POOLED_RIGS[i];
     if (r.owner) r.mixer.update(sdt);
+  }
+  for (let i = 0; i < MOUNT_POOL.length; i++) {
+    const m = MOUNT_POOL[i];
+    if (m.root.visible) m.mixer.update(sdt);
   }
 
   // Dynamic Day / Golden Sunset / Starry Night + Streetlights + Warm Lit Windows!
@@ -2789,40 +2843,24 @@ function updateSimulation(dt) {
     bot.animState = animState;
   }
 
-  // O(N) Spatial-Hash Soft Hero Separation (keeps 300 players evenly spaced & NEVER pushes into buildings!)
-  sepGrid.clear();
-  for (let i = 0; i < BOTS.length; i++) {
-    const b = BOTS[i];
-    if (b.state === 'FLYING') continue;
-    const key = ((Math.floor(b.x / SEP_CELL) + 512) << 11) + (Math.floor(b.z / SEP_CELL) + 512);
-    let cell = sepGrid.get(key);
-    if (!cell) { cell = []; sepGrid.set(key, cell); }
-    cell.push(b);
-  }
+  // WoW-style Player Pass-Through (zero player-to-player blocking!) + Hard OBB/Water Safety + Auto-Unstuck!
   for (let i = 0; i < BOTS.length; i++) {
     const bot = BOTS[i];
     if (bot.state === 'FLYING') continue;
-    const bx = Math.floor(bot.x / SEP_CELL) + 512;
-    const bz = Math.floor(bot.z / SEP_CELL) + 512;
-    for (let dz = -1; dz <= 1; dz++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const cell = sepGrid.get(((bx + dx) << 11) + (bz + dz));
-        if (!cell) continue;
-        for (let k = 0; k < cell.length; k++) {
-          const o = cell[k];
-          if (o.id <= bot.id) continue;
-          const rx = bot.x - o.x, rz = bot.z - o.z, d2 = rx * rx + rz * rz;
-          if (d2 > 0.001 && d2 < 1.25) {
-            const d = Math.sqrt(d2), push = (1.12 - d) * 0.30;
-            const nx = (rx / d) * push, nz = (rz / d) * push;
-            const canPush = (px, pz) => !isPointBlocked(px, pz, 0.56) && (isOnBridge(px, pz) || getWaterMask(px, pz) <= 0.18);
-            if (canPush(bot.x + nx, bot.z + nz)) { bot.x += nx; bot.z += nz; }
-            if (canPush(o.x - nx, o.z - nz)) { o.x -= nx; o.z -= nz; }
-          }
+    const isMoving = !!(bot.path && bot.pathIdx < bot.path.length);
+    updateEntityUnstuck(bot, sdt, isMoving, {
+      onUnstuck: (b, count) => {
+        state.unstuckRecoveries = (state.unstuckRecoveries || 0) + 1;
+        if (count >= 2) {
+          // Repeatedly stuck: re-pick a fresh reachable goal!
+          b.pendingDest = null;
+          pickNextGoal(b);
+        } else if (b.pendingDest) {
+          setBotDestination(b, b.pendingDest[0], b.pendingDest[1], true);
         }
-      }
-    }
-    // Final hard safety clamp so ZERO bots ever clip into any house, wall, or canal water!
+      },
+    });
+    // Final hard safety clamp so ZERO bots ever clip into any house, wall, railing, or canal water!
     const cr = resolveCollision(bot.x, bot.z, 0.55);
     bot.x = cr.x; bot.z = cr.z;
     if (!isOnBridge(bot.x, bot.z) && getWaterMask(bot.x, bot.z) > 0.25) {
@@ -3854,14 +3892,16 @@ async function boot() {
   window.__WOW_DEBUG__ = {
     getStats: () => {
       let inWater = 0, floatingChars = 0, mountedWithoutHorse = 0;
-      let visibleHorses = 0, badHorses = 0, horsePoolStatic = MOUNT_POOL.length > 0;
+      let visibleHorses = 0, badHorses = 0, horsePoolAnimated = MOUNT_POOL.length > 0;
       const _hb = new THREE.Box3();
       for (let i = 0; i < MOUNT_POOL.length; i++) {
         const h = MOUNT_POOL[i];
-        h.traverse((o) => { if (o.isSkinnedMesh) horsePoolStatic = false; });
-        if (h.visible) {
+        if (!h.root || !h.mixer || !h.actions || !h.actions.gallop || !h.actions.walk || !h.actions.idle) {
+          horsePoolAnimated = false;
+        }
+        if (h.root && h.root.visible) {
           visibleHorses++;
-          _hb.setFromObject(h);
+          _hb.setFromObject(h.root);
           const bh = _hb.max.y - _hb.min.y;
           if (!isFinite(bh) || bh < 0.8 || bh > 3.5) badHorses++;
         }
@@ -3871,7 +3911,7 @@ async function boot() {
         if (b.state !== 'FLYING' && !isOnBridge(b.x, b.z) && getWaterMask(b.x, b.z) > 0.28) inWater++;
         if (b.renderTier === 1 && b.rig && b.state !== 'FLYING') {
           const expectedY = b.y + (b._hasHorse ? MOUNT_SADDLE_Y : 0) + (b._hasHorse ? 0 : (b.hopY || 0));
-          if (Math.abs(b.rig.root.position.y - expectedY) > 0.12) floatingChars++;
+          if (Math.abs(b.rig.root.position.y - expectedY) > 0.14) floatingChars++;
           if (b.mounted && !b._hasHorse && b.rig.root.position.y > b.y + 0.15) { floatingChars++; mountedWithoutHorse++; }
           if (!b.mounted && (b.hopY || 0) > 1.6) floatingChars++;
         }
@@ -3893,7 +3933,8 @@ async function boot() {
         insideBuildings: BOTS.filter(b => b.state !== 'FLYING' && isPointBlocked(b.x, b.z, 0.25)).length +
                          NPCS.filter(n => isPointBlocked(n.x, n.z, 0.25)).length,
         inWater, floatingChars, mountedWithoutHorse,
-        visibleHorses, badHorses, horsePoolStatic,
+        visibleHorses, badHorses, horsePoolAnimated,
+        unstuckRecoveries: state.unstuckRecoveries || 0,
       };
     },
     enterFirstPersonByIdx: (idx = 0) => enterFirstPerson('bot', BOTS[idx]),

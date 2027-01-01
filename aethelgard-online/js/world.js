@@ -1063,3 +1063,63 @@ export function findPath(sx, sz, tx, tz) {
   const [fx, fz] = gridToWorld(tgx, tgz);
   return [[fx, fz]];
 }
+
+// =========================================================================
+// AUTOMATIC STUCK-CHARACTER DETECTION & UNSTUCK RECOVERY (UNIT-TESTABLE!)
+// =========================================================================
+export function updateEntityUnstuck(ent, dt, isMoving, opts = {}) {
+  const timeout = opts.timeout ?? 2.2;
+  const minDisp = opts.minDisp ?? 1.35;
+  if (!isMoving) {
+    ent._stuckAnchorX = ent.x;
+    ent._stuckAnchorZ = ent.z;
+    ent._stuckWatchT = 0;
+    return false;
+  }
+  if (ent._stuckAnchorX === undefined || ent._stuckAnchorZ === undefined) {
+    ent._stuckAnchorX = ent.x;
+    ent._stuckAnchorZ = ent.z;
+    ent._stuckWatchT = 0;
+    return false;
+  }
+  const disp = Math.hypot(ent.x - ent._stuckAnchorX, ent.z - ent._stuckAnchorZ);
+  if (disp >= minDisp) {
+    ent._stuckAnchorX = ent.x;
+    ent._stuckAnchorZ = ent.z;
+    ent._stuckWatchT = 0;
+    if (ent._unstuckCount > 0) ent._unstuckCount = Math.max(0, ent._unstuckCount - 1);
+    return false;
+  }
+  ent._stuckWatchT = (ent._stuckWatchT || 0) + dt;
+  if (ent._stuckWatchT < timeout) return false;
+
+  // Trigger automatic unstuck recovery!
+  ent._unstuckCount = (ent._unstuckCount || 0) + 1;
+  ent._stuckWatchT = 0;
+  const clampFn = opts.clampWalkable || ((x, z) => clampWalkablePos(x, z, 0.72));
+  const [sx, sz] = clampFn(ent.x, ent.z);
+  let rx = sx, rz = sz;
+  // If snapping in place barely moved (or repeated stuck), probe radial directions to find a truly open cell
+  if (Math.hypot(rx - ent.x, rz - ent.z) < 1.2 || ent._unstuckCount >= 2) {
+    const baseAngle = ((ent.id || 0) * 1.618 + ent._unstuckCount * 1.9) % (Math.PI * 2);
+    const stepR = ent._unstuckCount >= 2 ? 6.0 : 3.5;
+    let bestD = Math.hypot(rx - ent.x, rz - ent.z);
+    for (let k = 0; k < 6; k++) {
+      const ang = baseAngle + k * (Math.PI / 3);
+      const [wx, wz] = clampFn(ent.x + Math.cos(ang) * stepR, ent.z + Math.sin(ang) * stepR);
+      const d = Math.hypot(wx - ent.x, wz - ent.z);
+      if (d > bestD) { bestD = d; rx = wx; rz = wz; }
+      if (bestD >= 2.2) break;
+    }
+  }
+  ent.x = rx;
+  ent.z = rz;
+  ent.path = [];
+  ent.pathIdx = 0;
+  ent.stuckT = 0;
+  ent._stuckAnchorX = rx;
+  ent._stuckAnchorZ = rz;
+  if (opts.onUnstuck) opts.onUnstuck(ent, ent._unstuckCount);
+  return true;
+}
+

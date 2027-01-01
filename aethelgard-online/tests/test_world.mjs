@@ -16,6 +16,7 @@ import {
   initNavGrid,
   findPath,
   registerBuildingTerraces,
+  updateEntityUnstuck,
 } from '../js/world.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -204,6 +205,125 @@ for (const [label, a, b] of routes) {
   if (wet > 0) routeBad.push(`${label}: ${wet} wet waypoints`);
 }
 assert(routeBad.length === 0, `A* connects all ${routes.length} major routes with 0 wet waypoints${routeBad.length ? ' -> ' + routeBad.join('; ') : ''}`);
+
+// 10. Canal railings placement: clear of bridges, dry on quay lips, inside walls
+const railSec = wbSrc.slice(wbSrc.indexOf('const canalRuns = ['), wbSrc.indexOf('for (const cr of canalRuns)'));
+const railRuns = [];
+for (const m of railSec.matchAll(/\{\s*x0:\s*(-?\d+(?:\.\d+)?),\s*z0:\s*(-?\d+(?:\.\d+)?),\s*x1:\s*(-?\d+(?:\.\d+)?),\s*z1:\s*(-?\d+(?:\.\d+)?),\s*axis:\s*'(x|z)'\s*\}/g)) {
+  railRuns.push({ x0: +m[1], z0: +m[2], x1: +m[3], z1: +m[4], axis: m[5] });
+}
+const railBad = [];
+let railSegs = 0;
+for (const cr of railRuns) {
+  const len = cr.axis === 'x' ? Math.abs(cr.x1 - cr.x0) : Math.abs(cr.z1 - cr.z0);
+  const steps = Math.floor(len / 4.0);
+  for (let i = 0; i < steps; i++) {
+    const t = ((i + 0.5) * 4.0) / len;
+    const px = cr.x0 + (cr.x1 - cr.x0) * t;
+    const pz = cr.z0 + (cr.z1 - cr.z0) * t;
+    const nearBr = BRIDGES.some(br => br.type === 'canal' && Math.abs(px - br.x) < br.w * 0.5 + 2.6 && Math.abs(pz - br.z) < br.d * 0.5 + 2.6);
+    const cross = cr.axis === 'x' ? (Math.abs(px + 134) < 6.4 || Math.abs(px + 70) < 6.4) : (Math.abs(pz - 70) < 6.4);
+    if (nearBr || cross || getStormwindPolygonSDF(px, pz) > -3.2) continue;
+    railSegs++;
+    // Verify the 4m segment's endpoints never poke into bridge decks or canal water
+    for (const endOff of [-1.9, 0, 1.9]) {
+      const ex = cr.axis === 'x' ? px + endOff : px;
+      const ez = cr.axis === 'z' ? pz + endOff : pz;
+      if (isOnBridge(ex, ez)) railBad.push(`railing@(${px.toFixed(1)},${pz.toFixed(1)}) pokes bridge`);
+      if (getWaterMask(ex, ez) > 0.15) railBad.push(`railing@(${px.toFixed(1)},${pz.toFixed(1)}) in water wm=${getWaterMask(ex, ez).toFixed(2)}`);
+    }
+  }
+}
+assert(railSegs >= 40 && railBad.length === 0, `Canal railings (${railSegs} segs) clear of all bridges & water${railBad.length ? ' -> ' + railBad.slice(0, 4).join('; ') : ''}`);
+
+// 11. Streetlamps & Stormwind props clear of road/avenue centerlines, bridges, and water
+const swLampSec = wbSrc.slice(wbSrc.indexOf('// Ornate Glowing Stormwind Streetlamps'), wbSrc.indexOf('// STORMWIND HARBOR'));
+const badSwLamps = [];
+let swLampCount = 0;
+for (const m of swLampSec.matchAll(/\[(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?),\s*[^\]]+\]/g)) {
+  swLampCount++;
+  const x = +m[1], z = +m[2];
+  const ave = getStormwindAvenueFactor(x, z), br = isOnBridge(x, z), wm = getWaterMask(x, z);
+  if (ave > 0.55 || br || wm > 0.12) badSwLamps.push(`(${x},${z}) ave=${ave.toFixed(2)} br=${!!br} wm=${wm.toFixed(2)}`);
+}
+const ruralLampSec = wbSrc.slice(wbSrc.indexOf('// STORMWIND HARBOR'));
+const badRuralLamps = [];
+let ruralLampCount = 0;
+for (const m of ruralLampSec.matchAll(/placeLamp\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/g)) {
+  ruralLampCount++;
+  const x = +m[1], z = +m[2];
+  const rd = getRoadFactor(x, z), br = isOnBridge(x, z), wm = getWaterMask(x, z);
+  if (rd > 0.50 || br || wm > 0.12) badRuralLamps.push(`(${x},${z}) rd=${rd.toFixed(2)}`);
+}
+for (const m of ruralLampSec.matchAll(/for\s*\(const\s*\[lx,\s*lz\]\s*of\s*\[([^\]]+(?:\],\[[^\]]+)*)\]/g)) {
+  for (const p of m[1].matchAll(/\[(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\]/g)) {
+    ruralLampCount++;
+    const x = +p[1], z = +p[2];
+    const rd = getRoadFactor(x, z), br = isOnBridge(x, z), wm = getWaterMask(x, z);
+    if (rd > 0.50 || br || wm > 0.12) badRuralLamps.push(`(${x},${z}) rd=${rd.toFixed(2)}`);
+  }
+}
+const swPropSec = wbSrc.slice(wbSrc.indexOf('// Stormwind Flower Beds'), wbSrc.indexOf('// Ornate Glowing Stormwind Streetlamps'));
+const badSwProps = [];
+for (const m of swPropSec.matchAll(/\['(\w+)',\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/g)) {
+  const k = m[1], x = +m[2], z = +m[3];
+  const ave = getStormwindAvenueFactor(x, z), wm = getWaterMask(x, z);
+  if (ave > 0.55 || wm > 0.12) badSwProps.push(`${k}@(${x},${z}) ave=${ave.toFixed(2)}`);
+}
+assert(swLampCount >= 40 && badSwLamps.length === 0 && badRuralLamps.length === 0 && badSwProps.length === 0,
+  `0 streetlamps or city props blocking roads/bridges/water (${swLampCount} SW + ${ruralLampCount} rural lamps checked)${[...badSwLamps, ...badRuralLamps, ...badSwProps].length ? ' -> ' + [...badSwLamps, ...badRuralLamps, ...badSwProps].slice(0, 4).join('; ') : ''}`);
+
+// 12. Animated mounts & moving riders wired in index.html
+const hasMountAssets = indexHtml.includes('MOUNT_ASSETS[key] = { scene: gltf.scene, animations: gltf.animations }');
+const hasMountMixer = indexHtml.includes('SkeletonUtils.clone(src.scene)') && indexHtml.includes("AnimalArmature|Gallop") && indexHtml.includes('m.mixer.update(sdt)');
+const hasRiderMotion = indexHtml.includes('const saddleBob = hasHorse') && indexHtml.includes('rig.root.rotation.set(');
+assert(hasMountAssets && hasMountMixer && hasRiderMotion, 'Horse mounts use SkeletonUtils + AnimationMixer (Gallop/Walk/Idle) and mounted riders animate with saddle bob/lean');
+
+// 13. Top UI scrollability CSS (no clipped/unscrollable top controls)
+const topRowCss = (indexHtml.match(/\.top-row\s*\{([^}]+)\}/) || [])[1] || '';
+const ctrlRowCss = (indexHtml.match(/\.ctrl-row\s*\{([^}]+)\}/) || [])[1] || '';
+const statsBarCss = (indexHtml.match(/\.stats-bar\s*\{([^}]+)\}/) || [])[1] || '';
+assert(/overflow-x:\s*auto/.test(topRowCss) && /overflow-x:\s*auto/.test(ctrlRowCss) && /flex-shrink:\s*0/.test(statsBarCss),
+  'Top HUD (.top-row & .ctrl-row) is horizontally scrollable without clipping');
+
+// 14. Stormwind district house density (>= 30 houses inside widened octagon)
+const swHouseCount = [...swSec.matchAll(/\['(sw(?:Blue|Purple|Orange|Ochre|Tower))'/g)].length;
+assert(swHouseCount >= 30, `Stormwind has ${swHouseCount} district townhouses/towers (>= 30)`);
+
+// 15. Player pass-through (no player-to-player physical blocking push loop)
+assert(!indexHtml.includes('sepGrid.clear()'), 'Players pass smoothly through each other (sepGrid player-blocking loop removed)');
+
+// 16. Floating Explore controls transparency CSS
+const expCtrlCss = (indexHtml.match(/#exploreControls\s*\{([^}]+)\}/) || [])[1] || '';
+const expPillCss = (indexHtml.match(/\.exp-pill\s*\{([^}]+)\}/) || [])[1] || '';
+const joyBaseCss = (indexHtml.match(/#joyBase\s*\{([^}]+)\}/) || [])[1] || '';
+const expOpacity = parseFloat((expCtrlCss.match(/opacity:\s*([0-9.]+)/) || [])[1] || '1');
+const pillAlpha = parseFloat((expPillCss.match(/rgba\(\s*11\s*,\s*18\s*,\s*32\s*,\s*([0-9.]+)\s*\)/) || [])[1] || '1');
+const joyAlpha = parseFloat((joyBaseCss.match(/rgba\(\s*15\s*,\s*23\s*,\s*42\s*,\s*([0-9.]+)\s*\)/) || [])[1] || '1');
+assert(expOpacity <= 0.75 && pillAlpha <= 0.40 && joyAlpha <= 0.35,
+  `Floating joystick & pills are translucent (opacity=${expOpacity}, pillAlpha=${pillAlpha}, joyAlpha=${joyAlpha})`);
+
+// 17. Automatic unstuck recovery unit test (live execution of updateEntityUnstuck)
+const unstuckEvents = [];
+const movingBot = { id: 1, x: -96, z: 94, path: [[-96, 80]], pathIdx: 0 };
+let triggeredWhileMoving = false;
+for (let s = 0; s < 10; s++) {
+  movingBot.z -= 0.5; // making healthy progress
+  if (updateEntityUnstuck(movingBot, 0.3, true, { onUnstuck: () => { triggeredWhileMoving = true; } })) triggeredWhileMoving = true;
+}
+const stuckBot = { id: 2, x: -138.2, z: 80, path: [[-134, 70]], pathIdx: 0 };
+let triggeredFirst = false, triggeredSecond = false;
+for (let s = 0; s < 10; s++) {
+  if (updateEntityUnstuck(stuckBot, 0.3, true, { onUnstuck: (e, c) => unstuckEvents.push(c) })) { triggeredFirst = true; break; }
+}
+const posAfterFirst = [stuckBot.x, stuckBot.z];
+stuckBot.path = [[-134, 70]]; stuckBot.pathIdx = 0;
+for (let s = 0; s < 10; s++) {
+  if (updateEntityUnstuck(stuckBot, 0.3, true, { onUnstuck: (e, c) => unstuckEvents.push(c) })) { triggeredSecond = true; break; }
+}
+const movedOnSecond = Math.hypot(stuckBot.x - posAfterFirst[0], stuckBot.z - posAfterFirst[1]);
+assert(!triggeredWhileMoving && triggeredFirst && triggeredSecond && stuckBot.path.length === 0 && unstuckEvents.join(',') === '1,2' && movedOnSecond > 0.5,
+  `Auto-unstuck ignores moving bots and recovers stalled bots (events=[${unstuckEvents}], step2=${movedOnSecond.toFixed(2)}m)`);
 
 if (failures > 0) {
   console.error(`\nTEST SUITE FAILED: ${failures} assertion(s) failed.`);

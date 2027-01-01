@@ -148,7 +148,7 @@ def main():
             wait_frames(page, 2)
             s_tp = page.evaluate("() => window.__WOW_DEBUG__.getStats()")
             check(s_tp["camMode"] == "third", f"3rd-person stays 'third' after 2s ({s_tp['camMode']})")
-            check(s_tp["badHorses"] == 0 and s_tp["horsePoolStatic"], f"MOUNT_POOL horses are static grounded meshes (visible={s_tp['visibleHorses']}, bad={s_tp['badHorses']}, static={s_tp['horsePoolStatic']})")
+            check(s_tp["badHorses"] == 0 and s_tp["horsePoolAnimated"], f"MOUNT_POOL horses are animated grounded meshes (visible={s_tp['visibleHorses']}, bad={s_tp['badHorses']}, animated={s_tp['horsePoolAnimated']})")
             page.screenshot(path=os.path.join(SHOT_DIR, "test_third_person.png"), timeout=120000, animations="disabled")
             print(f"Saved test_third_person.png (visibleHorses={s_tp['visibleHorses']})", flush=True)
 
@@ -167,6 +167,9 @@ def main():
             mpage.goto(base_url, wait_until="domcontentloaded", timeout=45000)
             mpage.wait_for_selector("#loader.hide", timeout=60000)
             wait_frames(mpage, 2)
+
+            top_scroll = mpage.evaluate("() => { const el = document.querySelector('.top-row'); return { ov: getComputedStyle(el).overflowX, sw: el.scrollWidth, cw: el.clientWidth }; }")
+            check(top_scroll["ov"] == "auto", f"Mobile .top-row is horizontally scrollable ({top_scroll})")
 
             mpage.click("#exploreBtn")
             wait_frames(mpage, 2)
