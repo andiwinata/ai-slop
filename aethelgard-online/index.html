@@ -489,6 +489,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import {
   WORLD_SIZE, WATER_Y, LOCATIONS, FLIGHT_NODES, IF_CX, IF_CZ,
@@ -498,7 +502,7 @@ import {
   updateEntityUnstuck
 } from './js/world.js?v=18';
 import {
-  SUN_DIR, createSkyDome, buildHorizonBackdrop, buildTerrainAndWater,
+  SUN_DIR, createSkyDome, createSkyIBL, buildHorizonBackdrop, buildTerrainAndWater,
   applyWorldLightMapToMaterial, createDayNightController, buildInstancedGrass, buildAtmosphereParticles
 } from './js/shaders.js?v=18';
 import {
@@ -510,7 +514,7 @@ import {
 } from './js/realmLife.js?v=18';
 
 // =========================================================================
-// 1. THREE.JS RENDERER, SCENE, LIGHTING & CAMERA
+// 1. THREE.JS RENDERER, SCENE, LIGHTING, HDR IBL & UE4-STYLE BLOOM
 // =========================================================================
 const sceneWrap = document.getElementById('sceneWrap');
 const overlayCanvas = document.getElementById('overlayCanvas');
@@ -522,11 +526,14 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.15;
 sceneWrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xa6d0ec, 0.00145);
+scene.fog = new THREE.FogExp2(0xa6d0ec, 0.0020);
+// UE4-style HDR Sky IBL reflections on all PBR stone, armor, roofs & foliage!
+scene.environment = createSkyIBL(renderer);
+scene.environmentIntensity = 0.62;
 
 const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.6, 1400);
 camera.position.set(-56, 36, 134);
@@ -542,22 +549,30 @@ controls.target.set(-96, 4.0, 94);
 
 const skyMat = createSkyDome(scene);
 const horizonSys = buildHorizonBackdrop(scene);
-const hemiLight = new THREE.HemisphereLight(0xe4f3ff, 0x6b7c54, 1.24);
+const hemiLight = new THREE.HemisphereLight(0xe4f3ff, 0x6b7c54, 1.05);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.92);
+const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.05);
 sunLight.position.copy(SUN_DIR).multiplyScalar(170);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.near = 25;
-sunLight.shadow.camera.far = 380;
-const SHADOW_BOX = 95;
+sunLight.shadow.camera.far = 360;
+const SHADOW_BOX = 68;
 sunLight.shadow.camera.left = -SHADOW_BOX;
 sunLight.shadow.camera.right = SHADOW_BOX;
 sunLight.shadow.camera.top = SHADOW_BOX;
 sunLight.shadow.camera.bottom = -SHADOW_BOX;
-sunLight.shadow.bias = -0.0005;
+sunLight.shadow.bias = -0.0004;
+sunLight.shadow.normalBias = 0.03;
 scene.add(sunLight);
+
+// Subtle UE4-style Golden Bloom (auto-bypassed in Eco mode for fast mobile FPS!)
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.45, 0.86);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 scene.add(sunLight.target);
 
 // =========================================================================
@@ -2310,12 +2325,23 @@ function updateVisibilityAndShadows() {
   for (let i = 0; i < floraChunksRef.length; i++) {
     const fc = floraChunksRef[i];
     const d2 = (fc.userData.cx - camPos.x) ** 2 + (fc.userData.cz - camPos.z) ** 2;
-    const baseDist = fc.userData.maxDist || 115;
-    const effDist = baseDist >= 250 ? Math.max(230, baseDist * (state.highGfx ? 1.0 : 0.85)) : baseDist * floraScale;
+    const baseDist = fc.userData.maxDist || 96;
+    const effDist = baseDist >= 210 ? Math.max(195, baseDist * (state.highGfx ? 1.0 : 0.82)) : baseDist * floraScale;
     if (d2 > effDist * effDist) { fc.visible = false; continue; }
     tmpSphere.center.set(fc.userData.cx, 4, fc.userData.cz);
     tmpSphere.radius = fc.userData.radius;
     fc.visible = frustum.intersectsSphere(tmpSphere);
+    if (fc.visible && (fc.userData.isTreeLOD || fc.userData.isFineLOD)) {
+      const lodRatio = fc.userData.isTreeLOD
+        ? (d2 > 115 * 115 ? (state.highGfx ? 0.55 : 0.40) : 1.0)
+        : (d2 > 62 * 62 ? (state.highGfx ? 0.48 : 0.35) : (state.highGfx ? 1.0 : 0.55));
+      for (let j = 0; j < fc.children.length; j++) {
+        const im = fc.children[j];
+        if (im.isInstancedMesh && im.userData.fullCount) {
+          im.count = Math.max(1, Math.ceil(im.userData.fullCount * lodRatio));
+        }
+      }
+    }
   }
   if (grassSys) {
     for (let i = 0; i < grassSys.grassChunks.length; i++) {
@@ -4098,6 +4124,8 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(window.innerWidth, window.innerHeight);
 });
 
 // =========================================================================
@@ -4302,7 +4330,8 @@ async function boot() {
     // Keep crisp real-time planar reflections active whenever frame pacing allows (<140ms/frame)!
     if (waterSys) waterSys.updatePlanarReflection(avgFrameMs < 140, reflSkip);
 
-    renderer.render(scene, camera);
+    if (state.highGfx) composer.render();
+    else renderer.render(scene, camera);
     drawOverlay();
 
     hudT += dt;

@@ -1255,15 +1255,17 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     }
   }
 
-  // Flush ALL repeated Stormwind/Ironforge architecture, village houses, canal railings, streetlamps & biome trees as GPU InstancedMeshes!
+  // Flush ALL repeated Stormwind/Ironforge architecture, village houses, canal railings, streetlamps & HD biome trees as GPU InstancedMeshes!
   const instArchChunks = [];
   for (const k of ['swWall','swTower','swBlue','swPurple','swOrange','swOchre','qHouseA','qHouseB','qHouseC','qHouseD']) {
-    instArchChunks.push(...buildInstancedBuckets(k, instBatches[k], 420, 2, true));
+    instArchChunks.push(...buildInstancedBuckets(k, instBatches[k], 310, 2, true));
   }
-  instArchChunks.push(...buildInstancedBuckets('swRailing', instBatches.swRailing, 260, 3, false));
-  instArchChunks.push(...buildInstancedBuckets('swLamp', instBatches.swLamp, 240, 4, false));
+  instArchChunks.push(...buildInstancedBuckets('swRailing', instBatches.swRailing, 210, 3, false));
+  instArchChunks.push(...buildInstancedBuckets('swLamp', instBatches.swLamp, 195, 4, false));
   for (const k of ['wOakA','wOakB','wPine','wAutumnOak','wOrchard','wSnowPine','wCherry','tDead']) {
-    instArchChunks.push(...buildInstancedBuckets(k, instBatches[k], 340, 5, true));
+    const tChunks = buildInstancedBuckets(k, instBatches[k], 225, 5, true);
+    for (const tc of tChunks) tc.userData.isTreeLOD = true;
+    instArchChunks.push(...tChunks);
   }
 
   // 1-Draw-Call Crossed Radial Lantern Halos + 1-Draw-Call Warm Golden Cobblestone Light Pools!
@@ -1337,14 +1339,15 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   }
 
   const fineFloraChunks = [
-    ...buildInstancedBuckets('fBerry',  berryPts,      125, 6, false),
-    ...buildInstancedBuckets('fFlower', flowerPts,     125, 6, false),
-    ...buildInstancedBuckets('fFern',   fernPts,       112, 6, false),
-    ...buildInstancedBuckets('fLog',    logPts,        120, 5, false),
-    ...buildInstancedBuckets('tRock1',  rockPts,       165, 5, false),
-    ...buildInstancedBuckets('qFence',  roadFencePts,  115, 5, false),
-    ...buildInstancedBuckets('qBarrel', roadBarrelPts, 110, 5, false),
+    ...buildInstancedBuckets('fBerry',  berryPts,       96, 6, false),
+    ...buildInstancedBuckets('fFlower', flowerPts,      96, 6, false),
+    ...buildInstancedBuckets('fFern',   fernPts,        88, 6, false),
+    ...buildInstancedBuckets('fLog',    logPts,         96, 5, false),
+    ...buildInstancedBuckets('tRock1',  rockPts,       145, 5, false),
+    ...buildInstancedBuckets('qFence',  roadFencePts,   95, 5, false),
+    ...buildInstancedBuckets('qBarrel', roadBarrelPts,  90, 5, false),
   ];
+  for (const ffc of fineFloraChunks) ffc.userData.isFineLOD = true;
   const floraChunks = [...instArchChunks, ...fineFloraChunks];
 
   function setEcoFloraDensity(isEco) {

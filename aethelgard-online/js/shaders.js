@@ -121,6 +121,39 @@ export function createSkyDome(scene) {
   return skyMat;
 }
 
+export function createSkyIBL(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const envScene = new THREE.Scene();
+  const envSky = new THREE.Mesh(
+    new THREE.SphereGeometry(20, 24, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        varying vec3 vD;
+        void main() {
+          float h = clamp(vD.y, -1.0, 1.0);
+          vec3 zenith = vec3(0.24, 0.52, 0.92);
+          vec3 horiz  = vec3(0.92, 0.95, 0.99);
+          vec3 ground = vec3(0.28, 0.34, 0.22);
+          vec3 col = h >= 0.0 ? mix(horiz, zenith, pow(h, 0.55)) : mix(horiz * 0.72, ground, pow(-h, 0.45));
+          vec3 sunDir = normalize(vec3(0.55, 0.65, 0.45));
+          float sun = pow(max(dot(normalize(vD), sunDir), 0.0), 48.0);
+          col += vec3(1.8, 1.55, 1.15) * sun;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    })
+  );
+  envScene.add(envSky);
+  const rt = pmrem.fromScene(envScene, 0.035);
+  pmrem.dispose();
+  envSky.geometry.dispose();
+  envSky.material.dispose();
+  return rt.texture;
+}
+
 // -------------------------------------------------------------------------
 // 2. 360° DISTANT MOUNTAIN RANGE & ENDLESS GREAT SEA HORIZON BACKDROP!
 // -------------------------------------------------------------------------
@@ -746,6 +779,29 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         // 6. Grounding contact shadow (AO) right at building wall bases!
         float wallAO = mix(1.0, 0.72, smoothstep(0.05, 0.85, fp.b));
         diffuseColor.rgb = col * macro * micro * wallAO;
+        // Store procedural surface height & roughness for PBR normal/roughness relief!
+        float _pbrH = dot(col, vec3(0.299, 0.587, 0.114));
+        float _pbrRough = mix(0.88, 0.56, spA.b * 0.7 + spB.b * 0.75);
+        _pbrRough = mix(_pbrRough, 0.42, spB.r * 0.65);
+        _pbrRough = mix(_pbrRough, 0.24, shore * 0.75);
+      `)
+      .replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        roughnessFactor = clamp(_pbrRough, 0.20, 0.94);
+      `)
+      .replace('#include <normal_fragment_maps>', `
+        #include <normal_fragment_maps>
+        if (closeMix > 0.02) {
+          float _bx = dFdx(_pbrH);
+          float _by = dFdy(_pbrH);
+          vec3 _dpdx = dFdx(vWorldPos);
+          vec3 _dpdy = dFdy(vWorldPos);
+          float _bumpScale = mix(1.15, 2.65, spA.b + spB.b + smoothstep(0.13, 0.32, slope)) * closeMix;
+          vec3 _surfGrad = normalize(cross(_dpdy, normal)) * _bx + normalize(cross(normal, _dpdx)) * _by;
+          if (length(_surfGrad) < 6.0) {
+            normal = normalize(normal - _surfGrad * _bumpScale * 0.42);
+          }
+        }
       `)
       .replace('#include <emissivemap_fragment>', `
         #include <emissivemap_fragment>
@@ -1115,16 +1171,19 @@ export function createDayNightController(scene, skyMat, waterSys, horizonSys, su
     tmpFog.lerp(fogSunset, sunsetAmt * 0.78);
     tmpFog.lerp(fogNight, nightAmt * 0.90);
     scene.fog.color.copy(tmpFog);
-    scene.fog.density = 0.00118 + sunsetAmt * 0.00020 + nightAmt * 0.00018;
+    scene.fog.density = 0.00175 + sunsetAmt * 0.00028 + nightAmt * 0.00022;
+    if (scene.environment) {
+      scene.environmentIntensity = Math.max(0.16, 0.62 * (1.0 - sunsetAmt * 0.24) * (1.0 - nightAmt * 0.70));
+    }
 
     // Lights: Warm Golden Sun -> Dramatic Sunset -> Readable Silver Moonlit Night!
     sunLight.color.copy(tmpSun);
-    const daySunInt = 1.95 * (1.0 - sunsetAmt * 0.14);
+    const daySunInt = 2.05 * (1.0 - sunsetAmt * 0.14);
     sunLight.intensity = daySunInt + (0.95 - daySunInt) * nightAmt;
     hemiLight.color.copy(tmpHor).lerp(nightSkyHemi, nightAmt * 0.85);
     hemiLight.groundColor.setHex(0x6b7c54).lerp(new THREE.Color(0x5a3624), sunsetAmt * 0.6).lerp(nightGndHemi, nightAmt * 0.90);
-    const dayHemiInt = 1.24 + sunsetAmt * 0.14;
-    hemiLight.intensity = dayHemiInt + (0.85 - dayHemiInt) * nightAmt;
+    const dayHemiInt = 1.05 + sunsetAmt * 0.14;
+    hemiLight.intensity = dayHemiInt + (0.78 - dayHemiInt) * nightAmt;
 
     if (waterSys) {
       waterSys.waterUniforms.uSunDir.value.copy(SUN_DIR);
