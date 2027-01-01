@@ -155,13 +155,30 @@ def main():
             page.screenshot(path=os.path.join(SHOT_DIR, "test_third_person.png"), timeout=120000, animations="disabled")
             print(f"Saved test_third_person.png (visibleHorses={s_tp['visibleHorses']})", flush=True)
 
-            # Shot 6: Ironforge Great Forge + Molten Lava Ring + Snow Sprites!
+            # Shot 6: Ironforge Great Forge + Molten Lava Ring + Dense Wards + Snow Sprites!
             page.evaluate("() => { window.__WOW_DEBUG__.setWeatherMode('snow'); window.__WOW_DEBUG__.setCam(18, 42, -192, -28, 6.2, -240); }")
             wait_frames(page, 2)
             page.screenshot(path=os.path.join(SHOT_DIR, "test_ironforge.png"), timeout=120000, animations="disabled")
             print("Saved test_ironforge.png", flush=True)
 
-            # Shot 7: Redridge Mountains (Lakeshire + Lake Everstill) & Shot 8: Duskwood (Darkshire)
+            # Shot 7: Enterable 3D House Interior (Profession Training + Loot Selling + Exit)
+            int_res = page.evaluate("""() => {
+              const g0 = window.__WOW_DEBUG__.getStats().gold;
+              window.__WOW_DEBUG__.enterBuilding('tavern');
+              const sIn = window.__WOW_DEBUG__.getStats();
+              const trained = window.__WOW_DEBUG__.trainProfession('blacksmithing');
+              const sold = window.__WOW_DEBUG__.sellAllLoot();
+              const g1 = window.__WOW_DEBUG__.getStats().gold;
+              return { inInterior: sIn.inInterior, name: sIn.interiorName, trained, sold, g0, g1 };
+            }""")
+            wait_frames(page, 2)
+            page.screenshot(path=os.path.join(SHOT_DIR, "test_interior.png"), timeout=120000, animations="disabled")
+            exited = page.evaluate("() => { window.__WOW_DEBUG__.exitBuilding(); return !window.__WOW_DEBUG__.getStats().inInterior; }")
+            check(int_res["inInterior"] and int_res["trained"] and int_res["sold"] > 0 and exited,
+                  f"Enterable 3D house works (name={int_res['name']}, trained={int_res['trained']}, sold=+{int_res['sold']}g, exited={exited})")
+            print("Saved test_interior.png", flush=True)
+
+            # Shot 8: Redridge Mountains (Lakeshire + Lake Everstill) & Shot 9: Duskwood (Darkshire)
             page.evaluate("() => { window.__WOW_DEBUG__.setWeatherMode('clear'); window.__WOW_DEBUG__.setCam(314, 34, 198, 364, 2.5, 146); }")
             wait_frames(page, 2)
             page.screenshot(path=os.path.join(SHOT_DIR, "test_redridge.png"), timeout=120000, animations="disabled")

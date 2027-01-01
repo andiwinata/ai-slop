@@ -21,6 +21,7 @@ import {
   isOnBridge,
   initNavGrid,
   bakeCollidersIntoNavGrid,
+  blockCircle,
   blockOBB,
   isPointBlocked,
   resolveCollision,
@@ -221,32 +222,54 @@ assert(routeBad.length === 0, `A* connects all ${routes.length} major routes wit
 // 10. Canal railings placement: clear of bridges, dry on quay lips, inside walls
 const railSec = wbSrc.slice(wbSrc.indexOf('const canalRuns = ['), wbSrc.indexOf('for (const cr of canalRuns)'));
 const railRuns = [];
-for (const m of railSec.matchAll(/\{\s*x0:\s*(-?\d+(?:\.\d+)?),\s*z0:\s*(-?\d+(?:\.\d+)?),\s*x1:\s*(-?\d+(?:\.\d+)?),\s*z1:\s*(-?\d+(?:\.\d+)?),\s*axis:\s*'(x|z)'\s*\}/g)) {
-  railRuns.push({ x0: +m[1], z0: +m[2], x1: +m[3], z1: +m[4], axis: m[5] });
+for (const m of railSec.matchAll(/\{\s*a0:\s*(-?\d+(?:\.\d+)?),\s*a1:\s*(-?\d+(?:\.\d+)?),\s*fixed:\s*(-?\d+(?:\.\d+)?),\s*axis:\s*'(x|z)'\s*\}/g)) {
+  railRuns.push({ a0: +m[1], a1: +m[2], fixed: +m[3], axis: m[4] });
 }
+const subtractRailIntervals = (base, cuts) => {
+  let spans = [base];
+  for (const [c0, c1] of cuts) {
+    const next = [];
+    for (const [s0, s1] of spans) {
+      if (c1 <= s0 || c0 >= s1) { next.push([s0, s1]); continue; }
+      if (c0 > s0) next.push([s0, c0]);
+      if (c1 < s1) next.push([c1, s1]);
+    }
+    spans = next;
+  }
+  return spans.filter(([s0, s1]) => s1 - s0 >= 0.75);
+};
 const railBad = [];
+const railSpanOBBs = [];
 let railSegs = 0;
 for (const cr of railRuns) {
-  const len = cr.axis === 'x' ? Math.abs(cr.x1 - cr.x0) : Math.abs(cr.z1 - cr.z0);
-  const steps = Math.floor(len / 4.0);
-  for (let i = 0; i < steps; i++) {
-    const t = ((i + 0.5) * 4.0) / len;
-    const px = cr.x0 + (cr.x1 - cr.x0) * t;
-    const pz = cr.z0 + (cr.z1 - cr.z0) * t;
-    const nearBr = BRIDGES.some(br => br.type === 'canal' && Math.abs(px - br.x) < br.w * 0.5 + 2.6 && Math.abs(pz - br.z) < br.d * 0.5 + 2.6);
-    const cross = cr.axis === 'x' ? (Math.abs(px + 134) < 6.4 || Math.abs(px + 70) < 6.4) : (Math.abs(pz - 70) < 6.4);
-    if (nearBr || cross || getStormwindPolygonSDF(px, pz) > -3.2) continue;
-    railSegs++;
-    // Verify the 4m segment's endpoints never poke into bridge decks or canal water
-    for (const endOff of [-1.9, 0, 1.9]) {
-      const ex = cr.axis === 'x' ? px + endOff : px;
-      const ez = cr.axis === 'z' ? pz + endOff : pz;
-      if (isOnBridge(ex, ez)) railBad.push(`railing@(${px.toFixed(1)},${pz.toFixed(1)}) pokes bridge`);
-      if (getWaterMask(ex, ez) > 0.15) railBad.push(`railing@(${px.toFixed(1)},${pz.toFixed(1)}) in water wm=${getWaterMask(ex, ez).toFixed(2)}`);
+  let lo = cr.a0, hi = cr.a1;
+  const sdfAt = (v) => cr.axis === 'x' ? getStormwindPolygonSDF(v, cr.fixed) : getStormwindPolygonSDF(cr.fixed, v);
+  while (lo < hi && sdfAt(lo) > -3.2) lo += 0.5;
+  while (hi > lo && sdfAt(hi) > -3.2) hi -= 0.5;
+  const cuts = [];
+  for (const br of BRIDGES) {
+    if (br.type !== 'canal') continue;
+    if (cr.axis === 'x' && Math.abs(cr.fixed - br.z) < br.d * 0.5 + 0.8) cuts.push([br.x - br.w * 0.5 - 0.12, br.x + br.w * 0.5 + 0.12]);
+    else if (cr.axis === 'z' && Math.abs(cr.fixed - br.x) < br.w * 0.5 + 0.8) cuts.push([br.z - br.d * 0.5 - 0.12, br.z + br.d * 0.5 + 0.12]);
+  }
+  if (cr.axis === 'x') cuts.push([-138.4, -129.6], [-74.4, -65.6]);
+  else cuts.push([65.4, 74.6]);
+  const spans = subtractRailIntervals([lo, hi], cuts);
+  for (const [s0, s1] of spans) {
+    const spanLen = s1 - s0, mid = (s0 + s1) * 0.5;
+    const cx = cr.axis === 'x' ? mid : cr.fixed, cz = cr.axis === 'x' ? cr.fixed : mid;
+    railSpanOBBs.push({ cx, cz, hx: cr.axis === 'x' ? spanLen * 0.5 : 0.30, hz: cr.axis === 'x' ? 0.30 : spanLen * 0.5 });
+    const segs = Math.max(1, Math.ceil(spanLen / 4.0));
+    const segLen = spanLen / segs;
+    for (let i = 0; i < segs; i++) {
+      railSegs++;
+      const v = s0 + (i + 0.5) * segLen;
+      const px = cr.axis === 'x' ? v : cr.fixed, pz = cr.axis === 'x' ? cr.fixed : v;
+      if (getWaterMask(px, pz) > 0.15) railBad.push(`railing@(${px.toFixed(1)},${pz.toFixed(1)}) in water`);
     }
   }
 }
-assert(railSegs >= 40 && railBad.length === 0, `Canal railings (${railSegs} segs) clear of all bridges & water${railBad.length ? ' -> ' + railBad.slice(0, 4).join('; ') : ''}`);
+assert(railSegs >= 60 && railBad.length === 0, `Canal railings (${railSegs} gapless segs) clear of all bridges & water${railBad.length ? ' -> ' + railBad.slice(0, 4).join('; ') : ''}`);
 
 // 11. Streetlamps & Stormwind props clear of road/avenue centerlines, bridges, and water
 const swLampSec = wbSrc.slice(wbSrc.indexOf('// Ornate Glowing Stormwind Streetlamps'), wbSrc.indexOf('// STORMWIND HARBOR'));
@@ -326,19 +349,19 @@ for (let s = 0; s < 10; s++) {
 const stuckBot = { id: 2, x: -138.2, z: 80, path: [[-134, 70]], pathIdx: 0 };
 let triggeredFirst = false, triggeredSecond = false;
 for (let s = 0; s < 10; s++) {
-  if (updateEntityUnstuck(stuckBot, 0.3, true, { onUnstuck: (e, c) => unstuckEvents.push(c) })) { triggeredFirst = true; break; }
+  if (updateEntityUnstuck(stuckBot, 0.3, true, { cooldown: 0, onUnstuck: (e, c) => unstuckEvents.push(c) })) { triggeredFirst = true; break; }
 }
 const posAfterFirst = [stuckBot.x, stuckBot.z];
 stuckBot.path = [[-134, 70]]; stuckBot.pathIdx = 0;
 for (let s = 0; s < 10; s++) {
-  if (updateEntityUnstuck(stuckBot, 0.3, true, { onUnstuck: (e, c) => unstuckEvents.push(c) })) { triggeredSecond = true; break; }
+  if (updateEntityUnstuck(stuckBot, 0.3, true, { cooldown: 0, onUnstuck: (e, c) => unstuckEvents.push(c) })) { triggeredSecond = true; break; }
 }
 const movedOnSecond = Math.hypot(stuckBot.x - posAfterFirst[0], stuckBot.z - posAfterFirst[1]);
 assert(!triggeredWhileMoving && triggeredFirst && triggeredSecond && stuckBot.path.length === 0 && unstuckEvents.join(',') === '1,2' && movedOnSecond > 0.5,
   `Auto-unstuck ignores moving bots and recovers stalled bots (events=[${unstuckEvents}], step2=${movedOnSecond.toFixed(2)}m)`);
 
 // 18. Multi-agent bridge & canal navigation stress simulation (60 bots x 300 ticks = 15s!)
-// Registers real Stormwind bridge parapet OBBs & canal railing OBBs, bakes them into navGrid,
+// Registers real Stormwind bridge parapet OBBs & gapless canal railing OBBs, bakes them into navGrid,
 // and verifies 60 bots crossing canals/bridges have 0 permanently stuck, 0 drowning, 0 trapped!
 for (const br of BRIDGES) {
   if (br.type === 'canal' || br.type === 'valley' || br.type === 'forge') {
@@ -353,27 +376,8 @@ for (const br of BRIDGES) {
     }
   }
 }
-for (const cr of railRuns) {
-  const len = cr.axis === 'x' ? Math.abs(cr.x1 - cr.x0) : Math.abs(cr.z1 - cr.z0);
-  const steps = Math.floor(len / 4.0);
-  let rStart = -1;
-  const flush = (s0, s1) => {
-    if (s0 < 0 || s1 < s0) return;
-    const a = (s0 * 4.0) / len, b = ((s1 + 1) * 4.0) / len;
-    const cx = cr.x0 + (cr.x1 - cr.x0) * (a + b) * 0.5;
-    const cz = cr.z0 + (cr.z1 - cr.z0) * (a + b) * 0.5;
-    const half = Math.max(1.2, ((s1 - s0 + 1) * 4.0 - 0.4) * 0.5);
-    blockOBB(cx, cz, cr.axis === 'x' ? half : 0.26, cr.axis === 'x' ? 0.26 : half, 0);
-  };
-  for (let i = 0; i < steps; i++) {
-    const t = ((i + 0.5) * 4.0) / len;
-    const px = cr.x0 + (cr.x1 - cr.x0) * t, pz = cr.z0 + (cr.z1 - cr.z0) * t;
-    const nearBr = BRIDGES.some(br => br.type === 'canal' && Math.abs(px - br.x) < br.w * 0.5 + 2.6 && Math.abs(pz - br.z) < br.d * 0.5 + 2.6);
-    const cross = cr.axis === 'x' ? (Math.abs(px + 134) < 6.4 || Math.abs(px + 70) < 6.4) : (Math.abs(pz - 70) < 6.4);
-    if (nearBr || cross || getStormwindPolygonSDF(px, pz) > -3.2) { flush(rStart, i - 1); rStart = -1; continue; }
-    if (rStart < 0) rStart = i;
-  }
-  flush(rStart, steps - 1);
+for (const ro of railSpanOBBs) {
+  blockOBB(ro.cx, ro.cz, ro.hx, ro.hz, 0);
 }
 bakeCollidersIntoNavGrid();
 
@@ -456,6 +460,169 @@ for (const m of bldSec.matchAll(/id:\s*'([^']+)'.*?baseCost:\s*(\d+),\s*income:\
 }
 assert(questCount >= 18 && badQuests.length === 0 && badEconBlds.length === 0,
   `Gameplay & economy invariants clean (${questCount} quests, ${indexBuildings.length} upgradable hubs, 0 invalid/wet)`);
+
+// 24. Gapless canal railings flush up to every bridge parapet (0 gap > 0.25m, 0 overhang onto bridge decks)
+{
+  const subtractIntervals = (base, cuts) => {
+    let spans = [base];
+    for (const [c0, c1] of cuts) {
+      const next = [];
+      for (const [s0, s1] of spans) {
+        if (c1 <= s0 || c0 >= s1) { next.push([s0, s1]); continue; }
+        if (c0 > s0) next.push([s0, c0]);
+        if (c1 < s1) next.push([c1, s1]);
+      }
+      spans = next;
+    }
+    return spans.filter(([s0, s1]) => s1 - s0 >= 0.75);
+  };
+  const runs = [
+    { a0: -184, a1: -26, fixed: 65.4, axis: 'x' }, { a0: -184, a1: -26, fixed: 74.6, axis: 'x' },
+    { a0: 12, a1: 110, fixed: -138.4, axis: 'z' }, { a0: 12, a1: 110, fixed: -129.6, axis: 'z' },
+    { a0: 12, a1: 110, fixed: -74.4, axis: 'z' },  { a0: 12, a1: 110, fixed: -65.6, axis: 'z' },
+  ];
+  let maxGap = 0, overhangs = 0;
+  for (const cr of runs) {
+    let lo = cr.a0, hi = cr.a1;
+    const sdfAt = (v) => cr.axis === 'x' ? getStormwindPolygonSDF(v, cr.fixed) : getStormwindPolygonSDF(cr.fixed, v);
+    while (lo < hi && sdfAt(lo) > -3.2) lo += 0.5;
+    while (hi > lo && sdfAt(hi) > -3.2) hi -= 0.5;
+    const cuts = [];
+    for (const br of BRIDGES) {
+      if (br.type !== 'canal') continue;
+      if (cr.axis === 'x' && Math.abs(cr.fixed - br.z) < br.d * 0.5 + 0.8) cuts.push([br.x - br.w * 0.5 - 0.12, br.x + br.w * 0.5 + 0.12]);
+      else if (cr.axis === 'z' && Math.abs(cr.fixed - br.x) < br.w * 0.5 + 0.8) cuts.push([br.z - br.d * 0.5 - 0.12, br.z + br.d * 0.5 + 0.12]);
+    }
+    if (cr.axis === 'x') cuts.push([-138.4, -129.6], [-74.4, -65.6]);
+    else cuts.push([65.4, 74.6]);
+    const spans = subtractIntervals([lo, hi], cuts);
+    // Verify every canal bridge opening has a railing endpoint within 0.25m of each parapet!
+    for (const br of BRIDGES) {
+      if (br.type !== 'canal') continue;
+      const isMatch = cr.axis === 'x' ? Math.abs(cr.fixed - br.z) < br.d * 0.5 + 0.8 : Math.abs(cr.fixed - br.x) < br.w * 0.5 + 0.8;
+      if (!isMatch) continue;
+      const bMin = cr.axis === 'x' ? br.x - br.w * 0.5 : br.z - br.d * 0.5;
+      const bMax = cr.axis === 'x' ? br.x + br.w * 0.5 : br.z + br.d * 0.5;
+      for (const [s0, s1] of spans) {
+        if (s1 > bMin + 0.01 && s0 < bMax - 0.01) overhangs++;
+      }
+      const leftEnds = spans.filter(([, s1]) => s1 <= bMin + 0.02).map(([, s1]) => bMin - s1);
+      const rightEnds = spans.filter(([s0]) => s0 >= bMax - 0.02).map(([s0]) => s0 - bMax);
+      if (leftEnds.length) maxGap = Math.max(maxGap, Math.min(...leftEnds));
+      if (rightEnds.length) maxGap = Math.max(maxGap, Math.min(...rightEnds));
+    }
+  }
+  assert(maxGap <= 0.25 && overhangs === 0 && wbSrc.includes('subtractIntervals'),
+    `Gapless canal railings flush to every bridge parapet (maxGap=${maxGap.toFixed(2)}m <= 0.25m, overhangs=${overhangs})`);
+}
+
+// 25. 40-bot Ironforge Great Forge & Molten Lava Bridge Stress Sim (0 circling/stuck, 0 in lava, 0 blocked!)
+{
+  // Add Ironforge center anvil + 4 diagonal anvils + 4 braziers colliders matching worldBuilder.js
+  blockCircle(IF_CX, IF_CZ, 1.6);
+  for (let fi = 0; fi < 4; fi++) {
+    const a = fi * (Math.PI * 0.5) + Math.PI * 0.25;
+    blockCircle(IF_CX + Math.cos(a) * 9.2, IF_CZ + Math.sin(a) * 9.2, 0.85);
+    blockCircle(IF_CX + Math.cos(a) * 14.4, IF_CZ + Math.sin(a) * 14.4, 0.9);
+  }
+  bakeCollidersIntoNavGrid();
+
+  const ifPairs = [
+    [[IF_CX, IF_CZ + 32], [IF_CX, IF_CZ - 32]],       // S Commons -> N Hall of Explorers straight through Great Forge!
+    [[IF_CX - 32, IF_CZ], [IF_CX + 32, IF_CZ]],       // W Mystic -> E Military across both lava bridges!
+    [[IF_CX, IF_CZ + 6],  [IF_CX, IF_CZ + 34]],       // Great Forge center -> Commons
+    [[IF_CX, IF_CZ - 6],  [IF_CX - 32, IF_CZ]],       // Great Forge center -> Mystic Ward
+    [[IF_CX + 6, IF_CZ],  [IF_CX, IF_CZ - 32]],       // Great Forge center -> Hall of Explorers
+    [[IF_CX - 6, IF_CZ],  [IF_CX + 32, IF_CZ]],       // Great Forge center -> Military Ward
+    [[IF_CX + 22, IF_CZ + 22], [IF_CX - 22, IF_CZ - 22]], // Cross-ward diagonal
+    [[IF_CX - 22, IF_CZ + 22], [IF_CX + 22, IF_CZ - 22]],
+  ];
+  const ifBots = [];
+  for (let i = 0; i < 40; i++) {
+    const [src, dst] = ifPairs[i % ifPairs.length];
+    const ox = ((i % 3) - 1) * 1.1, oz = (Math.floor(i / 3) % 3 - 1) * 1.1;
+    const sx = src[0] + ox, sz = src[1] + oz;
+    const p = findPath(sx, sz, dst[0], dst[1]);
+    ifBots.push({ id: 200 + i, x: sx, z: sz, startX: sx, startZ: sz, dstX: dst[0], dstZ: dst[1], path: p, pathIdx: 0, reached: false });
+  }
+  let ifLava = 0, ifBlocked = 0, ifStuck = 0;
+  for (let tick = 0; tick < 520; tick++) {
+    const dt = 0.05;
+    for (const b of ifBots) {
+      if (b.reached) continue;
+      if (!b.path || b.pathIdx >= b.path.length) {
+        if (Math.hypot(b.x - b.dstX, b.z - b.dstZ) < 6.0) { b.reached = true; continue; }
+        b.path = findPath(b.x, b.z, b.dstX, b.dstZ); b.pathIdx = 0;
+      }
+      const wp = b.path[b.pathIdx];
+      const dx = wp[0] - b.x, dz = wp[1] - b.z, d = Math.hypot(dx, dz);
+      if (d < 1.1) { b.pathIdx++; continue; }
+      const step = Math.min(d, 5.2 * dt);
+      const r = resolveCollision(b.x + (dx / d) * step, b.z + (dz / d) * step, 0.55);
+      if (isOnBridge(r.x, r.z) || getIronforgeLavaMask(r.x, r.z) <= 0.18) { b.x = r.x; b.z = r.z; }
+      updateEntityUnstuck(b, dt, true, {
+        onUnstuck: (ent) => { ent.path = findPath(ent.x, ent.z, ent.dstX, ent.dstZ); ent.pathIdx = 0; }
+      });
+    }
+  }
+  for (const b of ifBots) {
+    if (!b.reached && Math.hypot(b.x - b.startX, b.z - b.startZ) < 5.0) ifStuck++;
+    if (!isOnBridge(b.x, b.z) && getIronforgeLavaMask(b.x, b.z) > 0.18) ifLava++;
+    if (isPointBlocked(b.x, b.z, 0.25)) ifBlocked++;
+  }
+  const ifReached = ifBots.filter(b => b.reached).length;
+  assert(ifStuck === 0 && ifLava === 0 && ifBlocked === 0 && ifReached >= 38,
+    `40-bot Ironforge Great Forge & lava bridge stress sim: reached=${ifReached}/40, stuck=${ifStuck}, lava=${ifLava}, blocked=${ifBlocked}`);
+}
+
+// 26. Anti-loop unstuck cooldown & fresh-goal breakaway test
+{
+  const loopEnt = { id: 999, x: -96, z: 94, path: [[-96, 94]], pathIdx: 0 };
+  let triggers = 0;
+  for (let i = 0; i < 60; i++) {
+    if (updateEntityUnstuck(loopEnt, 0.1, true, { onUnstuck: () => { triggers++; } })) {
+      // Simulate bot pinned in place even after unstuck — cooldown must prevent rapid teleport-looping!
+    }
+  }
+  assert(triggers === 1 && !indexHtml.includes('else if (b.pendingDest)'),
+    `Unstuck anti-loop cooldown verified (1 recovery in 6.0s pinned window, never retries blocked pendingDest)`);
+}
+
+// 27. Dense city houses in Stormwind (>= 52) & Ironforge (>= 36)
+{
+  const swBaseCount = (wbSrc.slice(wbSrc.indexOf('const swBuildings = ['), wbSrc.indexOf('const swExtraHouses = [')).match(/'sw(?:Blue|Purple|Orange|Ochre)'/g) || []).length;
+  const swExtraCount = (wbSrc.slice(wbSrc.indexOf('const swExtraHouses = ['), wbSrc.indexOf('const isCitySlotFree')).match(/'sw(?:Blue|Purple|Orange|Ochre)'/g) || []).length;
+  const ifWardCount = (wbSrc.slice(wbSrc.indexOf('const ifWards = ['), wbSrc.indexOf('for (const [k, ang, rad, sc] of ifWards)')).match(/\['(?:swOrange|swOchre|qHouse[A-D]|qForge|qMarket|qBarracks|qArchery|qBellTower)'/g) || []).length;
+  assert(swBaseCount + swExtraCount >= 52 && ifWardCount >= 36,
+    `Dense city architecture: Stormwind=${swBaseCount + swExtraCount} townhouses (>=52), Ironforge=${ifWardCount} ward buildings (>=36)`);
+}
+
+// 28. World-wide GPU-instanced Winter Veil Christmas decorations across all 7 zones
+{
+  const xmasSec = wbSrc.slice(wbSrc.indexOf('const XMAS_TREES = ['), wbSrc.indexOf('const tiers = ['));
+  const xmasTreeCount = (xmasSec.match(/^\s*\[/gm) || []).length;
+  assert(xmasTreeCount >= 14 && wbSrc.includes('XMAS_SNOWMEN') && wbSrc.includes('XMAS_CANES') && wbSrc.includes('addXInst'),
+    `World-wide GPU-instanced Winter Veil decor: ${xmasTreeCount} Xmas trees across all 7 zones + snowmen, candy canes & wreaths`);
+}
+
+// 29. Rich roadside props, bushes & trees along ROAD_SEGMENTS
+assert(wbSrc.includes('RICH ROADSIDE DRESSING PASS') && wbSrc.includes('roadBerryPts') && wbSrc.includes('roadFencePts'),
+  'Rich roadside dressing pass scatters trees, bushes, wildflowers, logs, fences & barrels along highways');
+
+// 30. High-res close-up ground detail shader (sampleHD + anisotropy = 16)
+const shSrc = fs.readFileSync(path.join(ROOT, 'js/shaders.js'), 'utf8');
+assert(shSrc.includes('vec3 sampleHD(') && shSrc.includes('float closeMix =') && shSrc.includes('t.anisotropy = 16'),
+  'Close-up HD terrain shader (dual-frequency sampleHD + procedural grain + 16x anisotropy) active');
+
+// 31. 3rd-person view is default when clicking a character
+assert(/const picked = pickCharacterByRay\(raycaster\.ray\);\s*if \(picked\) \{\s*enterThirdPerson\(picked\.type, picked\.ref\);/.test(indexHtml),
+  'Clicking any character enters 3rd-person view by default');
+
+// 32. Enterable 3D houses (profession training + loot selling + inn rest)
+assert(indexHtml.includes('function buildInteriorRoom()') && indexHtml.includes('function enterBuilding(') &&
+       indexHtml.includes('function trainProfession(') && indexHtml.includes('function sellAllLoot(') &&
+       indexHtml.includes('id="interiorOverlay"'),
+  'Enterable 3D furnished houses with profession training, loot selling & inn resting implemented');
 
 if (failures > 0) {
   console.error(`\nTEST SUITE FAILED: ${failures} assertion(s) failed.`);

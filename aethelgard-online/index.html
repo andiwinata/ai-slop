@@ -160,6 +160,7 @@
       transition: transform 0.2s ease, opacity 0.2s ease;
     }
     #inspectorCard.hidden { opacity: 0; pointer-events: none; transform: translateY(10px); }
+    #interiorOverlay.hidden { display: none !important; }
 
     .bottom-nav-wrap {
       position: fixed; left: 8px; right: 8px; bottom: calc(10px + var(--safe-bottom)); z-index: 22;
@@ -447,6 +448,17 @@
   </div>
   <div id="inspBody" style="display:flex;flex-direction:column;gap:8px;font-size:12px;"></div>
   <div id="inspActions" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;"></div>
+</div>
+
+<div id="interiorOverlay" class="wf-panel hidden" style="position:fixed;right:14px;bottom:74px;width:min(340px,calc(100vw - 28px));max-height:72vh;overflow-y:auto;padding:12px;z-index:48;pointer-events:auto;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;border-bottom:1px solid rgba(250,204,21,0.2);padding-bottom:6px;">
+    <div>
+      <strong id="intTitle" style="font-size:14px;color:#fde68a;">🏠 Interior</strong>
+      <div id="intSub" style="font-size:11px;color:#cbd5e1;">Train professions & sell loot</div>
+    </div>
+    <button id="intExitBtn" class="act-btn" style="padding:5px 10px;font-size:11px;">🚪 Exit</button>
+  </div>
+  <div id="intBody" style="display:flex;flex-direction:column;gap:8px;font-size:12px;"></div>
 </div>
 
 <div class="bottom-nav-wrap">
@@ -747,9 +759,244 @@ const state = {
   fpvBaseYaw: 0, fpvYawOffset: 0, fpvPitch: -0.05, fpvBobPhase: 0,
   exploreMode: false, exploreStyle: 'walk', exploreYaw: 0, explorePitch: -0.12,
   activeDrawerTab: null, gryphonCam: false,
+  inInterior: false, interiorBuilding: null,
+  professions: {
+    blacksmithing: { name: 'Blacksmithing', icon: '⚒️', lv: 1, bonus: '+4 Hero ATK/lv' },
+    alchemy:       { name: 'Alchemy',       icon: '⚗️', lv: 1, bonus: '+10% Potion & XP/lv' },
+    herbalism:     { name: 'Herbalism',     icon: '🌿', lv: 1, bonus: '+15% Herb Gold/lv' },
+    mining:        { name: 'Mining',        icon: '⛏️', lv: 1, bonus: '+15% Ore Gold/lv' },
+    fishing:       { name: 'Fishing',       icon: '🎣', lv: 1, bonus: '+15% Fish Gold/lv' },
+    skinning:      { name: 'Skinning',      icon: '🔪', lv: 1, bonus: '+15% Hide Gold/lv' },
+  },
+  bag: [
+    { id: 'peacebloom', name: 'Peacebloom Bundle', icon: '🌿', qty: 6, price: 8 },
+    { id: 'copper_ore', name: 'Rough Copper Ore',  icon: '⛏️', qty: 5, price: 11 },
+    { id: 'fish',       name: 'Fresh Redgill Fish',icon: '🐟', qty: 4, price: 9 },
+    { id: 'pelt',       name: 'Wolf Pelt',         icon: '🐺', qty: 5, price: 10 },
+    { id: 'trinket',    name: 'Silver Relic',      icon: '💍', qty: 2, price: 24 },
+  ],
   chat: [], popups: [], projectiles: [], campfires: [], parties: [], goldHistory: [],
   culledCount: 0, visibleCount: 0, visibleRigged: 0, visibleInstanced: 0,
 };
+
+// =========================================================================
+// 4b. ENTERABLE 3D FURNISHED HOUSES (PROFESSION TRAINING, VENDOR & INN REST!)
+// =========================================================================
+const INT_Y = -110;
+let interiorGroup = null;
+let _prevCamState = null;
+
+function buildInteriorRoom() {
+  if (interiorGroup) return interiorGroup;
+  const g = new THREE.Group();
+  g.name = 'HouseInterior';
+  g.position.set(0, INT_Y, 0);
+
+  const woodMat   = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.85 });
+  const floorMat  = new THREE.MeshStandardMaterial({ color: 0x4d321c, roughness: 0.88 });
+  const plasterMat= new THREE.MeshStandardMaterial({ color: 0xd9cbb4, roughness: 0.90 });
+  const stoneMat  = new THREE.MeshStandardMaterial({ color: 0x5c6068, roughness: 0.92 });
+  const rugMat    = new THREE.MeshStandardMaterial({ color: 0x8b1e24, roughness: 0.85 });
+  const goldMat   = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.5, roughness: 0.3 });
+  const fireMat   = new THREE.MeshStandardMaterial({ color: 0xff7b29, emissive: 0xff5500, emissiveIntensity: 1.8, roughness: 0.4 });
+  const pineMat   = new THREE.MeshStandardMaterial({ color: 0x165b33, roughness: 0.8 });
+
+  // Warm plank floor, woven rug, timber-framed walls & beamed ceiling (14m x 12m x 5.2m)
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 12), floorMat);
+  floor.position.set(0, -0.15, 0); floor.receiveShadow = true; g.add(floor);
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.04, 4.4), rugMat);
+  rug.position.set(0, 0.03, 0.8); g.add(rug);
+  const ceil = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.3, 12.2), woodMat);
+  ceil.position.set(0, 5.2, 0); g.add(ceil);
+
+  // Walls (Back, Left, Right, Front with wooden door)
+  const backW = new THREE.Mesh(new THREE.BoxGeometry(14, 5.2, 0.35), plasterMat);
+  backW.position.set(0, 2.6, -6); g.add(backW);
+  const leftW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.2, 12), plasterMat);
+  leftW.position.set(-7, 2.6, 0); g.add(leftW);
+  const rightW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.2, 12), plasterMat);
+  rightW.position.set(7, 2.6, 0); g.add(rightW);
+  const frontW = new THREE.Mesh(new THREE.BoxGeometry(14, 5.2, 0.35), plasterMat);
+  frontW.position.set(0, 2.6, 6); g.add(frontW);
+
+  // Timber beams & pillars
+  for (const bx of [-6.7, -2.5, 2.5, 6.7]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 5.2, 0.32), woodMat);
+    post.position.set(bx, 2.6, -5.75); g.add(post);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.32, 12), woodMat);
+    beam.position.set(bx, 4.92, 0); g.add(beam);
+  }
+
+  // Stone Hearth & Crackling Fireplace on Back-Left Wall + Winter Veil Wreath above mantle!
+  const hearth = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.6, 1.2), stoneMat);
+  hearth.position.set(-4.2, 1.8, -5.3); g.add(hearth);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.15, 7), fireMat);
+  flame.position.set(-4.2, 0.65, -4.75); g.add(flame);
+  const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.14, 8, 16), pineMat);
+  wreath.position.set(-4.2, 3.0, -4.65); g.add(wreath);
+  const bow = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.16), rugMat);
+  bow.position.set(-4.2, 2.48, -4.62); g.add(bow);
+
+  // Wooden Merchant / Trainer Counter
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.15, 1.05), woodMat);
+  counter.position.set(1.6, 0.58, -2.2); g.add(counter);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(5.35, 0.10, 1.15), goldMat);
+  trim.position.set(1.6, 1.16, -2.2); g.add(trim);
+
+  // Furnished Props from loaded GLBs (Anvil, Alchemy Table, Barrels, Crates, Shopkeeper!)
+  if (MODELS.pAnvil) {
+    const anv = MODELS.pAnvil.clone(); anv.position.set(-4.5, 0, 1.2); anv.scale.setScalar(1.25); g.add(anv);
+  }
+  if (MODELS.pAlchemy) {
+    const alc = MODELS.pAlchemy.clone(); alc.position.set(4.8, 0, 0.8); alc.scale.setScalar(1.15); alc.rotation.y = -Math.PI * 0.5; g.add(alc);
+  }
+  if (MODELS.qBarrel) {
+    const br = MODELS.qBarrel.clone(); br.position.set(5.2, 0, -4.2); br.scale.setScalar(2.1); g.add(br);
+  }
+  if (MODELS.qCrate) {
+    const cr = MODELS.qCrate.clone(); cr.position.set(3.8, 0, -4.4); cr.scale.setScalar(2.1); g.add(cr);
+  }
+  if (CHAR_ASSETS.Merchant) {
+    const keeper = SkeletonUtils.clone(CHAR_ASSETS.Merchant.scene);
+    keeper.scale.setScalar(0.92); keeper.position.set(1.6, 0, -3.5); g.add(keeper);
+  }
+
+  // Warm Interior Lighting (Hearth + Overhead Chandelier)
+  const fireLt = new THREE.PointLight(0xff9b3d, 6.0, 18, 1.2);
+  fireLt.position.set(-3.8, 1.8, -3.8); g.add(fireLt);
+  const chanLt = new THREE.PointLight(0xffe6b3, 4.2, 20, 1.1);
+  chanLt.position.set(0.8, 4.3, -0.5); g.add(chanLt);
+
+  g.visible = false;
+  scene.add(g);
+  interiorGroup = g;
+  return g;
+}
+
+function getProfTrainCost(lv) { return Math.round(45 + lv * 35); }
+
+function trainProfession(key) {
+  const p = state.professions[key];
+  if (!p) return false;
+  const cost = getProfTrainCost(p.lv);
+  if (state.gold < cost) { showToast(`Need ${cost}g to train ${p.name}!`); return false; }
+  state.gold -= cost;
+  p.lv++;
+  if (key === 'blacksmithing') {
+    for (let i = 0; i < BOTS.length; i++) BOTS[i].baseAtk += 2;
+  }
+  showToast(`${p.icon} Trained ${p.name} to Lv.${p.lv}!`);
+  pushChat('Guild', 'Trainer', `Trained ${p.name} to Skill Level ${p.lv}!`);
+  updateHUD();
+  renderInteriorPanel();
+  return true;
+}
+
+function sellAllLoot() {
+  let total = 0, count = 0;
+  for (const it of state.bag) {
+    if (it.qty > 0) {
+      total += it.qty * it.price;
+      count += it.qty;
+      it.qty = 0;
+    }
+  }
+  if (total <= 0) { showToast('Satchel is empty — heroes gather more loot as they adventure!'); return 0; }
+  addGold(total);
+  showToast(`💰 Sold ${count} items for +${total}g!`);
+  pushChat('Trade', 'Vendor', `Purchased ${count} realm goods for +${total}g.`);
+  updateHUD();
+  renderInteriorPanel();
+  return total;
+}
+
+function renderInteriorPanel() {
+  const b = state.interiorBuilding;
+  if (!b) return;
+  document.getElementById('intTitle').textContent = `${b.icon} ${b.name}`;
+  document.getElementById('intSub').textContent = `${b.zone} · Profession Trainer & Merchant`;
+  const profRows = Object.entries(state.professions).map(([k, p]) => {
+    const cost = getProfTrainCost(p.lv);
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 6px;background:rgba(255,255,255,0.05);border-radius:8px;">
+      <div><strong>${p.icon} ${p.name}</strong> <span style="color:#fde68a;">Lv.${p.lv}</span><div style="font-size:10px;color:#94a3b8;">${p.bonus}</div></div>
+      <button class="act-btn int-train-btn" data-prof="${k}" style="padding:4px 8px;font-size:11px;" ${state.gold < cost ? 'disabled' : ''}>Train (${cost}g)</button>
+    </div>`;
+  }).join('');
+  const totalLoot = state.bag.reduce((s, it) => s + it.qty * it.price, 0);
+  const bagRows = state.bag.map(it => `<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,0.06);font-size:11px;">${it.icon} ${it.name} <strong>×${it.qty}</strong></span>`).join(' ');
+  const innRow = b.isInn ? `<button id="intRestBtn" class="act-btn" style="width:100%;">🍺 Rest & Feast (+50% XP/Gold Buff · 30g)</button>` : '';
+  document.getElementById('intBody').innerHTML = `
+    <div style="font-weight:700;color:#fde68a;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;">📚 Train Professions</div>
+    <div style="display:flex;flex-direction:column;gap:4px;">${profRows}</div>
+    <div style="font-weight:700;color:#fde68a;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;margin-top:4px;">💰 Sell Realm Loot</div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px;">${bagRows}</div>
+    <button id="intSellBtn" class="act-btn" style="width:100%;" ${totalLoot <= 0 ? 'disabled' : ''}>💰 Sell All Loot (+${totalLoot}g)</button>
+    ${innRow}
+  `;
+  document.querySelectorAll('.int-train-btn').forEach(btn => {
+    btn.onclick = () => trainProfession(btn.dataset.prof);
+  });
+  const sellBtn = document.getElementById('intSellBtn');
+  if (sellBtn) sellBtn.onclick = () => sellAllLoot();
+  const restBtn = document.getElementById('intRestBtn');
+  if (restBtn) restBtn.onclick = () => {
+    if (state.gold < 30) return showToast('Need 30g for a Tavern Feast!');
+    state.gold -= 30;
+    for (let i = 0; i < BOTS.length; i++) BOTS[i].restedTimer = Math.max(BOTS[i].restedTimer || 0, 90);
+    showToast('🍺 Tavern Feast! All heroes gained Rested XP Buff!');
+    updateHUD(); renderInteriorPanel();
+  };
+}
+
+function enterBuilding(idOrObj) {
+  const b = typeof idOrObj === 'string' ? getBuilding(idOrObj) : idOrObj;
+  if (!b) return false;
+  buildInteriorRoom();
+  if (!state.inInterior) {
+    _prevCamState = {
+      pos: camera.position.clone(),
+      tgt: controls.target.clone(),
+      explore: state.exploreMode,
+      exploreStyle: state.exploreStyle,
+    };
+  }
+  if (state.exploreMode) setExploreMode(false);
+  if (state.camMode !== 'free') exitCameraFollow(false);
+  camAnim = null;
+  state.inInterior = true;
+  state.interiorBuilding = b;
+  interiorGroup.visible = true;
+  document.getElementById('inspectorCard').classList.add('hidden');
+  document.getElementById('interiorOverlay').classList.remove('hidden');
+  camera.position.set(0.4, INT_Y + 2.8, 4.4);
+  controls.target.set(0.4, INT_Y + 1.5, -2.8);
+  controls.minDistance = 2.0;
+  controls.maxDistance = 9.2;
+  controls.update();
+  renderInteriorPanel();
+  showToast(`🚪 Entered ${b.name}`);
+  return true;
+}
+
+function exitBuilding() {
+  if (!state.inInterior) return false;
+  state.inInterior = false;
+  state.interiorBuilding = null;
+  if (interiorGroup) interiorGroup.visible = false;
+  document.getElementById('interiorOverlay').classList.add('hidden');
+  controls.minDistance = 5;
+  controls.maxDistance = 360;
+  if (_prevCamState) {
+    camera.position.copy(_prevCamState.pos);
+    controls.target.copy(_prevCamState.tgt);
+    controls.update();
+    if (_prevCamState.explore) setExploreMode(true, _prevCamState.exploreStyle);
+    _prevCamState = null;
+  }
+  showToast('🚶 Exited back to Eastern Kingdoms');
+  return true;
+}
+document.getElementById('intExitBtn').onclick = () => exitBuilding();
 
 function formatNum(n) {
   if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
@@ -2884,21 +3131,17 @@ function updateSimulation(dt) {
     if (bot.state === 'FLYING') continue;
     const isMoving = !!(bot.path && bot.pathIdx < bot.path.length);
     updateEntityUnstuck(bot, sdt, isMoving, {
-      onUnstuck: (b, count) => {
+      onUnstuck: (b) => {
         state.unstuckRecoveries = (state.unstuckRecoveries || 0) + 1;
-        if (count >= 2) {
-          // Repeatedly stuck: re-pick a fresh reachable goal!
-          b.pendingDest = null;
-          pickNextGoal(b);
-        } else if (b.pendingDest) {
-          setBotDestination(b, b.pendingDest[0], b.pendingDest[1], true);
-        }
+        // Always clear blocked destination and pick a fresh reachable goal so bots NEVER teleport-loop!
+        b.pendingDest = null;
+        pickNextGoal(b);
       },
     });
-    // Final hard safety clamp so ZERO bots ever clip into any house, wall, railing, or canal water!
+    // Final hard safety clamp so ZERO bots ever clip into any house, wall, railing, canal water, or Ironforge lava!
     const cr = resolveCollision(bot.x, bot.z, 0.55);
     bot.x = cr.x; bot.z = cr.z;
-    if (!isOnBridge(bot.x, bot.z) && getWaterMask(bot.x, bot.z) > 0.25) {
+    if (!isOnBridge(bot.x, bot.z) && (getWaterMask(bot.x, bot.z) > 0.25 || getIronforgeLavaMask(bot.x, bot.z) > 0.18)) {
       const [rx, rz] = clampWalkablePos(bot.x, bot.z, 0.65);
       bot.x = rx; bot.z = rz;
       bot.path = []; bot.pathIdx = 0;
@@ -3419,7 +3662,11 @@ function refreshInspector() {
     const b = state.selected.ref, cost = getUpgradeCost(b);
     badge.textContent = b.icon; name.textContent = `${b.name} Lv.${b.lv}`; sub.textContent = `${b.zone} · ${b.desc}`;
     body.innerHTML = `<div>Income: <strong style="color:#4ade80;">+${b.income * b.lv}g</strong>/tick</div>`;
-    act.innerHTML = `<button id="inspUp" class="act-btn" style="flex:1;" ${state.gold < cost ? 'disabled' : ''}>⬆️ Upgrade (${formatNum(cost)}g)</button>`;
+    act.innerHTML = `
+      <button id="inspEnter" class="act-btn" style="flex:1;">🚪 Enter House</button>
+      <button id="inspUp" class="act-btn" style="flex:1;" ${state.gold < cost ? 'disabled' : ''}>⬆️ Upgrade (${formatNum(cost)}g)</button>
+    `;
+    document.getElementById('inspEnter').onclick = () => enterBuilding(b);
     document.getElementById('inspUp').onclick = () => upgradeBuilding(b.id);
   }
   updateFpvBanner();
@@ -3456,8 +3703,9 @@ function renderDrawer() {
     t.textContent = `🏗️ Eastern Kingdoms Hubs & Inns (Max ${getMaxBots()} Players)`;
     body.innerHTML = BUILDINGS.map(b => {
       const c = getUpgradeCost(b);
-      return `<div class="list-card"><div><strong>${b.icon} ${b.name}</strong> <span style="color:#fde68a;">Lv.${b.lv}</span><div style="font-size:11px;color:#94a3b8;">${b.zone} · ${b.desc}</div></div><div style="display:flex;gap:6px;"><button class="act-btn" data-fly="${b.x},${b.z}">📍</button><button class="act-btn" data-up="${b.id}" ${state.gold < c ? 'disabled' : ''}>${formatNum(c)}g</button></div></div>`;
+      return `<div class="list-card"><div><strong>${b.icon} ${b.name}</strong> <span style="color:#fde68a;">Lv.${b.lv}</span><div style="font-size:11px;color:#94a3b8;">${b.zone} · ${b.desc}</div></div><div style="display:flex;gap:5px;"><button class="act-btn" data-enter="${b.id}" title="Enter House">🚪</button><button class="act-btn" data-fly="${b.x},${b.z}">📍</button><button class="act-btn" data-up="${b.id}" ${state.gold < c ? 'disabled' : ''}>${formatNum(c)}g</button></div></div>`;
     }).join('');
+    body.querySelectorAll('[data-enter]').forEach(btn => btn.onclick = () => { closeDrawer(); enterBuilding(btn.dataset.enter); });
     body.querySelectorAll('[data-up]').forEach(btn => btn.onclick = () => upgradeBuilding(btn.dataset.up));
     body.querySelectorAll('[data-fly]').forEach(btn => btn.onclick = () => { const [x, z] = btn.dataset.fly.split(',').map(Number); flyTo(x, z, 38); closeDrawer(); });
   } else if (state.activeDrawerTab === 'bots') {
@@ -3566,14 +3814,16 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   ptr.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(ptr, camera);
 
-  // 1. Click ANY visible Player or NPC -> Enter First-Person POV immediately!
+  if (state.inInterior) return;
+
+  // 1. Click ANY visible Player or NPC -> Enter WoW 3rd-Person View by default!
   const picked = pickCharacterByRay(raycaster.ray);
   if (picked) {
-    enterFirstPerson(picked.type, picked.ref);
+    enterThirdPerson(picked.type, picked.ref);
     return;
   }
 
-  // 2. If in Free/3rd Cam, clicking a Town Hub Building opens its Upgrade card
+  // 2. If in Free/3rd Cam, clicking a Town Hub Building opens its Upgrade / Enter card
   if (state.camMode !== 'fpv') {
     const hHits = raycaster.intersectObjects(BUILDINGS.map(b => b.mesh), true);
     if (hHits.length) {
@@ -3617,10 +3867,11 @@ function setTimeMode(mode) {
   }
 }
 
-// Keyboard shortcuts (Esc = exit POV, V = toggle 1st/3rd, N = next hero, R = look ahead, H = Photo Mode)
+// Keyboard shortcuts (Esc = exit interior / POV, V = toggle 1st/3rd, N = next hero, R = look ahead, H = Photo Mode)
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (state.cleanHud) setCleanHud(false);
+    if (state.inInterior) exitBuilding();
+    else if (state.cleanHud) setCleanHud(false);
     else if (state.camMode !== 'free') exitCameraFollow(true);
   } else if ((e.key === 'v' || e.key === 'V') && state.focusTarget) {
     if (state.camMode === 'fpv') enterThirdPerson(state.focusTarget.type, state.focusTarget.ref);
@@ -3981,8 +4232,15 @@ async function boot() {
         unstuckRecoveries: state.unstuckRecoveries || 0,
         winterVeilOn: !!(winterVeilGroupRef && winterVeilGroupRef.visible),
         weatherHasSpriteMap: !!(weatherSys && weatherSys.mat && weatherSys.mat.map),
+        inInterior: !!state.inInterior,
+        interiorName: state.interiorBuilding?.name || null,
+        gold: state.gold,
       };
     },
+    enterBuilding: (id) => enterBuilding(id),
+    exitBuilding: () => exitBuilding(),
+    trainProfession: (k) => trainProfession(k),
+    sellAllLoot: () => sellAllLoot(),
     enterFirstPersonByIdx: (idx = 0) => enterFirstPerson('bot', BOTS[idx]),
     enterThirdPersonByIdx: (idx = 0) => enterThirdPerson('bot', BOTS[idx]),
     enterFirstPersonNpc: (idx = 0) => enterFirstPerson('npc', NPCS[idx]),

@@ -13,7 +13,7 @@ export const IF_FLOOR_Y = 6.2;
 
 export function getIronforgeLavaMask(x, z) {
   const d = Math.hypot(x - IF_CX, z - IF_CZ);
-  return smoothstep(15.5, 17.2, d) * (1 - smoothstep(24.8, 26.5, d));
+  return smoothstep(17.8, 19.2, d) * (1 - smoothstep(25.2, 26.8, d));
 }
 
 export function smoothstep(e0, e1, x) {
@@ -166,11 +166,11 @@ export const BRIDGES = [
   // 2 Stormwind East Canal Bridges (x = -70, connecting Cathedral/Trade <-> Dwarven/Old Town)
   { type: 'canal',  x:  -70, z:   48, w: 10.2, d: 7.4, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
   { type: 'canal',  x:  -70, z:   94, w: 10.2, d: 7.4, y: SW_STREET_Y + 0.02, rotY: Math.PI * 0.5 },
-  // 4 Ironforge Great Forge Molten-Lava Ring Bridges (N/S/W/E around (-28, -240))
-  { type: 'forge',  x:  -28, z: -219, w: 8.2, d: 12.6, y: IF_FLOOR_Y + 0.02, rotY: 0 },
-  { type: 'forge',  x:  -28, z: -261, w: 8.2, d: 12.6, y: IF_FLOOR_Y + 0.02, rotY: 0 },
-  { type: 'forge',  x:  -49, z: -240, w: 12.6, d: 8.2, y: IF_FLOOR_Y + 0.02, rotY: Math.PI * 0.5 },
-  { type: 'forge',  x:   -7, z: -240, w: 12.6, d: 8.2, y: IF_FLOOR_Y + 0.02, rotY: Math.PI * 0.5 },
+  // 4 Ironforge Great Forge Molten-Lava Ring Bridges (N/S/W/E around (-28, -240), spanning r=15.7..28.3)
+  { type: 'forge',  x:  -28, z: -218, w: 8.2, d: 12.6, y: IF_FLOOR_Y + 0.02, rotY: 0 },
+  { type: 'forge',  x:  -28, z: -262, w: 8.2, d: 12.6, y: IF_FLOOR_Y + 0.02, rotY: 0 },
+  { type: 'forge',  x:  -50, z: -240, w: 12.6, d: 8.2, y: IF_FLOOR_Y + 0.02, rotY: Math.PI * 0.5 },
+  { type: 'forge',  x:   -6, z: -240, w: 12.6, d: 8.2, y: IF_FLOOR_Y + 0.02, rotY: Math.PI * 0.5 },
   // Valley of Heroes Grand Statue Causeway outside Stormwind Main Gate!
   { type: 'valley', x:  -96, z:  130, w: 11.0, d: 20.0, y: SW_STREET_Y + 0.02, rotY: 0 },
   // Westfall Border River Bridge (-102, 206)  (y auto-fitted to banks below)
@@ -1186,6 +1186,8 @@ export function findPath(sx, sz, tx, tz) {
 export function updateEntityUnstuck(ent, dt, isMoving, opts = {}) {
   const timeout = opts.timeout ?? 2.2;
   const minDisp = opts.minDisp ?? 1.35;
+  const cooldown = opts.cooldown ?? 3.0;
+  if (ent._unstuckCooldown > 0) ent._unstuckCooldown = Math.max(0, ent._unstuckCooldown - dt);
   if (!isMoving) {
     ent._stuckAnchorX = ent.x;
     ent._stuckAnchorZ = ent.z;
@@ -1203,30 +1205,41 @@ export function updateEntityUnstuck(ent, dt, isMoving, opts = {}) {
     ent._stuckAnchorX = ent.x;
     ent._stuckAnchorZ = ent.z;
     ent._stuckWatchT = 0;
-    if (ent._unstuckCount > 0) ent._unstuckCount = Math.max(0, ent._unstuckCount - 1);
+    if (ent._unstuckCount > 0 && disp >= minDisp * 2.2) ent._unstuckCount = Math.max(0, ent._unstuckCount - 1);
     return false;
   }
+  if (ent._unstuckCooldown > 0) return false;
   ent._stuckWatchT = (ent._stuckWatchT || 0) + dt;
   if (ent._stuckWatchT < timeout) return false;
 
-  // Trigger automatic unstuck recovery!
+  // Trigger automatic unstuck recovery — prefer open road/avenue cells (navGrid === 2) and enforce cooldown!
   ent._unstuckCount = (ent._unstuckCount || 0) + 1;
   ent._stuckWatchT = 0;
+  ent._unstuckCooldown = cooldown;
   const clampFn = opts.clampWalkable || ((x, z) => clampWalkablePos(x, z, 0.72));
   const [sx, sz] = clampFn(ent.x, ent.z);
   let rx = sx, rz = sz;
-  // If snapping in place barely moved (or repeated stuck), probe radial directions to find a truly open cell
-  if (Math.hypot(rx - ent.x, rz - ent.z) < 1.2 || ent._unstuckCount >= 2) {
-    const baseAngle = ((ent.id || 0) * 1.618 + ent._unstuckCount * 1.9) % (Math.PI * 2);
-    const stepR = ent._unstuckCount >= 2 ? 6.0 : 3.5;
-    let bestD = Math.hypot(rx - ent.x, rz - ent.z);
-    for (let k = 0; k < 6; k++) {
-      const ang = baseAngle + k * (Math.PI / 3);
+  let bestScore = -1;
+  const scorePos = (wx, wz) => {
+    const d = Math.hypot(wx - ent.x, wz - ent.z);
+    if (isPointBlocked(wx, wz, 0.85)) return -1;
+    const [gx, gz] = worldToGrid(wx, wz);
+    const cell = navGet(gx, gz);
+    if (!cell) return -1;
+    return (cell === 2 ? 20 : 5) + Math.min(8, d);
+  };
+  bestScore = scorePos(rx, rz);
+  const baseAngle = ((ent.id || 0) * 1.618 + ent._unstuckCount * 1.9) % (Math.PI * 2);
+  const radii = ent._unstuckCount >= 2 ? [5.0, 8.5, 12.5] : [3.8, 6.5];
+  for (const stepR of radii) {
+    for (let k = 0; k < 8; k++) {
+      const ang = baseAngle + k * (Math.PI / 4);
       const [wx, wz] = clampFn(ent.x + Math.cos(ang) * stepR, ent.z + Math.sin(ang) * stepR);
-      const d = Math.hypot(wx - ent.x, wz - ent.z);
-      if (d > bestD) { bestD = d; rx = wx; rz = wz; }
-      if (bestD >= 2.2) break;
+      const sc = scorePos(wx, wz);
+      if (sc > bestScore) { bestScore = sc; rx = wx; rz = wz; }
+      if (bestScore >= 24) break;
     }
+    if (bestScore >= 24) break;
   }
   ent.x = rx;
   ent.z = rz;

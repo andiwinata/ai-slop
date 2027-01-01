@@ -384,7 +384,7 @@ function createHDDetailTex(mode) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   return t;
 }
 
@@ -621,6 +621,15 @@ export function buildTerrainAndWater(scene, renderer, camera) {
           mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
           return mix(texture2D(tex, uv).rgb, texture2D(tex, rot * (uv * 0.68) + vec2(3.7, 1.9)).rgb, smoothstep(0.22, 0.78, n));
         }
+        vec3 sampleHD(sampler2D tex, vec2 uv, float closeMix) {
+          vec3 base = sampleNoTile(tex, uv);
+          if (closeMix > 0.01) {
+            vec3 fine = texture2D(tex, uv * 3.15 + vec2(1.7, 2.3)).rgb;
+            float grain = 0.89 + 0.22 * vnoise2(uv * 28.0);
+            base = mix(base, base * (0.52 + 0.88 * fine) * grain, 0.56 * closeMix);
+          }
+          return base;
+        }
       `)
       .replace('#include <map_fragment>', `
         vec2 mapUV = vWorldPos.xz / ${WORLD_SIZE.toFixed(1)} + 0.5;
@@ -631,12 +640,13 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         float denseFor = spF.g;
         float meadowW  = spF.b;
         float parkW    = spF.a;
+        float closeMix = 1.0 - smoothstep(12.0, 48.0, length(cameraPosition - vWorldPos));
 
         float macro = 0.89 + 0.22 * vnoise2(vWorldPos.xz * 0.018 + vec2(4.2, 1.7));
         float micro = 0.92 + 0.16 * vnoise2(vWorldPos.xz * 0.26);
 
-        vec3 grassBase = sampleNoTile(uGrass, vWorldPos.xz * 0.13);
-        vec3 dirtCol   = sampleNoTile(uDirt,  vWorldPos.xz * 0.12);
+        vec3 grassBase = sampleHD(uGrass, vWorldPos.xz * 0.13, closeMix);
+        vec3 dirtCol   = sampleHD(uDirt,  vWorldPos.xz * 0.12, closeMix);
 
         // 1. Elwynn Forest: dappled mossy woodland floor vs bright sunlit wildflower meadows!
         vec3 elwynn = grassBase * vec3(0.98, 1.08, 0.84);
@@ -661,7 +671,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         if (parkW > 0.01) col = mix(col, meadowTurf * vec3(0.94, 1.08, 0.92), parkW);
         vec3 snowCol = vec3(0.92, 0.96, 1.0);
         if (spB.r > 0.01) {
-          snowCol = sampleNoTile(uSnow, vWorldPos.xz * 0.105);
+          snowCol = sampleHD(uSnow, vWorldPos.xz * 0.105, closeMix);
           col = mix(col, snowCol * vec3(0.98, 1.00, 1.04), spB.r);
         }
 
@@ -676,7 +686,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         // 2. Painterly Stratified Cliff Rock on steep hillsides & mountain passes!
         float slope = 1.0 - clamp(vWorldNorm.y, 0.0, 1.0);
         if (slope > 0.12) {
-          vec3 rockCol = sampleNoTile(uRock, vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y * 1.45) * 0.09);
+          vec3 rockCol = sampleHD(uRock, vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y * 1.45) * 0.09, closeMix);
           float strata = 0.84 + 0.16 * sin(vWorldPos.y * 2.4 + vnoise2(vWorldPos.xz * 0.15) * 3.2);
           rockCol *= mix(vec3(0.96, 0.92, 0.86), vec3(0.84, 0.90, 0.98), spB.r);
           rockCol = mix(rockCol, rockCol * vec3(1.38, 0.72, 0.44), redridgeW * 0.85);
@@ -705,15 +715,15 @@ export function buildTerrainAndWater(scene, renderer, camera) {
 
         // 5. Ironforge Dwarven Flagstones & Warm Great Forge Glow + Stormwind Mosaics!
         if (spB.b > 0.01) {
-          vec3 aveCol = sampleNoTile(uAvenue, vWorldPos.xz * 0.14);
+          vec3 aveCol = sampleHD(uAvenue, vWorldPos.xz * 0.14, closeMix);
           float ifD = length(vWorldPos.xz - vec2(${IF_CX.toFixed(1)}, ${IF_CZ.toFixed(1)}));
           float forgeHeat = 1.0 - smoothstep(14.0, 36.0, ifD);
           vec3 ifStone = mix(aveCol * vec3(0.76, 0.80, 0.88), aveCol * vec3(1.18, 0.82, 0.58), forgeHeat * 0.65);
           col = mix(col, ifStone, spB.b * 0.94);
         }
         if (spA.b > 0.01) {
-          vec3 cobbleCol = sampleNoTile(uCobble, vWorldPos.xz * 0.115);
-          vec3 aveCol    = sampleNoTile(uAvenue, vWorldPos.xz * 0.155);
+          vec3 cobbleCol = sampleHD(uCobble, vWorldPos.xz * 0.115, closeMix);
+          vec3 aveCol    = sampleHD(uAvenue, vWorldPos.xz * 0.155, closeMix);
           float cityWear = vnoise2(vWorldPos.xz * 0.055 + vec2(9.1, 3.4));
           cobbleCol = mix(cobbleCol * vec3(0.95, 0.93, 0.89), cobbleCol * vec3(1.06, 1.03, 0.97), cityWear);
           // Slate curb trim right along boulevard edges
@@ -951,7 +961,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
   scene.add(waterMesh);
 
   // Ironforge Great Forge Animated Molten Lava Trench Ring!
-  const lavaGeo = new THREE.RingGeometry(15.0, 27.2, 64, 4);
+  const lavaGeo = new THREE.RingGeometry(17.6, 27.2, 64, 4);
   lavaGeo.rotateX(-Math.PI / 2);
   const lavaMat = new THREE.ShaderMaterial({
     uniforms: { uTime: waterUniforms.uTime },
