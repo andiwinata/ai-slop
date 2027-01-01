@@ -9,7 +9,7 @@ import {
   getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor, getStormwindAvenueFactor,
   getStormwindParkMask, getBiomeWeights, getFloraZones, isPointBlocked,
   smoothstep, vnoise
-} from './world.js?v=16';
+} from './world.js?v=17';
 
 export const SUN_DIR = new THREE.Vector3(-0.62, 0.56, 0.54).normalize();
 

@@ -212,13 +212,23 @@
     }
     #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+    #minimapWrap {
+      position: fixed; top: calc(86px + var(--safe-top)); right: 10px; z-index: 19;
+      border-radius: 13px; overflow: hidden; transition: opacity 0.2s ease;
+    }
+    #minimapWrap.collapsed #minimapCanvas { display: none !important; }
+    body.clean-hud #minimapWrap { opacity: 0 !important; pointer-events: none !important; }
+
     #inspectorCard.collapsed { padding: 8px 11px; }
     #inspectorCard.collapsed #inspBody,
-    #inspectorCard.collapsed #inspActions { display: none; }
+    #inspectorCard.collapsed #inspActions { display: none !important; }
     #inspectorCard.collapsed .insp-head { margin-bottom: 0 !important; }
     .insp-head { cursor: pointer; }
 
     @media (max-width: 720px), (pointer: coarse) {
+      #minimapWrap { top: calc(82px + var(--safe-top)); right: 8px; }
+      #minimapCanvas { width: 104px !important; height: 104px !important; }
+      body.pov-mode #minimapWrap { display: none !important; }
       .stats-bar { gap: 5px; padding: 4px 8px; }
       .stat-val { font-size: 11.5px; }
       .stat-sub { display: none; }
@@ -303,6 +313,8 @@
 
     <div class="ctrl-row">
       <button id="timeBtn" class="wf-pill ctrl-btn" title="Time of Day: Day / Sunset / Night / Auto Cycle">☀️ Day</button>
+      <button id="weatherBtn" class="wf-pill ctrl-btn hide-sm" title="Weather: Auto / Clear / Rain / Snow">🌤️</button>
+      <button id="soundBtn" class="wf-pill ctrl-btn" title="Ambient Sound (Off by default)">🔇</button>
       <button id="speedBtn" class="wf-pill ctrl-btn">1x</button>
       <button id="gfxBtn" class="wf-pill ctrl-btn" title="Graphics Preset (High = Planar Reflections + Shadows)">High</button>
       <button id="labelsBtn" class="wf-pill active ctrl-btn" title="Toggle Nameplates">🏷️</button>
@@ -329,6 +341,15 @@
     <button data-loc="wetlands" class="loc-btn wf-pill">⚓ Wetlands</button>
     <button data-loc="overview" class="loc-btn wf-pill">🗺️ Map</button>
   </div>
+</div>
+
+<!-- Compact WoW Minimap (top-right, click to jump camera, collapsible on mobile) -->
+<div id="minimapWrap" class="wf-panel" title="Click to jump camera · Right-click or tap header to collapse">
+  <div id="minimapHead" style="display:flex;justify-content:space-between;align-items:center;padding:3px 7px;font-size:10px;font-weight:800;color:#fde68a;cursor:pointer;">
+    <span id="minimapZone">Stormwind</span>
+    <span id="minimapToggle">▾</span>
+  </div>
+  <canvas id="minimapCanvas" width="136" height="136" style="display:block;width:136px;height:136px;cursor:crosshair;border-radius:0 0 12px 12px;"></canvas>
 </div>
 
 <!-- First-Person / Over-the-Shoulder POV Control Banner -->
@@ -365,6 +386,7 @@
   <div class="wf-panel bottom-nav">
     <button data-tab="towns" class="nav-btn">🏗️ Towns</button>
     <button data-tab="bots" class="nav-btn">🧙 Players</button>
+    <button data-tab="parties" class="nav-btn">🛡️ Parties</button>
     <button data-tab="npcs" class="nav-btn">❗ NPCs</button>
     <button data-tab="chat" class="nav-btn">💬 Chat</button>
     <button id="quickRecruitBtn" class="nav-btn join-btn">📣 +Join</button>
@@ -394,14 +416,18 @@ import {
   getTerrainHeight, getWalkHeight, getWaterMask, isOnBridge, getZoneNameAt,
   initNavGrid, worldToGrid, gridToWorld, navGet, blockCircle,
   isPointBlocked, resolveCollision, clampWalkablePos, findNearestWalkableCell, findPath
-} from './js/world.js?v=16';
+} from './js/world.js?v=17';
 import {
   SUN_DIR, createSkyDome, buildHorizonBackdrop, buildTerrainAndWater,
   createDayNightController, buildInstancedGrass, buildAtmosphereParticles
-} from './js/shaders.js?v=16';
+} from './js/shaders.js?v=17';
 import {
   STATIC_MANIFEST, BUILDING_FOOTPRINTS, createGryphonInstance, registerBuildingOBB, buildEasternKingdomsWorld
-} from './js/worldBuilder.js?v=16';
+} from './js/worldBuilder.js?v=17';
+import {
+  CRAFT_STATIONS, FISHING_SPOTS, DUEL_ARENAS, DUNGEON_MEETING_SPOT,
+  buildGatherNodes, buildCritters, buildWeatherSystem, createMinimap, createAmbientAudio
+} from './js/realmLife.js?v=17';
 
 // =========================================================================
 // 1. THREE.JS RENDERER, SCENE, LIGHTING & CAMERA
@@ -586,7 +612,7 @@ const INNS = BUILDINGS.filter(b => b.isInn);
 function getBuilding(id) { return BUILDINGS.find(b => b.id === id); }
 function getUpgradeCost(b) { return Math.round(b.baseCost * Math.pow(1.62, b.lv - 1)); }
 function getMaxBots() {
-  return Math.min(360, 300 + BUILDINGS.reduce((s, b) => s + (b.lv - 1) * (b.isInn ? 4 : 2), 0));
+  return Math.min(440, 380 + BUILDINGS.reduce((s, b) => s + (b.lv - 1) * (b.isInn ? 4 : 2), 0));
 }
 
 function buildHubMeshes(dressHouse) {
@@ -607,12 +633,12 @@ function buildHubMeshes(dressHouse) {
 }
 
 // =========================================================================
-// 4. GAME STATE, POOLED RIGGED ACTORS & GPU INSTANCED 3D CROWD (400+ CHARS!)
+// 4. GAME STATE, POOLED RIGGED ACTORS & GPU INSTANCED 3D CROWD (500+ CHARS!)
 // =========================================================================
-const SAVE_KEY = 'wow_forever_eastern_kingdoms_v9';
+const SAVE_KEY = 'wow_forever_eastern_kingdoms_v10';
 const state = {
   gold: 650, totalGoldEarned: 650, simSpeed: 1, showLabels: true, highGfx: true,
-  timeMode: 'day', timeOfDay: 0.46, cleanHud: false,
+  timeMode: 'day', timeOfDay: 0.46, cleanHud: false, weatherMode: 'auto',
   festivalTimer: 0, raidActive: false, selected: null, followBotId: null,
   camMode: 'free', focusTarget: null, // 'free' | 'fpv' | 'third'
   fpvBaseYaw: 0, fpvYawOffset: 0, fpvPitch: -0.05, fpvBobPhase: 0,
@@ -700,8 +726,8 @@ function initRigPool() {
   }
 }
 
-// TIER-2 GPU INSTANCED 3D CROWD: Renders ALL remaining 350+ players & NPCs in just 4 draw calls!
-const MAX_CROWD_INST = 480;
+// TIER-2 GPU INSTANCED 3D CROWD: Renders ALL remaining 500+ players & NPCs in just 4 draw calls!
+const MAX_CROWD_INST = 640;
 let instBody = null, instHead = null, instShoulder = null, instWeapon = null;
 const _instDummy = new THREE.Object3D();
 const _instPos = new THREE.Vector3();
@@ -723,6 +749,7 @@ const PALETTE_NPC = {
   vendor:    { b: 0x0f766e, h: 0xe2c097, s: 0x14b8a6, w: 0x78716c },
   farmer:    { b: 0x65a30d, h: 0xe6c39c, s: 0xa16207, w: 0x713f12 },
   villager:  { b: 0x64748b, h: 0xe8c4a0, s: 0x94a3b8, w: 0x78716c },
+  child:     { b: 0xec4899, h: 0xfde68a, s: 0xf9a8d4, w: 0x94a3b8 },
 };
 function makeCrowdColors(pal) {
   return {
@@ -754,15 +781,35 @@ function initCrowdInstanced() {
   }
 }
 
-// Reusable Party Ground Rings Pool (avoids per-bot Material allocations)
+// Reusable Party Ground Rings Pool + Pooled Horse Mounts + Pooled Fishing Rods
 const ringGeo = new THREE.RingGeometry(0.62, 0.84, 16); ringGeo.rotateX(-Math.PI / 2);
 const PARTY_RING_POOL = [];
+const MOUNT_POOL = [];
+const ROD_POOL = [];
 function initPartyRingPool() {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 96; i++) {
     const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.86 }));
     m.visible = false;
     scene.add(m);
     PARTY_RING_POOL.push(m);
+  }
+  for (let i = 0; i < 16; i++) {
+    const tpl = (i % 3 === 0 && MODELS.aHorseW) ? MODELS.aHorseW : MODELS.aHorse;
+    if (!tpl) continue;
+    const h = tpl.clone();
+    h.scale.setScalar(0.66);
+    h.visible = false;
+    scene.add(h);
+    MOUNT_POOL.push(h);
+  }
+  if (MODELS.pRod) {
+    for (let i = 0; i < 12; i++) {
+      const r = MODELS.pRod.clone();
+      r.scale.setScalar(1.0);
+      r.visible = false;
+      scene.add(r);
+      ROD_POOL.push(r);
+    }
   }
 }
 
@@ -1012,6 +1059,44 @@ function spawnAllNPCs() {
     ['Archaeologist Mae', 'villager','Mage',      -62,-268],
   ];
   for (const [n, role, asset, x, z] of townsfolk) createNPC(n, role, asset, x, z);
+
+  // 5. 26 EXTRA DECORATIVE STORMWIND CITIZENS, STROLLERS, CHILDREN & MERCHANTS (45+ NPCs IN STORMWIND!)
+  const swStrollers = [
+    ['Citizen Eleanor',  'villager', 'Mage',     [[-90,104],[-90,74],[-90,46],[-108,46],[-108,96]]],
+    ['Citizen Barnaby',  'villager', 'Merchant', [[-108,96],[-132,96],[-156,96],[-156,46],[-132,46]]],
+    ['Citizen Evelyn',   'villager', 'Ranger',   [[-50,96],[-66,96],[-90,96],[-90,46],[-66,46]]],
+    ['Merchant Roland',  'vendor',   'Merchant', [[-102,96],[-84,96],[-90,82]]],
+    ['Mage Apprentice',  'villager', 'Mage',     [[-156,104],[-156,82],[-144,96]]],
+    ['Cathedral Acolyte','villager', 'Mage',     [[-116,36],[-100,36],[-108,46],[-108,24]]],
+    ['Dwarven Smith',    'villager', 'Merchant', [[-46,44],[-54,54],[-50,38]]],
+    ['Old Town Courier', 'villager', 'Ranger',   [[-50,104],[-50,74],[-50,46],[-66,46]]],
+    ['Park Gardener',    'villager', 'Ranger',   [[-166,46],[-148,46],[-156,32],[-156,60]]],
+    ['Harbor Porter',    'villager', 'Merchant', [[-182,46],[-204,46],[-214,44]]],
+    ['Noblewoman Astrid','villager', 'Mage',     [[-108,46],[-90,46],[-74,20],[-108,20]]],
+    ['Town Scribe Owen', 'villager', 'Mage',     [[-90,96],[-108,96],[-108,74],[-90,74]]],
+    ['Canal Watch',      'guard',    'Knight',   [[-132,46],[-132,74],[-132,96]]],
+    ['Canal Watch',      'guard',    'Knight',   [[-66,46],[-66,74],[-66,96]]],
+    ['Trade District Guard','guard', 'Knight',   [[-98,96],[-82,96],[-90,108]]],
+    ['Keep Honor Guard', 'guard',    'Knight',   [[-58,20],[-44,20],[-50,32]]],
+  ];
+  for (const [n, role, asset, pts] of swStrollers) createNPC(n, role, asset, pts[0][0], pts[0][1], { patrol: pts });
+
+  const swKidsAndVendors = [
+    ['Little Timmy',     'child',    'Ranger',   -108, 42],
+    ['Young Sarah',      'child',    'Ranger',   -104, 38],
+    ['Orphan Billy',     'child',    'Merchant', -154, 48],
+    ['Little Pippa',     'child',    'Mage',     -158, 44],
+    ['Street Urchin Leo','child',    'Ranger',    -88, 92],
+    ['Playful Mia',      'child',    'Ranger',    -94, 98],
+    ['Fruit Seller Rose','vendor',   'Merchant',  -86, 102],
+    ['Cheese Monger Hal','vendor',   'Merchant',  -96, 102],
+    ['Armor Merchant Ed','vendor',   'Knight',    -48, 50],
+    ['Herb Vendor Wren', 'vendor',   'Mage',     -158, 94],
+  ];
+  for (const [n, role, asset, x, z] of swKidsAndVendors) {
+    const npc = createNPC(n, role, asset, x, z);
+    if (role === 'child') npc.scale = 0.56;
+  }
 }
 
 // =========================================================================
@@ -1158,30 +1243,57 @@ function moveWithCollision(ent, mx, mz, charR = 0.56) {
   return hit;
 }
 
+function lerpAngle(a, b, t) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * Math.min(1, t);
+}
+
 function followPath(entity, speed, sdt) {
   if (!entity.path || entity.pathIdx >= entity.path.length) return true;
-  const [tx, tz] = entity.path[entity.pathIdx];
+  const raw = entity.path[entity.pathIdx];
+  let tx = raw[0], tz = raw[1];
+  // Natural player pathing: apply persistent per-bot lateral lane offset on mid-path waypoints
+  if (entity.laneOffset && entity.pathIdx < entity.path.length - 1) {
+    const nxt = entity.path[entity.pathIdx + 1];
+    const sdx = nxt[0] - raw[0], sdz = nxt[1] - raw[1];
+    const sl = Math.hypot(sdx, sdz);
+    if (sl > 0.2) {
+      const ox = tx - (sdz / sl) * entity.laneOffset;
+      const oz = tz + (sdx / sl) * entity.laneOffset;
+      if (!isPointBlocked(ox, oz, 0.65) && getWaterMask(ox, oz) < 0.12) { tx = ox; tz = oz; }
+    }
+  }
   const dx = tx - entity.x, dz = tz - entity.z, d = Math.hypot(dx, dz);
-  if (d < 0.85) {
+  if (d < 1.05) {
     entity.pathIdx++;
     entity.stuckT = 0;
     return entity.pathIdx >= entity.path.length;
   }
-  const step = Math.min(d, speed * sdt);
+  const effSpd = speed * (entity.speedVar || 1.0) * (entity.mounted ? 1.58 : 1.0);
+  const step = Math.min(d, effSpd * sdt);
   const vx = (dx / d) * step, vz = (dz / d) * step;
   const ox = entity.x, oz = entity.z;
   const hit = moveWithCollision(entity, vx, vz, 0.56);
   const moved = Math.hypot(entity.x - ox, entity.z - oz);
 
-  if (moved > 0.01) {
-    entity.rot = Math.atan2(entity.x - ox, entity.z - oz);
-  } else {
-    entity.rot = Math.atan2(dx, dz);
+  const desiredYaw = moved > 0.01 ? Math.atan2(entity.x - ox, entity.z - oz) : Math.atan2(dx, dz);
+  entity.rot = lerpAngle(entity.rot || 0, desiredYaw, sdt * 11.0);
+
+  // Occasional playful WoW player jump while running!
+  if (entity.isBot && !entity.mounted && moved > 0.02) {
+    if (entity.hopY > 0 || entity.hopVel > 0) {
+      entity.hopY += entity.hopVel * sdt;
+      entity.hopVel -= 19.5 * sdt;
+      if (entity.hopY <= 0) { entity.hopY = 0; entity.hopVel = 0; }
+    } else if (Math.random() < 0.0035 * sdt * 60) {
+      entity.hopVel = 5.2 + Math.random() * 1.1;
+    }
   }
 
   if (hit && moved < step * 0.42) {
     entity.stuckT = (entity.stuckT || 0) + sdt;
-    // Slide tangentially around building corner and request fresh A* route if blocked
     const sign = (entity.id & 1) ? 1 : -1;
     moveWithCollision(entity, -vz * sign * 0.85, vx * sign * 0.85, 0.56);
     if (entity.stuckT > 0.55) {
@@ -1205,6 +1317,7 @@ function tryStartGryphonFlight(bot, destKey, afterState, afterGoal, afterX, afte
   if (Math.hypot(afterX - bot.x, afterZ - bot.z) < 88) return false;
   const start = getNearestFlightNode(bot.x, bot.z);
   if (!start || start.id === dest.id) return false;
+  bot.mounted = false;
   bot.flight = { startNode: start, destNode: dest, t: 0, dur: Math.max(4.5, Math.hypot(dest.x - start.x, dest.z - start.z) / 28), afterState, afterGoal, afterX, afterZ };
   bot.state = 'GO_FLIGHT'; bot.goalText = `Walking to ${start.name}`;
   setBotDestination(bot, start.x, start.z);
@@ -1212,6 +1325,7 @@ function tryStartGryphonFlight(bot, destKey, afterState, afterGoal, afterX, afte
 }
 
 function mountGryphon(bot) {
+  bot.mounted = false;
   bot.state = 'FLYING'; bot.goalText = `Flying to ${bot.flight.destNode.name}`;
   bot.flight.t = 0;
   bot.gryphon = createGryphonInstance(MODELS, 1.05);
@@ -1232,13 +1346,14 @@ function dismountGryphon(bot) {
 }
 
 function setupWildernessCampfire(leader, members) {
-  if (state.campfires.length >= 10) return false;
-  const cf = { id: campfireIdSeq++, x: leader.x, z: leader.z, life: 13.0, mesh: createCampfireInstance() };
+  if (state.campfires.length >= 16) return false;
+  const cf = { id: campfireIdSeq++, x: leader.x, z: leader.z, life: 15.0, mesh: createCampfireInstance() };
   cf.mesh.position.set(cf.x, getWalkHeight(cf.x, cf.z), cf.z);
   scene.add(cf.mesh);
   state.campfires.push(cf);
   if (Math.random() < 0.45) botSay(leader, 'Campfire up! Eat & drink!', 'Party');
   members.forEach((m, i) => {
+    m.mounted = false;
     const ang = (i / Math.max(1, members.length)) * Math.PI * 2;
     const [sx, sz] = clampWalkablePos(cf.x + Math.cos(ang) * 2.4, cf.z + Math.sin(ang) * 2.4, 0.65);
     m.state = 'CAMPING'; m.campfireId = cf.id; m.goalText = 'Resting by Campfire';
@@ -1264,21 +1379,67 @@ const SPAWN_SPOTS = [
   [-182,-264],[-174,-262],[-64,-266],[56,-268],
 ];
 
+const GUILDS = [
+  'Order of the Silver Hand', 'Stormwind Vanguard', 'Elwynn Explorers',
+  'Ironforge Brewery', 'Defias Hunters', 'Lions of Azeroth',
+  'Moonbrook Raiders', 'Knights of the Keep',
+];
+const PROFESSIONS = [
+  { id: 'herbalism',   name: 'Herbalism',     icon: '🌿' },
+  { id: 'mining',      name: 'Mining',        icon: '⛏️' },
+  { id: 'skinning',    name: 'Skinning',      icon: '🔪' },
+  { id: 'fishing',     name: 'Fishing',       icon: '🎣' },
+  { id: 'blacksmith',  name: 'Blacksmithing', icon: '⚒️' },
+  { id: 'alchemy',     name: 'Alchemy',       icon: '⚗️' },
+];
+const SW_SPOTS = SPAWN_SPOTS.slice(0, 16);
+const OUTSKIRTS_SPOTS = [
+  [130, 145], [190, 228], [-172, 182], [-222, 255],
+  [-82, -104], [95, -138], [-88, -242], [24, -252],
+  [54, 178], [164, 124], [-198, 284], [-24, 186],
+];
+
 function createBot(forceClass = null, spawnPos = null, saved = null) {
   const cls = forceClass ? CLASSES.find(c => c.name === forceClass) : (saved ? CLASSES.find(c => c.name === saved.cls) || CLASSES[0] : CLASSES[Math.floor(Math.random() * CLASSES.length)]);
   let name = saved ? saved.name : buildUniqueBotName(BOTS.length);
-  const lv = saved ? saved.lv : (1 + Math.floor(Math.random() * 18));
-  const sp = spawnPos || SPAWN_SPOTS[BOTS.length % SPAWN_SPOTS.length];
-  const [sx, sz] = clampWalkablePos(sp[0] + (Math.random() - 0.5) * 10, sp[1] + (Math.random() - 0.5) * 10, 0.65);
+  const idx = BOTS.length;
+  // ~35% Stormwind City Regulars (city ALWAYS bustling!), ~65% distributed across all 5 zones by level band!
+  const isCityRegular = (idx % 100) < 35;
+  const lv = saved ? saved.lv : (isCityRegular ? (1 + Math.floor(Math.random() * 18)) : (1 + Math.floor(((idx * 7) % 18))));
+  let sp = spawnPos;
+  if (!sp) {
+    if (isCityRegular) {
+      sp = SW_SPOTS[idx % SW_SPOTS.length];
+    } else if (lv <= 5) {
+      const elw = [[-10,192],[-16,188],[2,194],[66,100],[232,188],[-78,206],[130,145],[190,228],[54,178]];
+      sp = elw[idx % elw.length];
+    } else if (lv <= 10) {
+      const wf = [[-164,248],[-142,172],[-152,212],[-204,284],[-172,182],[-222,255],[-198,284]];
+      sp = wf[idx % wf.length];
+    } else if (lv <= 14) {
+      const dm = [[-28,-182],[-34,-172],[-22,-172],[-28,-112],[-112,-74],[-82,-104]];
+      sp = dm[idx % dm.length];
+    } else {
+      const lm = [[146,-104],[190,-192],[95,-138],[-182,-264],[-174,-262],[-64,-266],[56,-268],[-88,-242],[24,-252]];
+      sp = lm[idx % lm.length];
+    }
+  }
+  const [sx, sz] = clampWalkablePos(sp[0] + (Math.random() - 0.5) * 11, sp[1] + (Math.random() - 0.5) * 11, 0.65);
   const pal = PALETTE_BOT[cls.name] || PALETTE_BOT.Paladin;
+  const prof = PROFESSIONS[(idx * 3 + Math.floor(Math.random() * 2)) % PROFESSIONS.length];
+  const guild = Math.random() < 0.78 ? GUILDS[idx % GUILDS.length] : null;
 
   const bot = {
     id: botIdSeq++, isBot: true, name, cls: cls.name, asset: cls.asset, scale: 0.80,
-    icon: cls.icon, role: cls.role,
+    icon: cls.icon, role: cls.role, homeRole: isCityRegular ? 'city' : 'outskirts',
+    guild, prof,
     spell: cls.spell, critChance: cls.crit,
     lv, xp: saved ? saved.xp : 0, xpNext: Math.round(90 * Math.pow(1.32, lv - 1)),
     hp: cls.hp + (lv - 1) * 26, maxHp: cls.hp + (lv - 1) * 26,
     baseAtk: cls.atk + (lv - 1) * 5.2, speed: cls.speed,
+    speedVar: 0.86 + Math.random() * 0.28,
+    laneOffset: (Math.random() - 0.5) * 3.0,
+    hopY: 0, hopVel: 0, mounted: false,
     energy: 35 + Math.random() * 65, restedTimer: 0, swingCount: 0,
     kills: saved ? saved.kills : 0, questsDone: saved ? (saved.questsDone || 0) : 0,
     goldEarned: saved ? saved.goldEarned : 0,
@@ -1286,6 +1447,7 @@ function createBot(forceClass = null, spawnPos = null, saved = null) {
     state: 'IDLE', timer: 0.1 + Math.random() * 2.5, goalText: 'Exploring Eastern Kingdoms',
     path: [], pathIdx: 0, pendingDest: null, pathQueued: false, stuckT: 0,
     targetMonsterId: null, targetBuildingId: null, targetNpcId: null,
+    targetNodeId: null, fishSpot: null, craftStation: null, duelOppId: null,
     activeQuest: null, partyId: null, flight: null, gryphon: null,
     campfireId: null, atkCooldown: 0, sleepTick: 0, bubble: null, bubbleTimer: 0,
     rig: null, animState: 'idle', visible: false, renderTier: 0,
@@ -1312,29 +1474,54 @@ function leaveParty(bot) {
   bot.partyId = null;
 }
 
-function tryFormParty(leader, targetMonster) {
-  if (state.parties.length >= 28 || leader.partyId) return null;
+function tryFormParty(leader, targetMonster, isDungeon = false) {
+  if (state.parties.length >= 34 || leader.partyId) return null;
   const candidates = [];
-  for (let i = 0; i < BOTS.length && candidates.length < 8; i++) {
+  for (let i = 0; i < BOTS.length && candidates.length < 14; i++) {
     const b = BOTS[i];
     if (b.id !== leader.id && !b.partyId && (b.state === 'IDLE' || b.state === 'SOCIAL')) {
       const dx = b.x - leader.x, dz = b.z - leader.z;
-      if (dx * dx + dz * dz < 95 * 95) candidates.push(b);
+      if (dx * dx + dz * dz < 115 * 115) candidates.push(b);
     }
   }
-  if (candidates.length < 1) return null;
-  candidates.sort((a, b) => (b.role === 'support' || b.role === 'tank' ? 1 : 0) - (a.role === 'support' || a.role === 'tank' ? 1 : 0));
-  const picked = [leader, ...candidates.slice(0, 2)];
+  if (candidates.length < 2) return null;
+  // Prefer guildmates + balanced tank/healer roles!
+  candidates.sort((a, b) => {
+    const gA = (leader.guild && a.guild === leader.guild) ? 2 : 0;
+    const gB = (leader.guild && b.guild === leader.guild) ? 2 : 0;
+    const rA = (a.role === 'support' || a.role === 'tank') ? 1 : 0;
+    const rB = (b.role === 'support' || b.role === 'tank') ? 1 : 0;
+    return (gB + rB) - (gA + rA);
+  });
+  const count = Math.min(candidates.length, 2 + Math.floor(Math.random() * 3)); // 3-5 player party!
+  const picked = [leader, ...candidates.slice(0, count)];
   const colIdx = (partyIdSeq - 1) % PARTY_COLORS.length;
-  const party = { id: partyIdSeq++, color: PARTY_COLORS[colIdx], css: PARTY_CSS[colIdx], members: picked.map(b => b.id) };
+  const label = isDungeon ? 'Deadmines Dungeon Group' : targetMonster.name;
+  const party = { id: partyIdSeq++, color: PARTY_COLORS[colIdx], css: PARTY_CSS[colIdx], members: picked.map(b => b.id), goal: label };
   state.parties.push(party);
-  if (Math.random() < 0.25) pushChat('LFG', leader.name, `LF${picked.length - 1}M for ${targetMonster.name}!`);
+  if (Math.random() < 0.32) {
+    pushChat('LFG', leader.name, isDungeon ? `LFM Deadmines (${picked.length}/5) — meeting at Moonbrook!` : `LF${picked.length - 1}M for ${targetMonster.name}!`);
+  }
   picked.forEach((b, idx) => {
     b.partyId = party.id;
-    b.targetMonsterId = targetMonster.id;
-    if (idx > 0 && Math.random() < 0.18) botSay(b, 'Inv! Omw!', Math.random() < 0.25 ? 'Party' : null);
-    if (!tryStartGryphonFlight(b, targetMonster.flightKey, 'HUNT', `Party hunting ${targetMonster.name}`, targetMonster.x, targetMonster.z)) {
-      b.state = 'HUNT'; b.goalText = `Party hunting ${targetMonster.name}`; setBotDestination(b, targetMonster.x, targetMonster.z);
+    const formAng = (idx / picked.length) * Math.PI * 2;
+    const formR = idx === 0 ? 0 : 2.2;
+    if (isDungeon) {
+      b.state = 'DUNGEON_GROUP';
+      b.goalText = 'Staging for Deadmines';
+      b.timer = 9 + Math.random() * 5;
+      const [tx, tz] = clampWalkablePos(DUNGEON_MEETING_SPOT.x + Math.cos(formAng) * 3.0, DUNGEON_MEETING_SPOT.z + Math.sin(formAng) * 3.0, 0.7);
+      b.mounted = Math.hypot(tx - b.x, tz - b.z) > 40;
+      setBotDestination(b, tx, tz);
+    } else {
+      b.targetMonsterId = targetMonster.id;
+      if (idx > 0 && Math.random() < 0.22) botSay(b, 'Inv! Omw!', Math.random() < 0.22 ? 'Party' : null);
+      const [tx, tz] = clampWalkablePos(targetMonster.x + Math.cos(formAng) * formR, targetMonster.z + Math.sin(formAng) * formR, 0.65);
+      if (!tryStartGryphonFlight(b, targetMonster.flightKey, 'HUNT', `Party hunting ${targetMonster.name}`, tx, tz)) {
+        b.state = 'HUNT'; b.goalText = `Party hunting ${targetMonster.name}`;
+        b.mounted = Math.hypot(tx - b.x, tz - b.z) > 40;
+        setBotDestination(b, tx, tz);
+      }
     }
   });
   return party;
@@ -1357,7 +1544,9 @@ function giveBotXp(bot, xp) {
 function assignHunt(bot, monster) {
   bot.targetMonsterId = monster.id;
   if (!tryStartGryphonFlight(bot, monster.flightKey, 'HUNT', `Hunting ${monster.name}`, monster.x, monster.z)) {
-    bot.state = 'HUNT'; bot.goalText = `Hunting ${monster.name}`; setBotDestination(bot, monster.x, monster.z);
+    bot.state = 'HUNT'; bot.goalText = `Hunting ${monster.name}`;
+    bot.mounted = Math.hypot(monster.x - bot.x, monster.z - bot.z) > 40;
+    setBotDestination(bot, monster.x, monster.z);
   }
 }
 
@@ -1368,15 +1557,36 @@ function sendBotToInnSleep(bot) {
   const [tx, tz] = clampWalkablePos(inn.x + (Math.random() - 0.5) * 6.0, inn.z + 5.8, 0.7);
   if (!tryStartGryphonFlight(bot, inn.flightKey || 'stormwind', 'GO_SLEEP', `Heading to sleep at ${inn.name}`, tx, tz)) {
     bot.state = 'GO_SLEEP'; bot.goalText = `Heading to sleep at ${inn.name}`;
+    bot.mounted = Math.hypot(tx - bot.x, tz - bot.z) > 42;
     setBotDestination(bot, tx, tz);
   }
 }
 
+function tryStartDuel(bot) {
+  if (bot.partyId || bot.duelOppId) return false;
+  const arena = DUEL_ARENAS[Math.random() < 0.5 ? 0 : 1];
+  const opp = BOTS.find(o => o.id !== bot.id && !o.partyId && !o.duelOppId && (o.state === 'IDLE' || o.state === 'SOCIAL') && Math.hypot(o.x - bot.x, o.z - bot.z) < 95);
+  if (!opp) return false;
+  const [ax1, az1] = clampWalkablePos(arena.x - 2.6, arena.z, 0.65);
+  const [ax2, az2] = clampWalkablePos(arena.x + 2.6, arena.z, 0.65);
+  bot.duelOppId = opp.id; opp.duelOppId = bot.id;
+  bot.mounted = false; opp.mounted = false;
+  bot.state = 'DUEL'; opp.state = 'DUEL';
+  bot.goalText = `Dueling ${opp.name} at ${arena.name}`;
+  opp.goalText = `Dueling ${bot.name} at ${arena.name}`;
+  bot.timer = 7.5; opp.timer = 7.5;
+  setBotDestination(bot, ax1, az1);
+  setBotDestination(opp, ax2, az2);
+  if (Math.random() < 0.45) botSay(bot, `Duel me ${opp.name}!`, 'General');
+  return true;
+}
+
 let questNpcsCache = [];
 function pickNextGoal(bot) {
-  // 1. Need Sleep / Rest at an Inn when wounded OR low energy!
+  bot.mounted = false;
+  // 1. Need Sleep / Rest at an Inn or Party Campfire when wounded OR low energy!
   if (bot.hp < bot.maxHp * 0.42 || bot.energy < 22) {
-    if (bot.hp < bot.maxHp * 0.42 && bot.energy >= 28 && Math.random() < 0.35) {
+    if (bot.hp < bot.maxHp * 0.48 && bot.energy >= 24 && Math.random() < 0.48) {
       const party = state.parties.find(p => p.id === bot.partyId);
       const mems = party ? party.members.map(id => BOT_MAP.get(id)).filter(Boolean) : [bot];
       if (setupWildernessCampfire(bot, mems)) return;
@@ -1400,27 +1610,94 @@ function pickNextGoal(bot) {
       const [qx, qz] = clampWalkablePos(qg.x + (Math.random() - 0.5) * 3.0, qg.z + 2.0, 0.65);
       if (!tryStartGryphonFlight(bot, fnKey, 'TURNIN_QUEST', `Turning in [${bot.activeQuest.title}]`, qx, qz)) {
         bot.state = 'TURNIN_QUEST'; bot.goalText = `Turning in [${bot.activeQuest.title}]`;
+        bot.mounted = Math.hypot(qx - bot.x, qz - bot.z) > 40;
         setBotDestination(bot, qx, qz);
       }
       return;
     }
   }
 
-  // 4. Continue Active Quest Hunt!
+  const r = Math.random();
+
+  // 4. Stormwind City Regulars (~35% of realm): Craft at Anvils/Alchemy, Fish in Harbor/Canals, Duel at Gate, Shop & Stroll!
+  if (bot.homeRole === 'city' && r < 0.72) {
+    leaveParty(bot);
+    if ((bot.prof.id === 'blacksmith' || bot.prof.id === 'alchemy') && Math.random() < 0.36) {
+      const pool = CRAFT_STATIONS.filter(c => c.type === bot.prof.id && c.id.startsWith('sw_'));
+      const st = pool[Math.floor(Math.random() * pool.length)] || CRAFT_STATIONS[0];
+      const [cx, cz] = clampWalkablePos(st.x + (Math.random() - 0.5) * 2.2, st.z + 1.8, 0.6);
+      bot.craftStation = st;
+      bot.state = 'CRAFT'; bot.timer = 4.2 + Math.random() * 2.5;
+      bot.goalText = `Crafting at ${st.label}`;
+      setBotDestination(bot, cx, cz);
+      return;
+    }
+    if (bot.prof.id === 'fishing' && Math.random() < 0.32) {
+      const swFish = FISHING_SPOTS.slice(0, 4);
+      const fs = swFish[Math.floor(Math.random() * swFish.length)];
+      const [fx, fz] = clampWalkablePos(fs.x + (Math.random() - 0.5) * 2.0, fs.z + (Math.random() - 0.5) * 2.0, 0.6);
+      bot.fishSpot = fs;
+      bot.state = 'FISH'; bot.timer = 7.5 + Math.random() * 5.0;
+      bot.goalText = `Fishing at ${fs.name}`;
+      setBotDestination(bot, fx, fz);
+      return;
+    }
+    if (Math.random() < 0.04 && tryStartDuel(bot)) return;
+    // Bustling Stormwind Avenue / Trade / Cathedral / Park / Mage / Dwarven Stroll
+    bot.state = 'SOCIAL';
+    const sp = SW_SPOTS[Math.floor(Math.random() * SW_SPOTS.length)];
+    const [tx, tz] = clampWalkablePos(sp[0] + (Math.random() - 0.5) * 9, sp[1] + (Math.random() - 0.5) * 9, 0.65);
+    bot.goalText = 'Strolling Stormwind City';
+    setBotDestination(bot, tx, tz);
+    bot.timer = 1.8 + Math.random() * 3.2;
+    return;
+  }
+
+  // 5. Continue Active Quest Hunt!
   if (bot.activeQuest) {
     const qm = MONSTERS.filter(m => m.respawn <= 0 && m.kind === bot.activeQuest.targetKind);
     if (qm.length) {
       const target = qm[Math.floor(Math.random() * qm.length)];
-      if (!bot.partyId && Math.random() < 0.25 && tryFormParty(bot, target)) return;
+      if (!bot.partyId && Math.random() < 0.34 && tryFormParty(bot, target)) return;
       assignHunt(bot, target);
       return;
     }
   }
 
-  // 5. Pick up a New Quest from a Quest Giver NPC ('!')!
-  const r = Math.random();
-  if (!bot.activeQuest && r < 0.36 && questNpcsCache.length) {
-    // Pick a nearby Quest Giver cleanly
+  // 6. Professions in the Wilderness: Herbalism, Mining, Fishing, or Duels / Deadmines Dungeon Group!
+  if (r < 0.20) {
+    if ((bot.prof.id === 'herbalism' || bot.prof.id === 'mining') && gatherSys) {
+      const avail = gatherSys.nodes.filter(n => n.respawn <= 0 && n.type === bot.prof.id);
+      if (avail.length) {
+        let best = avail[Math.floor(Math.random() * avail.length)];
+        for (let k = 0; k < 4; k++) {
+          const c = avail[Math.floor(Math.random() * avail.length)];
+          if ((c.x - bot.x) ** 2 + (c.z - bot.z) ** 2 < (best.x - bot.x) ** 2 + (best.z - bot.z) ** 2) best = c;
+        }
+        bot.targetNodeId = best.id;
+        bot.state = 'GATHER'; bot.timer = 2.6;
+        bot.goalText = `Gathering ${best.name}`;
+        bot.mounted = Math.hypot(best.x - bot.x, best.z - bot.z) > 40;
+        setBotDestination(bot, best.x, best.z);
+        return;
+      }
+    }
+    if (bot.prof.id === 'fishing') {
+      const fs = FISHING_SPOTS[Math.floor(Math.random() * FISHING_SPOTS.length)];
+      const [fx, fz] = clampWalkablePos(fs.x + (Math.random() - 0.5) * 2.0, fs.z + (Math.random() - 0.5) * 2.0, 0.6);
+      bot.fishSpot = fs;
+      bot.state = 'FISH'; bot.timer = 8.0 + Math.random() * 5.0;
+      bot.goalText = `Fishing at ${fs.name}`;
+      bot.mounted = Math.hypot(fx - bot.x, fz - bot.z) > 40;
+      setBotDestination(bot, fx, fz);
+      return;
+    }
+    if (Math.random() < 0.14 && tryStartDuel(bot)) return;
+    if (bot.lv >= 6 && bot.lv <= 13 && !bot.partyId && Math.random() < 0.12 && tryFormParty(bot, null, true)) return;
+  }
+
+  // 7. Pick up a New Quest from a Quest Giver NPC ('!')!
+  if (!bot.activeQuest && r < 0.44 && questNpcsCache.length) {
     let best = questNpcsCache[Math.floor(Math.random() * questNpcsCache.length)];
     let bestD2 = (best.x - bot.x) ** 2 + (best.z - bot.z) ** 2;
     for (let k = 0; k < 4; k++) {
@@ -1433,47 +1710,41 @@ function pickNextGoal(bot) {
     const [qx, qz] = clampWalkablePos(best.x + (Math.random() - 0.5) * 3.0, best.z + 2.0, 0.65);
     if (!tryStartGryphonFlight(bot, fnKey, 'GO_QUEST', `Taking quest from ${best.name}`, qx, qz)) {
       bot.state = 'GO_QUEST'; bot.goalText = `Taking quest from ${best.name}`;
+      bot.mounted = Math.hypot(qx - bot.x, qz - bot.z) > 40;
       setBotDestination(bot, qx, qz);
     }
     return;
   }
 
-  // 6. Direct Wilderness Hunt / Party Expedition across all 5 zones!
-  if (r < 0.68) {
+  // 8. Level-Banded Wilderness Hunt / Party Expedition across ALL outskirts & 5 zones!
+  if (r < 0.80) {
     const alive = MONSTERS.filter(m => m.respawn <= 0 && !m.boss);
     if (alive.length) {
-      // Bias slightly toward nearby zone enemies so crowds feel natural
       let target = alive[Math.floor(Math.random() * alive.length)];
-      for (let k = 0; k < 3; k++) {
+      let bestScore = Infinity;
+      for (let k = 0; k < 6; k++) {
         const cand = alive[Math.floor(Math.random() * alive.length)];
-        if ((cand.x - bot.x) ** 2 + (cand.z - bot.z) ** 2 < (target.x - bot.x) ** 2 + (target.z - bot.z) ** 2) target = cand;
+        const lvDiff = Math.abs((cand.lv || 5) - bot.lv);
+        const dist = Math.hypot(cand.x - bot.x, cand.z - bot.z);
+        const score = lvDiff * 24 + dist;
+        if (score < bestScore) { bestScore = score; target = cand; }
       }
-      if (!bot.partyId && Math.random() < 0.28 && tryFormParty(bot, target)) return;
+      if (!bot.partyId && Math.random() < 0.36 && tryFormParty(bot, target)) return;
       assignHunt(bot, target);
       return;
     }
   }
 
-  // 7. Bustling Town Social / Trade District / Plazas / Strolling Streets!
+  // 9. Road Travel, Outskirts Camps & Town Socializing!
   leaveParty(bot);
   bot.state = 'SOCIAL';
-  // Prefer walking within current hub or strolling down Stormwind avenues so cities stay packed & lively!
-  let sp;
-  if (Math.random() < 0.65) {
-    let bestSp = SPAWN_SPOTS[0], bestD2 = Infinity;
-    for (let k = 0; k < 6; k++) {
-      const cand = SPAWN_SPOTS[Math.floor(Math.random() * SPAWN_SPOTS.length)];
-      const d2 = (cand[0] - bot.x) ** 2 + (cand[1] - bot.z) ** 2;
-      if (d2 > 64 && d2 < bestD2) { bestD2 = d2; bestSp = cand; }
-    }
-    sp = bestSp;
-  } else {
-    sp = SPAWN_SPOTS[Math.floor(Math.random() * SPAWN_SPOTS.length)];
-  }
+  const pool = Math.random() < 0.45 ? OUTSKIRTS_SPOTS : SPAWN_SPOTS;
+  const sp = pool[Math.floor(Math.random() * pool.length)];
   const [tx, tz] = clampWalkablePos(sp[0] + (Math.random() - 0.5) * 9, sp[1] + (Math.random() - 0.5) * 9, 0.65);
+  bot.mounted = Math.hypot(tx - bot.x, tz - bot.z) > 38;
+  bot.goalText = bot.mounted ? 'Riding along the King\'s Road' : 'Exploring the Outskirts';
   setBotDestination(bot, tx, tz);
   bot.timer = 1.6 + Math.random() * 3.0;
-  bot.goalText = 'Strolling ' + getZoneNameAt(tx, tz);
 }
 
 function saveGame() {
@@ -1737,9 +2008,11 @@ function updateVisibilityAndShadows() {
     if (rig) {
       ent.visible = true;
       ent.renderTier = 1;
-      rig.root.position.set(ent.x, ent.y, ent.z);
+      const yOff = (ent.mounted ? 0.88 : 0) + (ent.hopY || 0);
+      rig.root.position.set(ent.x, ent.y + yOff, ent.z);
       rig.root.rotation.y = ent.rot;
-      rig.play(ent.animState || 'idle');
+      rig.root.scale.setScalar(ent.scale || 0.80);
+      rig.play(ent.mounted ? 'sit' : (ent.animState || 'idle'));
       if (ent.gryphon) ent.gryphon.visible = true;
       if (ent.marker) ent.marker.visible = true;
       visRig++;
@@ -1769,11 +2042,13 @@ function updateVisibilityAndShadows() {
     if (instWeapon.instanceColor) instWeapon.instanceColor.needsUpdate = true;
   }
 
-  // Update Pooled Party Rings under closest visible party members
-  let ringUsed = 0;
-  for (let i = 0; i < tier1List.length && ringUsed < PARTY_RING_POOL.length; i++) {
-    const ent = tier1List[i];
-    if (ent.isBot && ent.partyId && ent.state !== 'FLYING') {
+  // Update Pooled Party Rings, Horse Mounts & Fishing Rods/Bobbers under closest visible heroes!
+  let ringUsed = 0, mountUsed = 0, rodUsed = 0, bobUsed = 0;
+  const visBots = [...tier1List, ...tier2List.slice(0, 60)];
+  for (let i = 0; i < visBots.length; i++) {
+    const ent = visBots[i];
+    if (!ent.isBot || ent.state === 'FLYING') continue;
+    if (ent.partyId && ringUsed < PARTY_RING_POOL.length) {
       const p = state.parties.find(pt => pt.id === ent.partyId);
       if (p) {
         const rm = PARTY_RING_POOL[ringUsed++];
@@ -1782,8 +2057,35 @@ function updateVisibilityAndShadows() {
         rm.material.color.setHex(p.color);
       }
     }
+    if (ent.mounted && mountUsed < MOUNT_POOL.length && ent.renderTier === 1) {
+      const hm = MOUNT_POOL[mountUsed++];
+      hm.visible = true;
+      hm.position.set(ent.x, ent.y, ent.z);
+      hm.rotation.y = ent.rot;
+    }
+    if (ent.state === 'FISH' && ent.fishSpot && (!ent.path || ent.pathIdx >= ent.path.length)) {
+      if (rodUsed < ROD_POOL.length && ent.renderTier === 1) {
+        const rm = ROD_POOL[rodUsed++];
+        rm.visible = true;
+        rm.position.set(ent.x + Math.sin(ent.rot) * 0.35, ent.y + 1.15, ent.z + Math.cos(ent.rot) * 0.35);
+        rm.rotation.set(0.32, ent.rot + Math.PI, 0);
+      }
+      if (gatherSys && bobUsed < gatherSys.bobberPool.length) {
+        const bp = gatherSys.bobberPool[bobUsed++];
+        bp.grp.visible = true;
+        const bobY = WATER_Y + 0.06 + Math.sin(simClock * 4.5 + ent.id) * 0.05;
+        bp.grp.position.set(ent.fishSpot.wx, bobY, ent.fishSpot.wz);
+        const s = 0.85 + Math.sin(simClock * 3.0 + ent.id) * 0.25;
+        bp.ring.scale.set(s, 1, s);
+      }
+    }
   }
   for (let i = ringUsed; i < PARTY_RING_POOL.length; i++) PARTY_RING_POOL[i].visible = false;
+  for (let i = mountUsed; i < MOUNT_POOL.length; i++) MOUNT_POOL[i].visible = false;
+  for (let i = rodUsed; i < ROD_POOL.length; i++) ROD_POOL[i].visible = false;
+  if (gatherSys) {
+    for (let i = bobUsed; i < gatherSys.bobberPool.length; i++) gatherSys.bobberPool[i].grp.visible = false;
+  }
 
   // 3. Frustum & Distance Cull Monsters (cap visible monsters to keep skinning fast!)
   const monCands = [];
@@ -1831,10 +2133,11 @@ function updateVisibilityAndShadows() {
 // 9. MAIN SIMULATION LOOP (300 PLAYERS + 100 NPCs + O(1) SPATIAL SEPARATION!)
 // =========================================================================
 let waterSys = null, grassSys = null, particleSys = null, dayNight = null, updateStreetLightsRef = null;
+let gatherSys = null, critterSys = null, weatherSys = null, minimapSys = null, audioSys = null;
 let perchedGryphonsRef = [], cloudsRef = [];
-let passiveTick = 0, autoSaveTick = 0, simClock = 0, frameCount = 0;
+let passiveTick = 0, autoSaveTick = 0, minimapTick = 0, simClock = 0, frameCount = 0;
 
-// O(N) Spatial Hash Grid for smooth 300-player soft separation (eliminates O(N^2)!)
+// O(N) Spatial Hash Grid for smooth 380-player soft separation (eliminates O(N^2)!)
 const SEP_CELL = 4.0;
 const sepGrid = new Map();
 
@@ -1846,7 +2149,7 @@ function updateSimulation(dt) {
   // Process up to 10 queued A* routes per frame (zero stutter!)
   processPathQueue(10);
 
-  // Update ONLY active pooled SkinnedMesh animation mixers (max 44, NOT 400!)
+  // Update ONLY active pooled SkinnedMesh animation mixers (max 44, NOT 500!)
   for (let i = 0; i < ALL_POOLED_RIGS.length; i++) {
     const r = ALL_POOLED_RIGS[i];
     if (r.owner) r.mixer.update(sdt);
@@ -1871,6 +2174,23 @@ function updateSimulation(dt) {
   if (horizonSys && horizonSys.seaUniforms) horizonSys.seaUniforms.uTime.value = simClock;
   if (waterSys) waterSys.waterUniforms.uTime.value = simClock;
   if (grassSys) grassSys.grassUniforms.uTime.value = simClock;
+  if (critterSys) critterSys.update(sdt, simClock, camera.position);
+  if (weatherSys) weatherSys.update(dt, camera.position, state.highGfx);
+  if (audioSys) audioSys.update(dt, camera.position, state.timeOfDay < 0.22 || state.timeOfDay > 0.84);
+  if (gatherSys) {
+    for (let i = 0; i < gatherSys.nodes.length; i++) {
+      const gn = gatherSys.nodes[i];
+      if (gn.respawn > 0) {
+        gn.respawn -= sdt;
+        if (gn.respawn <= 0) { gn.respawn = 0; gn.mesh.visible = true; }
+      }
+    }
+  }
+  minimapTick += dt;
+  if (minimapSys && minimapTick >= 0.28) {
+    minimapTick = 0;
+    minimapSys.draw(BOTS, NPCS, state.parties, state.camMode === 'fpv' && state.focusTarget ? state.focusTarget.ref : controls.target);
+  }
   if (particleSys) particleSys.updateParticles(sdt);
   if (state.festivalTimer > 0) { state.festivalTimer = Math.max(0, state.festivalTimer - dt); updateFestivalUI(); }
 
@@ -1973,21 +2293,41 @@ function updateSimulation(dt) {
           n.rot = Math.atan2(dx, dz);
         }
       }
-    } else if (n.role === 'villager' || n.role === 'farmer') {
+    } else if ((n.role === 'villager' || n.role === 'vendor') && n.patrolPts) {
+      const [px, pz] = n.patrolPts[n.patrolIdx];
+      const dx = px - n.x, dz = pz - n.z, d = Math.hypot(dx, dz);
+      if (d < 1.1) {
+        n.timer -= sdt;
+        if (n.timer <= 0) { n.patrolIdx = (n.patrolIdx + 1) % n.patrolPts.length; n.timer = 1.6 + Math.random() * 2.8; }
+      } else {
+        nAnim = 'walk';
+        const st = Math.min(d, 2.3 * sdt);
+        const ox = n.x, oz = n.z;
+        const hit = moveWithCollision(n, (dx / d) * st, (dz / d) * st, 0.56);
+        if (hit && Math.hypot(n.x - ox, n.z - oz) < st * 0.35) {
+          n.stuckT = (n.stuckT || 0) + sdt;
+          moveWithCollision(n, -(dz / d) * st * 0.9, (dx / d) * st * 0.9, 0.56);
+          if (n.stuckT > 1.2) { n.stuckT = 0; n.patrolIdx = (n.patrolIdx + 1) % n.patrolPts.length; }
+        } else n.stuckT = 0;
+        n.rot = lerpAngle(n.rot || 0, Math.atan2(dx, dz), sdt * 8);
+      }
+    } else if (n.role === 'villager' || n.role === 'farmer' || n.role === 'child') {
       n.timer -= sdt;
+      const isChild = n.role === 'child';
       if (n.timer <= 0) {
-        n.timer = 3.0 + Math.random() * 4.5;
-        const [tx, tz] = clampWalkablePos(n.homeX + (Math.random() - 0.5) * 9.0, n.homeZ + (Math.random() - 0.5) * 9.0, 0.65);
+        n.timer = isChild ? (1.4 + Math.random() * 2.2) : (3.0 + Math.random() * 4.5);
+        const span = isChild ? 13.0 : 9.0;
+        const [tx, tz] = clampWalkablePos(n.homeX + (Math.random() - 0.5) * span, n.homeZ + (Math.random() - 0.5) * span, 0.65);
         n.walkX = tx; n.walkZ = tz;
       }
       if (n.walkX !== undefined) {
         const dx = n.walkX - n.x, dz = n.walkZ - n.z, d = Math.hypot(dx, dz);
         if (d > 0.7) {
-          nAnim = 'walk';
-          const st = Math.min(d, 2.1 * sdt);
+          nAnim = isChild ? 'run' : 'walk';
+          const st = Math.min(d, (isChild ? 3.8 : 2.1) * sdt);
           const hit = moveWithCollision(n, (dx / d) * st, (dz / d) * st, 0.56);
-          n.rot = Math.atan2(dx, dz);
-          if (hit) n.timer = Math.min(n.timer, 0.4);
+          n.rot = lerpAngle(n.rot || 0, Math.atan2(dx, dz), sdt * 9);
+          if (hit) n.timer = Math.min(n.timer, 0.35);
         }
       }
     } else if (n.role === 'quest' || n.role === 'innkeeper') {
@@ -2102,18 +2442,117 @@ function updateSimulation(dt) {
           bot.energy = Math.min(100, bot.energy + 12 * sdt);
         }
       }
+    } else if (bot.state === 'GATHER') {
+      const gn = gatherSys ? gatherSys.nodes.find(n => n.id === bot.targetNodeId) : null;
+      if (!gn || gn.respawn > 0) { bot.targetNodeId = null; pickNextGoal(bot); }
+      else if (!followPath(bot, bot.speed, sdt)) { animState = 'run'; }
+      else {
+        bot.mounted = false;
+        animState = 'cast';
+        bot.rot = lerpAngle(bot.rot || 0, Math.atan2(gn.x - bot.x, gn.z - bot.z), sdt * 8);
+        bot.timer -= sdt;
+        if (bot.timer <= 0) {
+          gn.respawn = 28; gn.mesh.visible = false;
+          bot.targetNodeId = null;
+          addGold(6 + Math.floor(bot.lv * 0.8), (bot.visible && bot.renderTier === 1) ? bot.x : undefined, bot.y + 2.6, bot.z, `${bot.prof.icon} [${gn.item}]`);
+          giveBotXp(bot, 18);
+          if (Math.random() < 0.08) pushChat('Loot', bot.name, '', `gathered <span style="color:#4ade80;font-weight:700;">[${gn.item}]</span>!`);
+          pickNextGoal(bot);
+        }
+      }
+    } else if (bot.state === 'FISH') {
+      const fs = bot.fishSpot;
+      if (!fs) { pickNextGoal(bot); }
+      else if (!followPath(bot, bot.speed * 0.9, sdt)) { animState = 'walk'; }
+      else {
+        bot.mounted = false;
+        animState = 'idle';
+        bot.rot = lerpAngle(bot.rot || 0, Math.atan2(fs.wx - bot.x, fs.wz - bot.z), sdt * 8);
+        bot.timer -= sdt;
+        if (bot.timer <= 0) {
+          const fishes = ['Raw Brilliant Smallfish', 'Stormwind Trout', 'Loch Frenzy', 'Longjaw Mud Snapper'];
+          const catchName = fishes[Math.floor(Math.random() * fishes.length)];
+          addGold(7, (bot.visible && bot.renderTier === 1) ? bot.x : undefined, bot.y + 2.7, bot.z, `🎣 [${catchName}]`);
+          giveBotXp(bot, 15);
+          if (Math.random() < 0.07) botSay(bot, `Caught [${catchName}]!`, Math.random() < 0.35 ? 'General' : null);
+          bot.fishSpot = null;
+          pickNextGoal(bot);
+        }
+      }
+    } else if (bot.state === 'CRAFT') {
+      const st = bot.craftStation;
+      if (!st) { pickNextGoal(bot); }
+      else if (!followPath(bot, bot.speed * 0.85, sdt)) { animState = 'walk'; }
+      else {
+        bot.mounted = false;
+        animState = st.type === 'blacksmith' ? 'attack' : 'cast';
+        bot.rot = lerpAngle(bot.rot || 0, Math.atan2(st.x - bot.x, st.z - bot.z), sdt * 8);
+        bot.timer -= sdt;
+        if (bot.timer <= 0) {
+          const item = st.items[Math.floor(Math.random() * st.items.length)];
+          addGold(12 + Math.floor(bot.lv * 1.2), (bot.visible && bot.renderTier === 1) ? bot.x : undefined, bot.y + 2.8, bot.z, `${bot.prof.icon} [${item}]`);
+          giveBotXp(bot, 22);
+          if (Math.random() < 0.14) pushChat('Trade', bot.name, '', `crafted <span style="color:#60a5fa;font-weight:700;">[${item}]</span>!`);
+          bot.craftStation = null;
+          pickNextGoal(bot);
+        }
+      }
+    } else if (bot.state === 'SKIN') {
+      bot.mounted = false;
+      animState = 'sit';
+      bot.timer -= sdt;
+      if (bot.timer <= 0) {
+        addGold(5, (bot.visible && bot.renderTier === 1) ? bot.x : undefined, bot.y + 2.5, bot.z, '🔪 [Light Leather]');
+        pickNextGoal(bot);
+      }
+    } else if (bot.state === 'DUEL') {
+      const opp = BOT_MAP.get(bot.duelOppId);
+      if (!opp || opp.state !== 'DUEL') { bot.duelOppId = null; pickNextGoal(bot); }
+      else if (!followPath(bot, bot.speed * 1.05, sdt)) { animState = 'run'; }
+      else {
+        bot.rot = lerpAngle(bot.rot || 0, Math.atan2(opp.x - bot.x, opp.z - bot.z), sdt * 10);
+        animState = (bot.cls === 'Mage' || bot.cls === 'Priest' || bot.cls === 'Hunter') ? 'cast' : 'attack';
+        bot.timer -= sdt;
+        if (bot.atkCooldown <= 0 && bot.visible && bot.renderTier === 1) {
+          bot.atkCooldown = 0.9;
+          spawnProjectile(bot.x, bot.y + 1.3, bot.z, opp.x, opp.y + 1.2, opp.z, bot.cls === 'Mage' ? 'fire' : 'crit');
+        }
+        if (bot.timer <= 0) {
+          const won = bot.id < opp.id ? Math.random() < 0.52 : false;
+          if (won) {
+            if (bot.visible) spawnPopup(bot.x, bot.y + 3.0, bot.z, '🏆 DUEL WON!', '#fde047', true);
+            if (Math.random() < 0.35) botSay(bot, `GG ${opp.name}! Nice duel!`, 'General');
+            giveBotXp(bot, 24);
+          }
+          bot.duelOppId = null; opp.duelOppId = null;
+          pickNextGoal(bot);
+        }
+      }
+    } else if (bot.state === 'DUNGEON_GROUP') {
+      if (!followPath(bot, bot.speed * 1.05, sdt)) { animState = 'run'; }
+      else {
+        bot.mounted = false;
+        animState = Math.sin(simClock * 2 + bot.id) > 0.7 ? 'cheer' : 'idle';
+        bot.timer -= sdt;
+        if (bot.timer <= 0) {
+          const dm = MONSTERS.find(m => m.respawn <= 0 && !m.boss && Math.hypot(m.x + 204, m.z - 288) < 95);
+          if (dm) assignHunt(bot, dm);
+          else pickNextGoal(bot);
+        }
+      }
     } else if (bot.state === 'IDLE') {
       bot.timer -= sdt; if (bot.timer <= 0) pickNextGoal(bot);
     } else if (bot.state === 'SOCIAL') {
       const arrived = followPath(bot, bot.speed * 0.82, sdt);
       if (!arrived) animState = 'walk';
       else {
+        bot.mounted = false;
         bot.timer -= sdt;
         if (Math.random() < 0.00035 * state.simSpeed) {
           const lines = [
             'Anyone flying to Ironforge?', 'Taking quests at Goldshire!', 'Menethil ship leaving soon!',
             'Heading to sleep at Lion\'s Pride Inn!', 'LFG Wetlands Dragonmaw Orcs!', 'Stormwind Trade District is packed!!',
-            'WTS Wool Cloth 2g!', 'Need Tank for Deadmines!', 'Check out the snow in Dun Morogh!'
+            'WTS Wool Cloth 2g!', 'LFM Deadmines — meeting at Moonbrook!', 'Anyone wanna duel outside Goldshire?'
           ];
           botSay(bot, lines[Math.floor(Math.random() * lines.length)], Math.random() < 0.20 ? 'Trade' : null);
         }
@@ -2141,6 +2580,7 @@ function updateSimulation(dt) {
         if (!bot.path || bot.pathIdx >= bot.path.length) setBotDestination(bot, m.x, m.z);
         followPath(bot, bot.speed * 1.12, sdt);
       } else {
+        bot.mounted = false;
         bot.rot = Math.atan2(mdx, mdz);
         m.rot = Math.atan2(-mdx, -mdz);
         animState = (bot.cls === 'Mage' || bot.cls === 'Priest' || bot.cls === 'Hunter') ? 'cast' : 'attack';
@@ -2216,7 +2656,12 @@ function updateSimulation(dt) {
               pushChat('World', 'Victory', `${bot.name} & party defeated ${m.name}!`);
               botSay(bot, `${m.name.toUpperCase()} DOWN!! GG!!`, 'Party');
             }
-            pickNextGoal(bot);
+            // Skinning profession: kneel & skin slain beasts!
+            if (bot.prof.id === 'skinning' && (m.kind === 'wolf' || m.kind === 'boar' || m.kind === 'bear' || m.kind === 'croc') && Math.random() < 0.55) {
+              bot.state = 'SKIN'; bot.timer = 1.8; bot.goalText = `Skinning ${m.name}`;
+            } else {
+              pickNextGoal(bot);
+            }
           }
         }
       }
@@ -2366,12 +2811,18 @@ function drawOverlay() {
         const p = project3D(bot.x, bot.y + 2.35, bot.z);
         if (!p || p.y < 78 || p.y > h - 72) continue;
         const party = bot.partyId ? state.parties.find(pt => pt.id === bot.partyId) : null;
-        const sleepTag = bot.state === 'SLEEPING' ? ' 💤' : (bot.activeQuest ? ' ❗' : '');
-        const lbl = `${bot.name} [${bot.lv}]${sleepTag}`;
+        const stTag = bot.state === 'SLEEPING' ? ' 💤' : bot.state === 'FISH' ? ' 🎣' : bot.state === 'CRAFT' ? ' ⚒️' : bot.state === 'DUEL' ? ' ⚔️' : (bot.activeQuest ? ' ❗' : '');
+        const lbl = `${party ? '[P] ' : ''}${bot.name} [${bot.lv}]${stTag}`;
         ctx2d.font = '700 9.5px -apple-system,sans-serif';
         ctx2d.fillStyle = 'rgba(0,0,0,0.72)'; ctx2d.fillText(lbl, p.x + 1, p.y + 1);
         ctx2d.fillStyle = party ? party.css : (bot.state === 'SLEEPING' ? '#93c5fd' : '#f8fafc');
         ctx2d.fillText(lbl, p.x, p.y);
+        if (bot.guild && bot.renderTier === 1) {
+          ctx2d.font = '600 8px -apple-system,sans-serif';
+          const glbl = `<${bot.guild}>`;
+          ctx2d.fillStyle = 'rgba(0,0,0,0.68)'; ctx2d.fillText(glbl, p.x + 1, p.y + 10);
+          ctx2d.fillStyle = '#cbd5e1'; ctx2d.fillText(glbl, p.x, p.y + 9);
+        }
         if (bot.hp < bot.maxHp * 0.96) {
           ctx2d.fillStyle = 'rgba(0,0,0,0.6)'; ctx2d.fillRect(p.x - 16, p.y + 4, 32, 4);
           ctx2d.fillStyle = '#4ade80'; ctx2d.fillRect(p.x - 15, p.y + 5, 30 * (bot.hp / bot.maxHp), 2);
@@ -2637,11 +3088,13 @@ function refreshInspector() {
     const isThisFpv = state.camMode === 'fpv' && state.focusTarget?.ref === b;
     const isThis3rd = state.camMode === 'third' && state.focusTarget?.ref === b;
     badge.textContent = b.icon; name.textContent = b.name;
-    sub.textContent = `Lv.${b.lv} ${b.cls} · ${getZoneNameAt(b.x, b.z)} · ${b.kills} kills · ${b.questsDone} quests`;
+    const gTxt = b.guild ? ` · <${b.guild}>` : '';
+    const pTxt = b.prof ? ` · ${b.prof.icon} ${b.prof.name}` : '';
+    sub.textContent = `Lv.${b.lv} ${b.cls}${gTxt}${pTxt}`;
     const qLine = b.activeQuest ? `<div style="color:#fde047;">❗ Quest: ${b.activeQuest.title} (${b.activeQuest.kills}/${b.activeQuest.need})</div>` : '';
     const restLine = b.restedTimer > 0 ? `<div style="color:#93c5fd;">✨ Rested Buff (+50% XP, +20% ATK · ${Math.ceil(b.restedTimer)}s)</div>` : '';
     body.innerHTML = `
-      <div>Status: <strong style="color:#fde68a;">${b.goalText}</strong></div>
+      <div>Status: <strong style="color:#fde68a;">${b.goalText}</strong> · <span style="color:#94a3b8;">${getZoneNameAt(b.x, b.z)}</span></div>
       ${qLine}${restLine}
       <div>HP: ${Math.round(b.hp)}/${b.maxHp} · Energy: ${Math.round(b.energy)}% · ATK: ${Math.round(b.baseAtk + (getBuilding('blacksmith').lv - 1) * 6)}</div>
       <div style="height:6px;background:rgba(255,255,255,0.12);border-radius:999px;overflow:hidden;"><div style="width:${(b.hp/b.maxHp)*100}%;height:100%;background:#4ade80;"></div></div>
@@ -2737,6 +3190,23 @@ function renderDrawer() {
       const n = NPC_MAP.get(Number(btn.dataset.npc));
       if (n) { enterFirstPerson('npc', n); closeDrawer(); }
     });
+  } else if (state.activeDrawerTab === 'parties') {
+    t.textContent = `🛡️ Active Adventuring Parties (${state.parties.length})`;
+    if (!state.parties.length) {
+      body.innerHTML = `<div class="list-card"><div><strong>No parties formed yet</strong><div style="font-size:11px;color:#94a3b8;">Heroes group up automatically for quests, hunts & Deadmines!</div></div></div>`;
+    } else {
+      body.innerHTML = state.parties.map(p => {
+        const mems = p.members.map(id => BOT_MAP.get(id)).filter(Boolean);
+        const lead = mems[0];
+        if (!lead) return '';
+        const names = mems.map(m => `${m.icon}${m.name}`).join(', ');
+        return `<div class="list-card" style="border-left:3px solid ${p.css};"><div><strong style="color:${p.css};">Party #${p.id} (${mems.length} Players)</strong> <span style="font-size:11px;color:#fde68a;">· ${p.goal || 'Hunting'}</span><div style="font-size:11px;color:#cbd5e1;">${names}</div><div style="font-size:10px;color:#94a3b8;">${getZoneNameAt(lead.x, lead.z)}</div></div><button class="act-btn" data-pbot="${lead.id}">🎥 Follow</button></div>`;
+      }).join('');
+      body.querySelectorAll('[data-pbot]').forEach(btn => btn.onclick = () => {
+        const b = BOT_MAP.get(Number(btn.dataset.pbot));
+        if (b) { enterThirdPerson('bot', b); closeDrawer(); }
+      });
+    }
   } else if (state.activeDrawerTab === 'chat') {
     t.textContent = '💬 Realm Chat & Quest Log';
     body.innerHTML = state.chat.slice().reverse().map(c =>
@@ -2980,6 +3450,29 @@ document.getElementById('raidBtn').onclick = () => {
 };
 document.getElementById('drawerClose').onclick = closeDrawer;
 document.getElementById('drawerBackdrop').onclick = closeDrawer;
+document.getElementById('weatherBtn').onclick = () => {
+  const order = ['auto', 'clear', 'rain', 'snow'];
+  const icons = { auto: '🌤️', clear: '☀️', rain: '🌧️', snow: '❄️' };
+  const next = order[(order.indexOf(state.weatherMode) + 1) % order.length];
+  state.weatherMode = next;
+  if (weatherSys) weatherSys.setMode(next);
+  document.getElementById('weatherBtn').textContent = icons[next];
+  showToast(`Weather: ${next.toUpperCase()}`, 1800);
+};
+document.getElementById('soundBtn').onclick = () => {
+  if (!audioSys) return;
+  const on = audioSys.toggle();
+  const btn = document.getElementById('soundBtn');
+  btn.textContent = on ? '🔊' : '🔇';
+  btn.classList.toggle('active', on);
+  showToast(on ? '🔊 Ambient Realm Audio On' : '🔇 Audio Muted', 1800);
+};
+document.getElementById('minimapHead').onclick = () => {
+  const w = document.getElementById('minimapWrap');
+  w.classList.toggle('collapsed');
+  document.getElementById('minimapToggle').textContent = w.classList.contains('collapsed') ? '▴' : '▾';
+};
+
 document.getElementById('inspClose').onclick = (e) => { e.stopPropagation(); closeInspector(); };
 document.getElementById('inspCollapseBtn').onclick = (e) => {
   e.stopPropagation();
@@ -3024,28 +3517,48 @@ async function boot() {
   buildHubMeshes(built.dressHouse);
   waterSys.updateFootprints(BUILDING_FOOTPRINTS);
   grassSys = buildInstancedGrass(scene);
+  gatherSys = buildGatherNodes(scene, MODELS);
+  critterSys = buildCritters(scene, MODELS);
+  weatherSys = buildWeatherSystem(scene);
+  audioSys = createAmbientAudio();
+  minimapSys = createMinimap(
+    document.getElementById('minimapCanvas'),
+    document.getElementById('minimapZone'),
+    (wx, wz) => flyTo(wx, wz, 46)
+  );
+  if (window.innerWidth <= 720) {
+    document.getElementById('minimapWrap').classList.add('collapsed');
+    document.getElementById('minimapToggle').textContent = '▴';
+  }
   spawnAllMonsters();
   spawnAllNPCs();
   questNpcsCache = NPCS.filter(n => n.role === 'quest');
 
   if (!loadGame()) {
-    for (let i = 0; i < 300; i++) createBot();
+    for (let i = 0; i < 380; i++) createBot();
   }
-  // Launch lively initial action across all 300 players (throttled A* queue = zero boot lag!)
+  // Launch lively initial action across all 380 players (throttled A* queue = zero boot lag!)
   const huntPool = MONSTERS.filter(m => !m.boss);
   BOTS.forEach((b, i) => {
     b.timer = 0.08 + (i % 16) * 0.16;
-    if (i < 105) {
+    if (b.homeRole === 'outskirts' && i % 3 !== 0) {
       assignHunt(b, huntPool[i % huntPool.length]);
-    } else if (i < 130) {
+    } else if (i % 14 === 0) {
       sendBotToInnSleep(b);
     }
   });
+  // Seed 8 initial adventuring parties right away so players see parties immediately!
+  for (let p = 0; p < 8; p++) {
+    const lead = BOTS.find(b => !b.partyId && (b.state === 'IDLE' || b.state === 'SOCIAL'));
+    if (lead) tryFormParty(lead, p === 0 ? null : huntPool[(p * 5) % huntPool.length], p === 0);
+  }
 
   // Expose lightweight debug & test hooks
   window.__WOW_DEBUG__ = {
     getStats: () => ({
       players: BOTS.length, npcs: NPCS.length, monsters: MONSTERS.length,
+      parties: state.parties.length, gatherNodes: gatherSys ? gatherSys.nodes.length : 0,
+      critters: critterSys ? critterSys.critters.length : 0,
       visibleTotal: state.visibleCount, visibleRigged: state.visibleRigged, visibleInstanced: state.visibleInstanced,
       camMode: state.camMode, timeMode: state.timeMode, cleanHud: state.cleanHud,
       drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles,

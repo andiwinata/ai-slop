@@ -7,7 +7,7 @@ import {
   WORLD_SIZE, HALF_WORLD, WATER_Y, SW_CX, SW_CZ, BRIDGES, FLIGHT_NODES,
   getTerrainHeight, getTerrainSlope, getWaterMask, getRoadFactor, getBiomeWeights,
   getStormwindParkMask, getFloraZones, blockCircle, blockBox, blockOBB
-} from './world.js?v=16';
+} from './world.js?v=17';
 
 export const BUILDING_FOOTPRINTS = [];
 
@@ -90,6 +90,17 @@ export const STATIC_MANIFEST = {
   fFern:       './assets/blender/flora/wow_fern.glb',
   fLog:        './assets/blender/flora/wow_fallen_log.glb',
   fSign:       './assets/blender/flora/wow_signpost.glb',
+
+  // Custom Blender 4.0.2 Professions, Crafting Stations, Critters, Duels & Camps!
+  pPeacebloom: './assets/blender/life/herb_peacebloom.glb',
+  pSilverleaf: './assets/blender/life/herb_silverleaf.glb',
+  pCopperOre:  './assets/blender/life/ore_copper.glb',
+  pAnvil:      './assets/blender/life/anvil.glb',
+  pAlchemy:    './assets/blender/life/alchemy_table.glb',
+  pRod:        './assets/blender/life/fishing_rod.glb',
+  pDuelFlag:   './assets/blender/life/duel_flag.glb',
+  pRabbit:     './assets/blender/life/rabbit.glb',
+  pTent:       './assets/blender/life/tent_alliance.glb',
 
   // Curated CC0 Quaternius Village Buildings, Farms, Docks & Market Props
   qWatchRoof:  './assets/quaternius/city/WatchTowerWRoof.glb',
@@ -777,6 +788,25 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     place(key, tx, tz, sc, rnd() * Math.PI * 2, 1.15, h - 0.08, false);
     treesPlaced++;
   }
+
+  // Crafting Stations (Dwarven District Anvils, Mage Quarter Alchemy Tables) & Outskirts Hunting Camps!
+  const anvils = [[-45, 44, 0.4], [-55, 52, -0.8], [-44, 56, 1.2], [4, 189, 0.2], [-34, -174, 0.5]];
+  for (const [ax, az, ar] of anvils) place('pAnvil', ax, az, 1.15, ar, 0.85, null, false);
+  const alchTables = [[-160, 92, 0.2], [-152, 102, 1.5], [-164, 100, -0.6]];
+  for (const [ax, az, ar] of alchTables) place('pAlchemy', ax, az, 1.1, ar, 1.0, null, false);
+  const camps = [
+    [130, 145, 0.6], [190, 228, -0.5], [-172, 182, 0.8], [-222, 255, 0.2],
+    [-82, -104, 1.1], [95, -138, -0.7], [-88, -242, 0.4], [24, -252, -0.9],
+  ];
+  for (const [cx, cz, cr] of camps) {
+    if (getWaterMask(cx, cz) > 0.1) continue;
+    place('pTent', cx, cz, 1.15, cr, 1.4, null, false);
+    place('pTent', cx + Math.cos(cr + 1.4) * 4.2, cz + Math.sin(cr + 1.4) * 4.2, 1.05, cr + 1.9, 1.3, null, false);
+    place('qBonfire', cx + Math.cos(cr) * 3.0, cz + Math.sin(cr) * 3.0, 2.5, 0, 0.9, null, false);
+  }
+  // Iconic Duel Arena Flags outside Goldshire & Stormwind Valley of Heroes!
+  place('pDuelFlag', -24, 186, 1.0, 0.3, 0.4, null, false);
+  place('pDuelFlag', -76, 142, 1.0, -0.4, 0.4, null, false);
 
   // =========================================================================
   // 10. GPU-INSTANCED ARCHITECTURE, TREES, LAMPS & 3,400+ BOTANICAL PROPS!
