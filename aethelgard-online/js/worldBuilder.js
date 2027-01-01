@@ -15,6 +15,7 @@ export const BUILDING_FOOTPRINTS = [];
 
 const OBB_BUILDING_KEYS = new Set([
   'swWall','swBlue','swPurple','swOrange','swOchre','swTower','swFountain',
+  'ifWall','ifTower',
   'qHouseA','qHouseB','qHouseC','qHouseD',
   'qRtsH1','qRtsH2','qRtsH3',
   'qInn','qForge','qMarket','qStall1','qStall2',
@@ -57,6 +58,8 @@ export const STATIC_MANIFEST = {
   // Custom Blender 4.0.2 Stormwind District Architecture, Walls, Towers, Railings, Fountain & Glowing Lamp!
   swWall:      './assets/blender/city/sw_wall_stone.glb',
   swTower:     './assets/blender/city/sw_tower_stone.glb',
+  ifWall:      './assets/blender/city/if_wall_stone.glb',
+  ifTower:     './assets/blender/city/if_tower_stone.glb',
   swRailing:   './assets/blender/city/sw_canal_railing.glb',
   swBlue:      './assets/blender/city/sw_rowhouse_blue.glb',
   swPurple:    './assets/blender/city/sw_rowhouse_purple.glb',
@@ -451,7 +454,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
   });
 
   const INSTANCED_BATCH_KEYS = new Set([
-    'swWall','swTower','swRailing','swBlue','swPurple','swOrange','swOchre','swLamp',
+    'swWall','swTower','ifWall','ifTower','swRailing','swBlue','swPurple','swOrange','swOchre','swLamp',
     'qHouseA','qHouseB','qHouseC','qHouseD',
     'wOakA','wOakB','wPine','wAutumnOak','wOrchard','wSnowPine','wCherry','tDead',
   ]);
@@ -501,7 +504,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
       lightSources.push({ x, y: y + 1.8, z, color: 0xff7b29, baseInt: 7.0, isFire: true });
     }
 
-    if (OBB_BUILDING_KEYS.has(key) && key !== 'swWall') {
+    if (OBB_BUILDING_KEYS.has(key) && key !== 'swWall' && key !== 'ifWall') {
       const tight = (key === 'bIronforge' || key === 'bDam') ? 0.76
                   : (key === 'swFountain') ? 0.96 : 0.98;
       registerBuildingOBB(tpl, x, z, scale, rotY, tight);
@@ -908,13 +911,13 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     if (Math.abs(wx - IF_CX) < 8.5 && (wz > IF_CZ + IF_R - 8 || wz < IF_CZ - IF_R + 8)) continue;
     const segLen = 2 * IF_R * Math.sin(Math.PI / ifWallSegs);
     const rotY = -Math.atan2(Math.sin(a1) - Math.sin(a0), Math.cos(a1) - Math.cos(a0));
-    place('swWall', wx, wz, Math.max(1.0, segLen / 8.0), rotY, 0, ifY);
+    place('ifWall', wx, wz, Math.max(1.0, segLen / 8.0), rotY, 0, ifY);
     blockOBB(wx, wz, segLen * 0.48, 1.9, rotY);
-    if (wi % 3 === 0) place('swTower', wx, wz, 1.12, rotY, 0, ifY);
+    if (wi % 3 === 0) place('ifTower', wx, wz, 1.12, rotY, 0, ifY);
   }
-  // Flanking Gate Bastion Towers (South & North Ironforge Gates)
+  // Flanking Gate Bastion Towers (South & North Ironforge Gates — Blazing Dwarven Braziers!)
   for (const [tx, tz] of [[IF_CX - 10, IF_CZ + IF_R], [IF_CX + 10, IF_CZ + IF_R], [IF_CX - 9, IF_CZ - IF_R], [IF_CX + 9, IF_CZ - IF_R]]) {
-    place('swTower', tx, tz, 1.10, 0, 0, ifY);
+    place('ifTower', tx, tz, 1.10, 0, 0, ifY);
   }
 
   // THE GREAT FORGE (Spacious Center Island r = 18.0m): Monumental Great Anvil, 4 Diagonal Compact Anvils & 4 Braziers!
@@ -1257,7 +1260,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
 
   // Flush ALL repeated Stormwind/Ironforge architecture, village houses, canal railings, streetlamps & HD biome trees as GPU InstancedMeshes!
   const instArchChunks = [];
-  for (const k of ['swWall','swTower','swBlue','swPurple','swOrange','swOchre','qHouseA','qHouseB','qHouseC','qHouseD']) {
+  for (const k of ['swWall','swTower','ifWall','ifTower','swBlue','swPurple','swOrange','swOchre','qHouseA','qHouseB','qHouseC','qHouseD']) {
     instArchChunks.push(...buildInstancedBuckets(k, instBatches[k], 310, 2, true));
   }
   instArchChunks.push(...buildInstancedBuckets('swRailing', instBatches.swRailing, 210, 3, false));
@@ -1428,7 +1431,7 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     arr.push(_xm.clone());
   };
 
-  // Decorated Winter Veil Christmas Trees across ALL 7 zones & major settlements!
+  // Decorated Winter Veil Christmas Trees across ALL 7 zones — using real HD sculpted PBR pine trees (MODELS.wPine) instead of primitive cones!
   const XMAS_TREES = [
     [-112,  86, 1.08, swY],               // Stormwind Trade Plaza
     [-122,  34, 1.15, swY],               // Stormwind Cathedral Square
@@ -1446,32 +1449,50 @@ export function buildEasternKingdomsWorld(scene, MODELS) {
     [ 364,  134, 0.96, null],             // Redridge · Lakeshire Town Square
     [ 112,  348, 0.96, null],             // Duskwood · Darkshire Town Square
   ];
-  const tiers = [[3.2, 3.0, 2.6], [2.5, 2.7, 4.6], [1.8, 2.4, 6.4], [1.1, 2.0, 8.0]];
+  const tiers = [[3.0, 2.8, 2.7], [2.4, 2.6, 4.7], [1.75, 2.3, 6.6], [1.1, 1.9, 8.4]];
   const orbBuckets = [xMatList.orbRed, xMatList.orbGold, xMatList.orbBlue];
   const boxBuckets = [xMatList.boxRed, xMatList.boxGold, xMatList.boxBlue];
+  const xPinePts = [];
 
   for (const [tx, tz, sc, yO] of XMAS_TREES) {
     const y = yO !== null ? yO : getTerrainHeight(tx, tz);
-    pushX(xMatList.trunk, tx, y + 0.9 * sc, tz, 0, 0, 0, sc, sc, sc);
+    xPinePts.push({ x: tx, y, z: tz, rot: (tx * 0.13) % 6.28, sc: sc * 0.96 });
     for (let ti = 0; ti < tiers.length; ti++) {
       const [r, h, cy] = tiers[ti];
-      pushX(xMatList.cone, tx, y + cy * sc, tz, 0, ti * 0.4, 0, r * sc, h * sc, r * sc);
-      pushX(xMatList.garland, tx, y + (cy - h * 0.28) * sc, tz, Math.PI * 0.5, 0, 0, r * 0.72 * sc, r * 0.72 * sc, sc);
-      const nOrbs = 6 - ti;
+      pushX(xMatList.garland, tx, y + (cy - h * 0.22) * sc, tz, Math.PI * 0.5, 0, 0, r * 0.78 * sc, r * 0.78 * sc, sc);
+      const nOrbs = 7 - ti;
       for (let oi = 0; oi < nOrbs; oi++) {
         const oa = (oi / nOrbs) * Math.PI * 2 + ti * 0.6;
-        pushX(orbBuckets[(oi + ti) % 3], tx + Math.cos(oa) * r * 0.76 * sc, y + (cy - h * 0.30) * sc, tz + Math.sin(oa) * r * 0.76 * sc, 0, 0, 0, sc, sc, sc);
+        pushX(orbBuckets[(oi + ti) % 3], tx + Math.cos(oa) * r * 0.80 * sc, y + (cy - h * 0.24) * sc, tz + Math.sin(oa) * r * 0.80 * sc, 0, 0, 0, sc * 1.05, sc * 1.05, sc * 1.05);
       }
     }
-    pushX(xMatList.star, tx, y + 9.25 * sc, tz, 0, 0, 0, sc, sc, sc);
+    pushX(xMatList.star, tx, y + 10.6 * sc, tz, 0, 0, 0, sc * 1.1, sc * 1.1, sc * 1.1);
     for (let gi = 0; gi < 6; gi++) {
       const ga = (gi / 6) * Math.PI * 2 + 0.3;
       const bw = (0.7 + (gi % 3) * 0.22) * sc, bh = (0.55 + (gi % 2) * 0.28) * sc;
-      const bx = tx + Math.cos(ga) * 2.1 * sc, bz = tz + Math.sin(ga) * 2.1 * sc;
+      const bx = tx + Math.cos(ga) * 2.2 * sc, bz = tz + Math.sin(ga) * 2.2 * sc;
       pushX(boxBuckets[gi % 3], bx, y + bh * 0.5, bz, 0, ga * 1.4, 0, bw, bh, bw);
       pushX(xMatList.boxGold, bx, y + bh * 0.5, bz, 0, ga * 1.4, 0, bw + 0.04, bh + 0.04, bw * 0.22);
     }
     lightSources.push({ x: tx, y: y + 5.5 * sc, z: tz, color: 0xffd166, baseInt: 5.0, isFire: false });
+  }
+  // Attach GPU-instanced HD PBR pine trees directly into winterVeilGroup so #xmasBtn toggles them cleanly!
+  if (MODELS.wPine && xPinePts.length) {
+    MODELS.wPine.updateMatrixWorld(true);
+    const _dm = new THREE.Object3D(), _mf = new THREE.Matrix4();
+    MODELS.wPine.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      const im = new THREE.InstancedMesh(o.geometry, o.material, xPinePts.length);
+      for (let i = 0; i < xPinePts.length; i++) {
+        const p = xPinePts[i];
+        _dm.position.set(p.x, p.y, p.z); _dm.rotation.set(0, p.rot, 0); _dm.scale.setScalar(p.sc); _dm.updateMatrix();
+        _mf.multiplyMatrices(_dm.matrix, o.matrixWorld);
+        im.setMatrixAt(i, _mf);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      im.castShadow = true; im.frustumCulled = false;
+      winterVeilGroup.add(im);
+    });
   }
 
   // Jolly Snowmen across ALL 7 zones & crossroads!

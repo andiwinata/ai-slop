@@ -526,14 +526,14 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.08;
 sceneWrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xa6d0ec, 0.0020);
 // UE4-style HDR Sky IBL reflections on all PBR stone, armor, roofs & foliage!
 scene.environment = createSkyIBL(renderer);
-scene.environmentIntensity = 0.62;
+scene.environmentIntensity = 0.44;
 
 const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.6, 1400);
 camera.position.set(-56, 36, 134);
@@ -549,10 +549,10 @@ controls.target.set(-96, 4.0, 94);
 
 const skyMat = createSkyDome(scene);
 const horizonSys = buildHorizonBackdrop(scene);
-const hemiLight = new THREE.HemisphereLight(0xe4f3ff, 0x6b7c54, 1.05);
+const hemiLight = new THREE.HemisphereLight(0x8ec2f0, 0x3b4932, 0.72);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.05);
+const sunLight = new THREE.DirectionalLight(0xffe0a3, 2.55);
 sunLight.position.copy(SUN_DIR).multiplyScalar(170);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
@@ -807,58 +807,128 @@ function buildInteriorRoom() {
   g.name = 'HouseInterior';
   g.position.set(0, INT_Y, 0);
 
-  const woodMat   = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.85 });
-  const floorMat  = new THREE.MeshStandardMaterial({ color: 0x4d321c, roughness: 0.88 });
-  const plasterMat= new THREE.MeshStandardMaterial({ color: 0xd9cbb4, roughness: 0.90 });
-  const stoneMat  = new THREE.MeshStandardMaterial({ color: 0x5c6068, roughness: 0.92 });
-  const rugMat    = new THREE.MeshStandardMaterial({ color: 0x8b1e24, roughness: 0.85 });
-  const goldMat   = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.5, roughness: 0.3 });
-  const fireMat   = new THREE.MeshStandardMaterial({ color: 0xff7b29, emissive: 0xff5500, emissiveIntensity: 1.8, roughness: 0.4 });
+  // Procedural medieval tavern PBR canvas textures (Oak Planks, Ashlar Hearth Stone, Aged Plaster!)
+  const mkTex = (drawFn, rx = 1, ry = 1) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    drawFn(c.getContext('2d'), 256);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const plankTex = mkTex((cx, S) => {
+    cx.fillStyle = '#4e311a'; cx.fillRect(0, 0, S, S);
+    for (let r = 0; r < 8; r++) {
+      const y = r * (S / 8);
+      cx.fillStyle = r % 2 ? '#5d3b20' : '#4a2d17';
+      cx.fillRect(0, y + 2, S, S / 8 - 3);
+      cx.fillStyle = '#2d1a0c'; cx.fillRect(0, y, S, 2);
+      cx.fillRect(((r * 73) % S), y, 2, S / 8);
+    }
+  }, 4, 4);
+  const stoneTex = mkTex((cx, S) => {
+    cx.fillStyle = '#3a3d42'; cx.fillRect(0, 0, S, S);
+    for (let r = 0; r < 6; r++) {
+      const y = r * (S / 6), off = (r % 2) * 32;
+      for (let col = -1; col < 5; col++) {
+        const shade = 92 + ((r * 19 + col * 31) & 31);
+        cx.fillStyle = `rgb(${shade},${shade - 2},${shade - 6})`;
+        cx.fillRect(col * 64 + off + 3, y + 3, 58, S / 6 - 5);
+      }
+    }
+  }, 2, 2);
+  const wallTex = mkTex((cx, S) => {
+    cx.fillStyle = '#c8b698'; cx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 400; i++) {
+      cx.fillStyle = i % 2 ? 'rgba(120,96,68,0.08)' : 'rgba(255,244,220,0.08)';
+      cx.fillRect((i * 53) % S, (i * 97) % S, 18, 12);
+    }
+    cx.fillStyle = '#4f331c'; cx.fillRect(0, S * 0.68, S, S * 0.32); // Dark oak wainscoting!
+    cx.fillStyle = '#362110'; cx.fillRect(0, S * 0.67, S, 5);
+  }, 3, 1);
+
+  const woodMat   = new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.80 });
+  const floorMat  = new THREE.MeshStandardMaterial({ map: plankTex, color: 0xd6bfa2, roughness: 0.82 });
+  const plasterMat= new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.88 });
+  const stoneMat  = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.90 });
+  const rugMat    = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.88 });
+  const blueMat   = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.72 });
+  const brassMat  = new THREE.MeshStandardMaterial({ color: 0xd4a438, roughness: 0.32, metalness: 0.78 });
+  const ironMat   = new THREE.MeshStandardMaterial({ color: 0x262930, roughness: 0.42, metalness: 0.75 });
+  const fireMat   = new THREE.MeshStandardMaterial({ color: 0xff7b29, emissive: 0xff5500, emissiveIntensity: 2.2, roughness: 0.35 });
   const pineMat   = new THREE.MeshStandardMaterial({ color: 0x165b33, roughness: 0.8 });
 
-  // Warm plank floor, woven rug, timber-framed walls & beamed ceiling (14m x 12m x 5.2m)
+  // Warm plank floor, woven tavern rug, timber-framed walls & beamed ceiling (14m x 12m x 5.2m)
   const floor = new THREE.Mesh(new THREE.BoxGeometry(14, 0.3, 12), floorMat);
   floor.position.set(0, -0.15, 0); floor.receiveShadow = true; g.add(floor);
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.04, 4.4), rugMat);
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.04, 4.8), rugMat);
   rug.position.set(0, 0.03, 0.8); g.add(rug);
+  const rugTrim = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.03, 5.0), brassMat);
+  rugTrim.position.set(0, 0.02, 0.8); g.add(rugTrim);
   const ceil = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.3, 12.2), woodMat);
   ceil.position.set(0, 5.2, 0); g.add(ceil);
 
-  // Walls (Back, Left, Right, Front with wooden door)
-  const backW = new THREE.Mesh(new THREE.BoxGeometry(14, 5.2, 0.35), plasterMat);
-  backW.position.set(0, 2.6, -6); g.add(backW);
-  const leftW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.2, 12), plasterMat);
-  leftW.position.set(-7, 2.6, 0); g.add(leftW);
-  const rightW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.2, 12), plasterMat);
-  rightW.position.set(7, 2.6, 0); g.add(rightW);
-  const frontW = new THREE.Mesh(new THREE.BoxGeometry(14, 5.2, 0.35), plasterMat);
-  frontW.position.set(0, 2.6, 6); g.add(frontW);
-
-  // Timber beams & pillars
+  // Textured Walls + Wainscoting
+  for (const [x, y, z, w, h, d] of [
+    [0, 2.6, -6, 14, 5.2, 0.35], [-7, 2.6, 0, 0.35, 5.2, 12],
+    [7, 2.6, 0, 0.35, 5.2, 12],  [0, 2.6, 6, 14, 5.2, 0.35],
+  ]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), plasterMat);
+    wall.position.set(x, y, z); g.add(wall);
+  }
+  // Timber beams, pillars & Stormwind/Alliance wall banners!
   for (const bx of [-6.7, -2.5, 2.5, 6.7]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.32, 5.2, 0.32), woodMat);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.34, 5.2, 0.34), woodMat);
     post.position.set(bx, 2.6, -5.75); g.add(post);
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.32, 12), woodMat);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 12), woodMat);
     beam.position.set(bx, 4.92, 0); g.add(beam);
   }
+  for (const bx of [-0.6, 4.4]) {
+    const ban = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.2, 0.06), blueMat);
+    ban.position.set(bx, 3.1, -5.76); g.add(ban);
+    const bTrim = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.10), brassMat);
+    bTrim.position.set(bx, 4.2, -5.74); g.add(bTrim);
+  }
 
-  // Stone Hearth & Crackling Fireplace on Back-Left Wall + Winter Veil Wreath above mantle!
-  const hearth = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.6, 1.2), stoneMat);
-  hearth.position.set(-4.2, 1.8, -5.3); g.add(hearth);
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.15, 7), fireMat);
-  flame.position.set(-4.2, 0.65, -4.75); g.add(flame);
-  const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.14, 8, 16), pineMat);
-  wreath.position.set(-4.2, 3.0, -4.65); g.add(wreath);
+  // Carved Ashlar Stone Hearth & Crackling Log Fire + Mantle + Winter Veil Wreath!
+  const hearth = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.4, 1.3), stoneMat);
+  hearth.position.set(-4.3, 2.2, -5.25); g.add(hearth);
+  const firebox = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.5, 0.65), ironMat);
+  firebox.position.set(-4.3, 0.78, -4.65); g.add(firebox);
+  const mantle = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.24, 1.55), woodMat);
+  mantle.position.set(-4.3, 2.32, -5.15); g.add(mantle);
+  for (const [fx, fy, fz, fr, fh] of [[-4.3, 0.62, -4.55, 0.34, 0.85], [-4.65, 0.52, -4.52, 0.24, 0.65], [-3.95, 0.54, -4.52, 0.24, 0.68]]) {
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(fr, fh, 7), fireMat);
+    fl.position.set(fx, fy, fz); g.add(fl);
+  }
+  const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.15, 8, 16), pineMat);
+  wreath.position.set(-4.3, 3.25, -4.55); g.add(wreath);
   const bow = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.16), rugMat);
-  bow.position.set(-4.2, 2.48, -4.62); g.add(bow);
+  bow.position.set(-4.3, 2.70, -4.52); g.add(bow);
 
-  // Wooden Merchant / Trainer Counter
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.15, 1.05), woodMat);
-  counter.position.set(1.6, 0.58, -2.2); g.add(counter);
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(5.35, 0.10, 1.15), goldMat);
-  trim.position.set(1.6, 1.16, -2.2); g.add(trim);
+  // Carved Oak Tavern Counter + Brass Footrail + Ale Mugs
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.12, 1.05), woodMat);
+  counter.position.set(1.6, 0.56, -2.2); g.add(counter);
+  const cTop = new THREE.Mesh(new THREE.BoxGeometry(5.45, 0.12, 1.25), woodMat);
+  cTop.position.set(1.6, 1.16, -2.2); g.add(cTop);
+  const cRail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 5.2, 8), brassMat);
+  cRail.rotation.z = Math.PI * 0.5; cRail.position.set(1.6, 0.22, -1.55); g.add(cRail);
+  for (const mx of [0.3, 1.2, 2.9]) {
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.20, 8), brassMat);
+    mug.position.set(mx, 1.32, -2.0); g.add(mug);
+  }
 
-  // Furnished Props from loaded GLBs (Anvil, Alchemy Table, Barrels, Crates, Shopkeeper!)
+  // Hanging Wrought-Iron Tavern Chandelier with Glowing Candles!
+  const chanRing = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.07, 8, 16), ironMat);
+  chanRing.rotation.x = Math.PI * 0.5; chanRing.position.set(0.4, 3.9, -0.4); g.add(chanRing);
+  const chanChain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), ironMat);
+  chanChain.position.set(0.4, 4.55, -0.4); g.add(chanChain);
+  for (let ci = 0; ci < 6; ci++) {
+    const ca = (ci / 6) * Math.PI * 2;
+    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 6), fireMat);
+    candle.position.set(0.4 + Math.cos(ca) * 1.15, 4.05, -0.4 + Math.sin(ca) * 1.15); g.add(candle);
+  }
+
+  // Furnished Props from loaded GLBs (Anvil, Alchemy Table, Barrels, Crates, Heroic Shopkeeper!)
   if (MODELS.pAnvil) {
     const anv = MODELS.pAnvil.clone(); anv.position.set(-4.5, 0, 1.2); anv.scale.setScalar(1.25); g.add(anv);
   }
@@ -873,14 +943,14 @@ function buildInteriorRoom() {
   }
   if (CHAR_ASSETS.Merchant) {
     const keeper = SkeletonUtils.clone(CHAR_ASSETS.Merchant.scene);
-    keeper.scale.setScalar(0.92); keeper.position.set(1.6, 0, -3.5); g.add(keeper);
+    keeper.scale.setScalar(0.84); keeper.position.set(1.6, 0, -3.4); g.add(keeper);
   }
 
   // Warm Interior Lighting (Hearth + Overhead Chandelier)
-  const fireLt = new THREE.PointLight(0xff9b3d, 6.0, 18, 1.2);
+  const fireLt = new THREE.PointLight(0xff8c2b, 7.5, 18, 1.2);
   fireLt.position.set(-3.8, 1.8, -3.8); g.add(fireLt);
-  const chanLt = new THREE.PointLight(0xffe6b3, 4.2, 20, 1.1);
-  chanLt.position.set(0.8, 4.3, -0.5); g.add(chanLt);
+  const chanLt = new THREE.PointLight(0xffe0a3, 4.8, 20, 1.1);
+  chanLt.position.set(0.4, 3.8, -0.4); g.add(chanLt);
 
   g.visible = false;
   scene.add(g);
@@ -1127,13 +1197,14 @@ function makeCrowdColors(pal) {
 }
 
 function initCrowdInstanced() {
-  const matStd = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0.08 });
-  const matWep = new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.48 });
+  const matStd = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.22 });
+  const matWep = new THREE.MeshStandardMaterial({ roughness: 0.34, metalness: 0.68 });
 
-  instBody     = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 1.06, 6), matStd, MAX_CROWD_INST);
-  instHead     = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.22, 0), matStd, MAX_CROWD_INST);
-  instShoulder = new THREE.InstancedMesh(new THREE.BoxGeometry(0.58, 0.26, 0.24), matStd, MAX_CROWD_INST);
-  instWeapon   = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.86, 0.08), matWep, MAX_CROWD_INST);
+  // Heroic tall WoW crowd proportions: taller tapered body, smaller head, wider pauldrons, longer blade/staff!
+  instBody     = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.28, 1.38, 7), matStd, MAX_CROWD_INST);
+  instHead     = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.155, 1), matStd, MAX_CROWD_INST);
+  instShoulder = new THREE.InstancedMesh(new THREE.BoxGeometry(0.74, 0.26, 0.28), matStd, MAX_CROWD_INST);
+  instWeapon   = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 1.15, 0.08), matWep, MAX_CROWD_INST);
 
   const white = new THREE.Color(0xffffff);
   for (const im of [instBody, instHead, instShoulder, instWeapon]) {

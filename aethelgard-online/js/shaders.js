@@ -777,7 +777,7 @@ export function buildTerrainAndWater(scene, renderer, camera) {
         }
 
         // 6. Grounding contact shadow (AO) right at building wall bases!
-        float wallAO = mix(1.0, 0.72, smoothstep(0.05, 0.85, fp.b));
+        float wallAO = mix(1.0, 0.56, smoothstep(0.05, 0.85, fp.b));
         diffuseColor.rgb = col * macro * micro * wallAO;
         // Store procedural surface height & roughness for PBR normal/roughness relief!
         float _pbrH = dot(col, vec3(0.299, 0.587, 0.114));
@@ -796,10 +796,10 @@ export function buildTerrainAndWater(scene, renderer, camera) {
           float _by = dFdy(_pbrH);
           vec3 _dpdx = dFdx(vWorldPos);
           vec3 _dpdy = dFdy(vWorldPos);
-          float _bumpScale = mix(1.15, 2.65, spA.b + spB.b + smoothstep(0.13, 0.32, slope)) * closeMix;
+          float _bumpScale = mix(1.25, 2.95, spA.b + spB.b + smoothstep(0.13, 0.32, slope)) * closeMix;
           vec3 _surfGrad = normalize(cross(_dpdy, normal)) * _bx + normalize(cross(normal, _dpdx)) * _by;
           if (length(_surfGrad) < 6.0) {
-            normal = normalize(normal - _surfGrad * _bumpScale * 0.42);
+            normal = normalize(normal - _surfGrad * _bumpScale * 0.58);
           }
         }
       `)
@@ -1173,17 +1173,17 @@ export function createDayNightController(scene, skyMat, waterSys, horizonSys, su
     scene.fog.color.copy(tmpFog);
     scene.fog.density = 0.00175 + sunsetAmt * 0.00028 + nightAmt * 0.00022;
     if (scene.environment) {
-      scene.environmentIntensity = Math.max(0.16, 0.62 * (1.0 - sunsetAmt * 0.24) * (1.0 - nightAmt * 0.70));
+      scene.environmentIntensity = Math.max(0.14, 0.44 * (1.0 - sunsetAmt * 0.24) * (1.0 - nightAmt * 0.68));
     }
 
-    // Lights: Warm Golden Sun -> Dramatic Sunset -> Readable Silver Moonlit Night!
-    sunLight.color.copy(tmpSun);
-    const daySunInt = 2.05 * (1.0 - sunsetAmt * 0.14);
+    // Lights: Warm Golden Sun vs. Deeper Cool-Blue Ambient Shadows (authentic WoW / UE4 contrast!)
+    sunLight.color.copy(tmpSun).lerp(new THREE.Color(0xffdfa0), (1.0 - sunsetAmt) * (1.0 - nightAmt) * 0.45);
+    const daySunInt = 2.55 * (1.0 - sunsetAmt * 0.14);
     sunLight.intensity = daySunInt + (0.95 - daySunInt) * nightAmt;
-    hemiLight.color.copy(tmpHor).lerp(nightSkyHemi, nightAmt * 0.85);
-    hemiLight.groundColor.setHex(0x6b7c54).lerp(new THREE.Color(0x5a3624), sunsetAmt * 0.6).lerp(nightGndHemi, nightAmt * 0.90);
-    const dayHemiInt = 1.05 + sunsetAmt * 0.14;
-    hemiLight.intensity = dayHemiInt + (0.78 - dayHemiInt) * nightAmt;
+    hemiLight.color.copy(tmpHor).lerp(new THREE.Color(0x7eb4ea), (1.0 - nightAmt) * 0.45).lerp(nightSkyHemi, nightAmt * 0.85);
+    hemiLight.groundColor.setHex(0x3b4932).lerp(new THREE.Color(0x4a2c1e), sunsetAmt * 0.6).lerp(nightGndHemi, nightAmt * 0.90);
+    const dayHemiInt = 0.72 + sunsetAmt * 0.12;
+    hemiLight.intensity = dayHemiInt + (0.72 - dayHemiInt) * nightAmt;
 
     if (waterSys) {
       waterSys.waterUniforms.uSunDir.value.copy(SUN_DIR);

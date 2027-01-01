@@ -237,29 +237,69 @@ def add_box(bm, center, size, mat_idx=0, rot_z=0.0):
             f.material_index = mat_idx
 
 
-def add_prism_roof(bm, center, w, d, h, overhang=0.55, mat_idx=0, along_y=False):
-    """Pitched medieval gable roof with clean eaves overhang."""
+def add_prism_roof(bm, center, w, d, h, overhang=0.65, mat_idx=0, along_y=False):
+    """Swooping curved WoW medieval bell-cast gable roof with flaring eaves!"""
     hw, hd = w * 0.5 + overhang, d * 0.5 + overhang
     cx, cy, cz = center
+    # Concave bell-cast curve profile (t=0 eaves -> t=1 ridge): flares gently outward at base!
+    prof = [(1.00, 0.00), (0.64, 0.28), (0.30, 0.62), (0.00, 1.00)]
     if not along_y:
-        v0 = bm.verts.new((cx - hw, cy - hd, cz))
-        v1 = bm.verts.new((cx + hw, cy - hd, cz))
-        v2 = bm.verts.new((cx + hw, cy + hd, cz))
-        v3 = bm.verts.new((cx - hw, cy + hd, cz))
-        vr0 = bm.verts.new((cx - hw, cy, cz + h))
-        vr1 = bm.verts.new((cx + hw, cy, cz + h))
-        faces = [[v0, v1, vr1, vr0], [v2, v3, vr0, vr1], [v0, vr0, v3], [v1, v2, vr1], [v0, v3, v2, v1]]
+        left_r, right_r = [], []
+        for s_y, s_z in prof:
+            y_pos = s_y * hd
+            z_pos = cz + s_z * h
+            v_l0 = bm.verts.new((cx - hw, cy - y_pos, z_pos))
+            v_l1 = bm.verts.new((cx + hw, cy - y_pos, z_pos))
+            v_r0 = bm.verts.new((cx - hw, cy + y_pos, z_pos))
+            v_r1 = bm.verts.new((cx + hw, cy + y_pos, z_pos))
+            left_r.append((v_l0, v_l1))
+            right_r.append((v_r0, v_r1))
+        for i in range(len(prof) - 1):
+            a0, a1 = left_r[i]; b0, b1 = left_r[i + 1]
+            f1 = bm.faces.new([a0, a1, b1, b0]); f1.material_index = mat_idx; f1.smooth = True
+            c0, c1 = right_r[i]; d0, d1 = right_r[i + 1]
+            f2 = bm.faces.new([c1, c0, d0, d1]); f2.material_index = mat_idx; f2.smooth = True
+        # End gable caps
+        g_neg = [left_r[i][0] for i in range(len(prof))] + [right_r[i][0] for i in range(len(prof) - 2, -1, -1)]
+        g_pos = [right_r[i][1] for i in range(len(prof))] + [left_r[i][1] for i in range(len(prof) - 2, -1, -1)]
+        for gv in (g_neg, g_pos):
+            fg = bm.faces.new(gv); fg.material_index = mat_idx
+        fb = bm.faces.new([left_r[0][0], right_r[0][0], right_r[0][1], left_r[0][1]]); fb.material_index = mat_idx
     else:
-        v0 = bm.verts.new((cx - hw, cy - hd, cz))
-        v1 = bm.verts.new((cx + hw, cy - hd, cz))
-        v2 = bm.verts.new((cx + hw, cy + hd, cz))
-        v3 = bm.verts.new((cx - hw, cy + hd, cz))
-        vr0 = bm.verts.new((cx, cy - hd, cz + h))
-        vr1 = bm.verts.new((cx, cy + hd, cz + h))
-        faces = [[v0, vr0, vr1, v3], [v1, v2, vr1, vr0], [v0, v1, vr0], [v2, v3, vr1], [v0, v3, v2, v1]]
-    for fv in faces:
-        f = bm.faces.new(fv)
-        f.material_index = mat_idx
+        left_r, right_r = [], []
+        for s_x, s_z in prof:
+            x_pos = s_x * hw
+            z_pos = cz + s_z * h
+            v_l0 = bm.verts.new((cx - x_pos, cy - hd, z_pos))
+            v_l1 = bm.verts.new((cx - x_pos, cy + hd, z_pos))
+            v_r0 = bm.verts.new((cx + x_pos, cy - hd, z_pos))
+            v_r1 = bm.verts.new((cx + x_pos, cy + hd, z_pos))
+            left_r.append((v_l0, v_l1))
+            right_r.append((v_r0, v_r1))
+        for i in range(len(prof) - 1):
+            a0, a1 = left_r[i]; b0, b1 = left_r[i + 1]
+            f1 = bm.faces.new([a1, a0, b0, b1]); f1.material_index = mat_idx; f1.smooth = True
+            c0, c1 = right_r[i]; d0, d1 = right_r[i + 1]
+            f2 = bm.faces.new([c0, c1, d1, d0]); f2.material_index = mat_idx; f2.smooth = True
+        g_neg = [left_r[i][0] for i in range(len(prof))] + [right_r[i][0] for i in range(len(prof) - 2, -1, -1)]
+        g_pos = [right_r[i][1] for i in range(len(prof))] + [left_r[i][1] for i in range(len(prof) - 2, -1, -1)]
+        for gv in (g_neg, g_pos):
+            fg = bm.faces.new(gv); fg.material_index = mat_idx
+        fb = bm.faces.new([left_r[0][0], left_r[0][1], right_r[0][1], right_r[0][0]]); fb.material_index = mat_idx
+
+
+def add_shop_awning_and_sign(bm, x, y, z, w=2.2, mat_cloth=3, mat_wood=2, mat_gold=5):
+    """Sloped medieval shop awning + wrought-iron hanging tavern/merchant sign!"""
+    # Sloped cloth canopy + scalloped valance
+    m = Matrix.Translation((x, y + 0.52, z)) @ Matrix.Rotation(-0.32, 4, "X") @ Matrix.Diagonal((w, 1.15, 0.10, 1.0))
+    res = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
+    for v in res["verts"]:
+        for f in v.link_faces:
+            f.material_index = mat_cloth
+    add_box(bm, (x, y + 1.04, z - 0.24), (w, 0.08, 0.24), mat_gold)
+    # Hanging wrought-iron bracket + wooden tavern signboard
+    add_box(bm, (x + w * 0.5 + 0.36, y + 0.12, z + 0.35), (0.85, 0.07, 0.07), mat_wood)
+    add_box(bm, (x + w * 0.5 + 0.52, y + 0.12, z - 0.06), (0.62, 0.08, 0.56), mat_gold)
 
 
 def add_cylinder(bm, center, r_bot, r_top, h, segs=12, mat_idx=0):
@@ -362,32 +402,37 @@ def build_rowhouse(out_path, variant, tex):
 
     # INDIVIDUALIZED ARCHETYPE FEATURES!
     if variant == "blue":
-        # Classic Stormwind Dormer Window + Royal Blue Banner Pole!
+        # Classic Stormwind Dormer Window + Shop Awning + Hanging Sign + Royal Blue Banner Pole!
         add_box(bm, (0, D * 0.30, roof_z + 1.25), (1.9, 1.7, 1.75), 1)
         add_prism_roof(bm, (0, D * 0.30, roof_z + 2.10), 1.9, 1.7, 1.05, overhang=0.28, mat_idx=3, along_y=True)
         add_window(bm, (0, D * 0.30 + 0.85, roof_z + 1.25), 0.0, 0.95, 1.05)
         add_cylinder(bm, (0, 0, roof_z + 3.45), 0.08, 0.04, 1.1, segs=8, mat_idx=5)
+        add_shop_awning_and_sign(bm, 0.0, D * 0.5, 2.52, w=2.3, mat_cloth=3, mat_wood=2, mat_gold=5)
     elif variant == "purple":
-        # Mage Quarter Arcane Corner Turret + Pointed Purple Spire!
+        # Mage Quarter Arcane Corner Turret + Pointed Purple Spire + Balcony!
         tx, ty = -W * 0.44, D * 0.36
         add_cylinder(bm, (tx, ty, 0.0), 1.45, 1.38, roof_z + 1.6, segs=10, mat_idx=0)
         add_cylinder(bm, (tx, ty, roof_z + 1.55), 1.75, 0.06, 4.2, segs=10, mat_idx=3)
         add_cylinder(bm, (tx, ty, roof_z + 5.70), 0.14, 0.03, 0.9, segs=8, mat_idx=5)
         add_window(bm, (tx, ty + 1.36, H1 + 2.0), 0.0, 0.85, 1.25)
+        add_shop_awning_and_sign(bm, 1.1, D * 0.5, 2.52, w=2.0, mat_cloth=3, mat_wood=2, mat_gold=5)
     elif variant == "orange":
-        # Dwarven District / Ironforge Heavy Buttresses + Brass Forge Crest + Twin Gables!
+        # Dwarven District / Ironforge Heavy Buttresses + Brass Forge Crest + Timber Balcony!
         for sx in (-1, 1):
             add_box(bm, (sx * (W * 0.52), D * 0.48, 1.3), (0.65, 0.65, 2.6), 0)
             add_box(bm, (sx * (W * 0.52), -D * 0.48, 1.3), (0.65, 0.65, 2.6), 0)
         add_box(bm, (0, D * 0.5 + 0.32, H1 + 0.12), (2.2, 0.22, 0.36), 5)
         add_box(bm, (-W * 0.28, -D * 0.28, roof_z + 2.3), (1.15, 1.15, 3.8), 0)
+        add_shop_awning_and_sign(bm, 0.0, D * 0.5, 2.50, w=2.1, mat_cloth=3, mat_wood=2, mat_gold=5)
     else:
-        # Old Town Half-Timbered Porch Awning + Side Bay Wing!
+        # Old Town Half-Timbered Porch Awning + Side Bay Wing + Hanging Tavern Sign!
         add_prism_roof(bm, (0, D * 0.5 + 0.72, 2.38), 2.5, 1.25, 0.75, overhang=0.20, mat_idx=3, along_y=False)
         for sx in (-1.05, 1.05):
             add_box(bm, (sx, D * 0.5 + 1.15, 1.20), (0.18, 0.18, 2.40), 2)
         add_box(bm, (W * 0.5 + 0.55, 0, H1 + 1.45), (1.1, 2.6, 2.1), 1)
         add_prism_roof(bm, (W * 0.5 + 0.55, 0, H1 + 2.5), 1.1, 2.6, 0.85, overhang=0.22, mat_idx=3, along_y=True)
+        add_box(bm, (1.65, D * 0.5 + 0.18, 2.65), (0.85, 0.08, 0.08), 2)
+        add_box(bm, (1.85, D * 0.5 + 0.18, 2.25), (0.62, 0.08, 0.56), 5)
 
     box_uv_project(bm, scale=0.24)
     mesh = bpy.data.meshes.new(f"Rowhouse_{variant}")
@@ -453,6 +498,59 @@ def build_hd_wall_and_tower(tex):
     export_glb(os.path.join(CITY_DIR, "sw_tower_stone.glb"))
 
 
+def build_ironforge_fortress(tex):
+    """Dedicated Dark Carved Dwarven Basalt & Riveted Iron Walls + Brazier Bastion Towers for Ironforge!"""
+    # 1. Ironforge Heavy Carved Basalt Wall with Riveted Bronze/Iron Arches
+    clear_scene()
+    basalt_m = make_arch_mat("IF_Basalt", tex["if_stone"], roughness=0.84)
+    iron_m   = make_arch_mat("IF_Iron",   None, base_col=(0.24, 0.26, 0.30, 1.0), roughness=0.38, metallic=0.82)
+    brass_m  = make_arch_mat("IF_Brass",  None, base_col=(0.76, 0.56, 0.22, 1.0), roughness=0.34, metallic=0.80)
+    bm = bmesh.new()
+    # Heavy battered dwarven base + towering angular basalt wall + iron buttress ribs
+    add_box(bm, (0, 0, 1.0), (8.2, 3.4, 2.0), 0)
+    add_box(bm, (0, 0, 5.5), (8.0, 2.8, 7.8), 0)
+    add_box(bm, (0, 0, 9.8), (8.2, 3.3, 1.0), 1)  # Riveted dark iron crown
+    for bx in (-3.2, 0.0, 3.2):
+        add_box(bm, (bx, 0, 5.2), (0.85, 3.35, 9.6), 1)
+        add_box(bm, (bx, 1.68, 6.2), (0.65, 0.24, 1.15), 2)  # Dwarven rune plaque
+        add_box(bm, (bx, -1.68, 6.2), (0.65, 0.24, 1.15), 2)
+    box_uv_project(bm, scale=0.20)
+    mesh = bpy.data.meshes.new("IFWallHD")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("IFWallHD", mesh)
+    for m in (basalt_m, iron_m, brass_m):
+        obj.data.materials.append(m)
+    bpy.context.collection.objects.link(obj)
+    export_glb(os.path.join(CITY_DIR, "if_wall_stone.glb"))
+
+    # 2. Ironforge Octagonal Dwarven Bastion Pillar topped with a Blazing Molten Brazier!
+    clear_scene()
+    basalt_m = make_arch_mat("IF_Basalt", tex["if_stone"], roughness=0.84)
+    iron_m   = make_arch_mat("IF_Iron",   None, base_col=(0.24, 0.26, 0.30, 1.0), roughness=0.38, metallic=0.82)
+    brass_m  = make_arch_mat("IF_Brass",  None, base_col=(0.76, 0.56, 0.22, 1.0), roughness=0.34, metallic=0.80)
+    fire_m   = make_arch_mat("IF_Fire",   None, base_col=(1.0, 0.45, 0.08, 1.0), roughness=0.30, emissive=(1.0, 0.42, 0.06), em_strength=2.2)
+    bm = bmesh.new()
+    add_cylinder(bm, (0, 0, 0.0), 3.4, 2.9, 2.4, segs=8, mat_idx=0)
+    add_cylinder(bm, (0, 0, 2.4), 2.85, 2.65, 9.2, segs=8, mat_idx=0)
+    add_cylinder(bm, (0, 0, 11.6), 3.25, 3.35, 1.3, segs=8, mat_idx=1)  # Iron crown
+    add_cylinder(bm, (0, 0, 12.9), 2.1, 2.7, 1.1, segs=8, mat_idx=2)   # Giant brass fire bowl
+    add_cylinder(bm, (0, 0, 13.7), 1.7, 0.15, 2.3, segs=8, mat_idx=3)  # Blazing molten forge beacon!
+    for bi in range(4):
+        ba = bi * (math.pi * 0.5)
+        add_box(bm, (math.cos(ba) * 2.85, math.sin(ba) * 2.85, 6.8), (0.65, 0.55, 8.8), 1, rot_z=ba)
+        add_box(bm, (math.cos(ba) * 2.95, math.sin(ba) * 2.95, 9.2), (0.95, 0.35, 1.65), 2, rot_z=ba)
+    box_uv_project(bm, scale=0.20)
+    mesh = bpy.data.meshes.new("IFTowerHD")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("IFTowerHD", mesh)
+    for m in (basalt_m, iron_m, brass_m, fire_m):
+        obj.data.materials.append(m)
+    bpy.context.collection.objects.link(obj)
+    export_glb(os.path.join(CITY_DIR, "if_tower_stone.glb"))
+
+
 def build_hd_canal_bridge(tex):
     """Sculpted Stormwind stone arch canal bridge with beveled parapets & golden finials."""
     clear_scene()
@@ -487,6 +585,7 @@ def main():
     if TEX_ONLY:
         print("Generating hand-painted PBR architectural textures...", flush=True)
         make_ashlar_stone_pbr("sw_stone", (174, 170, 160), (96, 92, 86), seed=11)
+        make_ashlar_stone_pbr("if_stone", (82, 86, 94), (42, 44, 50), seed=12)
         make_plaster_pbr("sw_plaster", (232, 222, 202), seed=31)
         make_timber_pbr("sw_timber", (92, 62, 38), seed=41)
         make_roof_shingle_pbr("roof_blue", (42, 88, 168), seed=21)
@@ -499,6 +598,7 @@ def main():
     p2 = lambda n: (os.path.join(TMP_TEX, f"{n}_alb.png"), os.path.join(TMP_TEX, f"{n}_nrm.png"))
     tex = {
         "stone": p2("sw_stone"),
+        "if_stone": p2("if_stone"),
         "plaster": p2("sw_plaster"),
         "timber": p2("sw_timber"),
         "roof_blue": p2("roof_blue"),
@@ -506,12 +606,13 @@ def main():
         "roof_orange": p2("roof_orange"),
         "roof_ochre": p2("roof_ochre"),
     }
-    print("Building 4 individualized HD PBR rowhouses + wall + tower + canal bridge...", flush=True)
+    print("Building 4 swooping-roof HD rowhouses + Stormwind/Ironforge walls & towers + canal bridge...", flush=True)
     for var in ("blue", "purple", "orange", "ochre"):
         build_rowhouse(os.path.join(CITY_DIR, f"sw_rowhouse_{var}.glb"), var, tex)
     build_hd_wall_and_tower(tex)
+    build_ironforge_fortress(tex)
     build_hd_canal_bridge(tex)
-    print("DONE! All 7 HD PBR architecture GLBs exported.", flush=True)
+    print("DONE! All 9 HD PBR architecture GLBs exported.", flush=True)
 
 
 if __name__ == "__main__":
